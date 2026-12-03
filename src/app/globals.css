@@ -1,0 +1,394 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-public-sans);
+  --font-heading: var(--font-source-serif);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-status-todo: var(--status-todo);
+  --color-status-todo-foreground: var(--status-todo-foreground);
+  --color-status-progress: var(--status-progress);
+  --color-status-progress-foreground: var(--status-progress-foreground);
+  --color-status-hold: var(--status-hold);
+  --color-status-hold-foreground: var(--status-hold-foreground);
+  --color-status-done: var(--status-done);
+  --color-status-done-foreground: var(--status-done-foreground);
+  --color-status-overdue: var(--status-overdue);
+  --color-status-overdue-foreground: var(--status-overdue-foreground);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #f5f0e6;
+  --foreground: #1e2a24;
+  --card: #fbf8f1;
+  --card-foreground: #1e2a24;
+  --popover: #fbf8f1;
+  --popover-foreground: #1e2a24;
+  --primary: #1f4a38;
+  --primary-foreground: #f8f4ea;
+  --secondary: #e9e2d3;
+  --secondary-foreground: #1e2a24;
+  --muted: #efe9dc;
+  --muted-foreground: #5d685f;
+  --accent: #e8d3a8;
+  --accent-foreground: #4a3511;
+  --destructive: #a63a2f;
+  --destructive-foreground: #fff7f5;
+  --border: #d8cebb;
+  --input: #8b8272;
+  --ring: #1f4a38;
+  --chart-1: #1f4a38;
+  --chart-2: #8a6428;
+  --chart-3: #5d685f;
+  --chart-4: #a63a2f;
+  --chart-5: #b98a3e;
+  --radius: 0.5rem;
+
+  --status-todo: #e8e4da;
+  --status-todo-foreground: #3f463f;
+  --status-progress: #d9e7df;
+  --status-progress-foreground: #1f4a38;
+  --status-hold: #f3e2bf;
+  --status-hold-foreground: #6b4a12;
+  --status-done: #cfe3d8;
+  --status-done-foreground: #173a2d;
+  --status-overdue: #f0d6d1;
+  --status-overdue-foreground: #7c2d24;
+
+  --sidebar: #173a2d;
+  --sidebar-foreground: #f3eedf;
+  --sidebar-primary: #e8d3a8;
+  --sidebar-primary-foreground: #2b2310;
+  --sidebar-accent: #24503e;
+  --sidebar-accent-foreground: #f8f4ea;
+  --sidebar-border: #2c5342;
+  --sidebar-ring: #e8d3a8;
+}
+
+/* FullCalendar's palette is imported from the calendar component, so it lands
+   after this file. html:root outranks the theme's own :root declarations
+   regardless of that order. */
+html:root {
+  --fc-classic-primary: #1f4a38;
+  --fc-classic-primary-foreground: #f8f4ea;
+  --fc-classic-button: #1f4a38;
+  --fc-classic-button-border: #1f4a38;
+  --fc-classic-button-strong: #173a2d;
+  --fc-classic-button-strong-border: #173a2d;
+  --fc-classic-button-foreground: #f8f4ea;
+  --fc-classic-background: #fbf8f1;
+  --fc-classic-foreground: #1e2a24;
+  --fc-classic-border: #d8cebb;
+  --fc-classic-strong-border: #8b8272;
+  --fc-classic-muted-foreground: #5d685f;
+  --fc-classic-today: #8a64280f;
+  --fc-classic-now: #a63a2f;
+  --fc-classic-highlight: #e8d3a866;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: #e8d3a8;
+    color: #2b2310;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  label[for],
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  [data-slot="button"],
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="textarea"] {
+    font-size: 0.9375rem;
+  }
+}
+
+@layer utilities {
+  .rule-double {
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 4px 0 -3px var(--border);
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* FullCalendar v7 only emits hashed theme classes (.fc-classic-n5m), so every
+   visible part is styled through the render-hook class options set in
+   calendar-canvas.tsx, never through FullCalendar's internal selectors. */
+.weact-fc {
+  --fc-classic-border: var(--border);
+  --fc-classic-background: var(--card);
+  --fc-classic-foreground: var(--foreground);
+  --fc-classic-muted-foreground: var(--muted-foreground);
+  --fc-classic-today: #8a64280f;
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+
+.weact-fc .weact-fc-view {
+  border: 0;
+}
+
+.weact-fc .weact-fc-day-header {
+  border-color: var(--border);
+  background: var(--muted);
+  padding-block: 0.3rem;
+}
+
+.weact-fc .weact-fc-day-header-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.weact-fc .weact-fc-day {
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.weact-fc .weact-fc-day.is-other {
+  background: var(--background);
+}
+
+.weact-fc .weact-fc-day.is-today {
+  background: #8a64280d;
+}
+
+.weact-fc .weact-fc-day-inner {
+  padding: 0.25rem 0.35rem 0.2rem;
+}
+
+.weact-fc .weact-fc-day-top {
+  padding-block-end: 0.15rem;
+}
+
+.weact-fc .weact-fc-day-number {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+.weact-fc .weact-fc-day-number.is-other {
+  color: #8b8272;
+}
+
+.weact-fc .weact-fc-day-number.is-today {
+  display: inline-flex;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.weact-fc .weact-fc-view-dayGridMonth .weact-fc-day {
+  min-height: 6rem;
+}
+
+.weact-fc .weact-fc-view-dayGridWeek .weact-fc-day {
+  min-height: 9rem;
+}
+
+.weact-fc .weact-fc-view-dayGridDay .weact-fc-day {
+  min-height: 16rem;
+}
+
+.weact-fc-event {
+  border-radius: 4px;
+  padding: 0.08rem 0.3rem;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.weact-fc-event.is-editable {
+  cursor: grab;
+}
+
+.weact-fc-event.is-editable:active {
+  cursor: grabbing;
+}
+
+.weact-fc-event.is-overdue {
+  box-shadow: inset 2px 0 0 var(--status-overdue-foreground);
+}
+
+.weact-fc-event-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--fc-event-contrast-color);
+}
+
+.weact-fc-event.is-completed .weact-fc-event-title {
+  opacity: 0.72;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.weact-fc-event-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.5rem;
+}
+
+.weact-fc-event-line .weact-fc-event-title {
+  white-space: normal;
+}
+
+.weact-fc-event-meta {
+  font-size: 0.75rem;
+  color: var(--fc-event-contrast-color);
+  opacity: 0.8;
+}
+
+.weact-fc .weact-fc-list-day {
+  border-color: var(--border);
+}
+
+.weact-fc .weact-fc-list-day-header {
+  border-color: var(--border);
+  background: var(--muted);
+}
+
+.weact-fc .weact-fc-list-day-header-label {
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--foreground);
+  text-transform: capitalize;
+}
+
+.weact-fc .weact-fc-more {
+  display: inline-block;
+  margin-top: 0.1rem;
+  padding: 0.05rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+}
+
+.weact-fc .weact-fc-more:hover {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+}
+
+.weact-fc .weact-fc-empty {
+  padding: 3rem 1rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.weact-fc-popover {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  padding: 0.4rem;
+  box-shadow: 0 12px 30px -18px rgb(23 58 45 / 0.45);
+}
+
+@media (max-width: 640px) {
+  .weact-fc .weact-fc-view-dayGridMonth .weact-fc-day {
+    min-height: 4.5rem;
+  }
+
+  .weact-fc .weact-fc-day-inner {
+    padding: 0.2rem 0.25rem 0.15rem;
+  }
+
+  .weact-fc-event {
+    align-items: center;
+    padding-inline: 0.2rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

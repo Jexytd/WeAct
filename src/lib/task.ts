@@ -1,0 +1,173 @@
+import { z } from "zod";
+import {
+  PRIORITIES,
+  STATUSES,
+  isLeader,
+  seesAllTasks,
+  type AppRole,
+  type TaskPriority,
+  type TaskStatus,
+} from "@/lib/roles";
+
+export const taskStatusSchema = z.enum(
+  STATUSES as [TaskStatus, ...TaskStatus[]],
+);
+
+export const taskPrioritySchema = z.enum(
+  PRIORITIES as [TaskPriority, ...TaskPriority[]],
+);
+
+const taskTitleSchema = z
+  .string()
+  .trim()
+  .min(3, "Judul tugas minimal 3 karakter.")
+  .max(160, "Judul tugas maksimal 160 karakter.");
+
+const taskDescriptionSchema = z
+  .string()
+  .trim()
+  .max(5000, "Uraian maksimal 5000 karakter.");
+
+export const taskDraftSchema = z
+  .object({
+    title: taskTitleSchema,
+    description: taskDescriptionSchema,
+    unit_id: z.uuid("Unit tidak valid."),
+    assignee_id: z.uuid("Pelaksana tidak valid.").nullable(),
+    priority: taskPrioritySchema,
+    start_date: z.iso.date("Tanggal mulai tidak valid."),
+    due_date: z.iso.date("Tenggat tidak valid."),
+  })
+  .refine((data) => data.due_date >= data.start_date, {
+    path: ["due_date"],
+    message: "Tenggat tidak boleh sebelum tanggal mulai.",
+  });
+
+export type TaskDraft = z.infer<typeof taskDraftSchema>;
+
+export const subtaskDraftSchema = z
+  .object({
+    title: taskTitleSchema,
+    assignee_id: z.uuid("Pelaksana tidak valid.").nullable(),
+    priority: taskPrioritySchema,
+    start_date: z.iso.date("Tanggal mulai tidak valid."),
+    due_date: z.iso.date("Tenggat tidak valid."),
+  })
+  .refine((data) => data.due_date >= data.start_date, {
+    path: ["due_date"],
+    message: "Tenggat tidak boleh sebelum tanggal mulai.",
+  });
+
+export type SubtaskDraft = z.infer<typeof subtaskDraftSchema>;
+
+export const taskProgressSchema = z
+  .number({ error: "Progres harus berupa angka." })
+  .int("Progres harus bilangan bulat.")
+  .min(0, "Progres minimal 0.")
+  .max(100, "Progres maksimal 100.")
+  .nullable();
+
+export const PRIORITY_ORDER: Record<TaskPriority, number> = {
+  urgent: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
+
+export type TaskPersonOption = {
+  id: string;
+  full_name: string;
+  role: AppRole;
+  unit_id: string | null;
+};
+
+export type TaskUnitOption = {
+  id: string;
+  name: string;
+  parent_id: string | null;
+};
+
+export type TaskListRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  progress: number | null;
+  start_date: string;
+  due_date: string;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  unit_id: string;
+  unit_name: string | null;
+  creator_id: string;
+  creator_name: string | null;
+  parent_task_id: string | null;
+  parent_title: string | null;
+  collaborator_ids: string[];
+  can_edit_fields: boolean;
+  can_delete: boolean;
+};
+
+export type TaskEditSource = {
+  id: string;
+  title: string;
+  description: string | null;
+  unit_id: string;
+  assignee_id: string | null;
+  priority: TaskPriority;
+  start_date: string;
+  due_date: string;
+  parent_task_id: string | null;
+};
+
+export type TaskAccessInput = {
+  role: AppRole;
+  profileId: string;
+  creatorId: string;
+  assigneeId: string | null;
+  collaboratorIds: string[];
+  /** Whether the task's unit is the viewer's unit or below it. */
+  unitAccess: boolean;
+};
+
+export type TaskAccess = {
+  canEditFields: boolean;
+  canUpdateStatus: boolean;
+  canManageCollaborators: boolean;
+  canDelete: boolean;
+};
+
+/**
+ * Mirrors the database rules: leaders with unit access and creators edit all
+ * fields; assignees and collaborators only status and progress. The triggers
+ * and RLS policies remain the final guard.
+ */
+export function getTaskAccess({
+  role,
+  profileId,
+  creatorId,
+  assigneeId,
+  collaboratorIds,
+  unitAccess,
+}: TaskAccessInput): TaskAccess {
+  const seesAll = seesAllTasks(role);
+  const creator = creatorId === profileId;
+  const leaderAccess = isLeader(role) && unitAccess;
+  const canEditFields = seesAll || creator || leaderAccess;
+  const participant =
+    assigneeId === profileId || collaboratorIds.includes(profileId);
+
+  return {
+    canEditFields,
+    canUpdateStatus: canEditFields || participant,
+    canManageCollaborators: canEditFields || participant,
+    canDelete: seesAll || creator || leaderAccess,
+  };
+}
+
+export type TaskResult = { ok: true } | { ok: false; error: string };
+
+export type TaskCreateResult =
+  | { ok: true; id: string }
+  | { ok: false; error: string };

@@ -1,0 +1,239 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import {
+  CalendarDays,
+  ChevronDown,
+  ListChecks,
+  LogOut,
+  Menu,
+  Network,
+  Users,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  ROLE_LABELS,
+  canManageUsers,
+  type AppRole,
+} from "@/lib/roles";
+import { InitialAvatar } from "@/components/weact/initial-avatar";
+import { DevBadge } from "@/components/weact/dev-badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+
+type ShellProfile = {
+  full_name: string;
+  email: string;
+  role: AppRole;
+};
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof CalendarDays;
+};
+
+function navItems(role: AppRole): NavItem[] {
+  const items: NavItem[] = [
+    { href: "/kalender", label: "Kalender", icon: CalendarDays },
+    { href: "/tugas", label: "Tugas", icon: ListChecks },
+    { href: "/organisasi", label: "Organisasi", icon: Network },
+  ];
+
+  if (canManageUsers(role)) {
+    items.push({ href: "/pengguna", label: "Pengguna", icon: Users });
+  }
+
+  return items;
+}
+
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavLinks({
+  role,
+  onNavigate,
+}: {
+  role: AppRole;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+
+  return (
+    <ul className="space-y-1">
+      {navItems(role).map((item) => {
+        const active = isActive(pathname, item.href);
+        const Icon = item.icon;
+
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-3 rounded-md border-l-2 px-3 text-sm transition-colors",
+                active
+                  ? "border-sidebar-primary bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                  : "border-transparent text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+              )}
+            >
+              <Icon className="size-[1.125rem]" aria-hidden="true" />
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function UserMenu({ profile }: { profile: ShellProfile }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent/50 focus-visible:outline-2 focus-visible:outline-sidebar-ring"
+        >
+          <InitialAvatar name={profile.full_name} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-sidebar-foreground">
+              {profile.full_name}
+            </span>
+            <span className="block truncate text-[11px] text-sidebar-foreground/65">
+              {ROLE_LABELS[profile.role]}
+            </span>
+          </span>
+          <ChevronDown
+            className="size-4 shrink-0 text-sidebar-foreground/60"
+            aria-hidden="true"
+          />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top" className="w-56">
+        <DropdownMenuLabel>
+          <span className="block truncate font-medium">
+            {profile.full_name}
+          </span>
+          <span className="block truncate text-xs font-normal text-muted-foreground">
+            {profile.email}
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href="/keluar" className="cursor-pointer">
+            <LogOut className="size-4" aria-hidden="true" />
+            Keluar
+          </a>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function AppShell({
+  profile,
+  children,
+}: {
+  profile: ShellProfile;
+  children: React.ReactNode;
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <div className="min-h-svh">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground lg:flex">
+        <div className="px-5 pt-6 pb-5">
+          <Link href="/kalender" className="inline-block">
+            <span className="font-heading text-[1.375rem] font-semibold tracking-tight">
+              WeAct
+            </span>
+          </Link>
+          <p className="mt-0.5 text-[11px] text-sidebar-foreground/60">
+            Ruang kerja kantor
+          </p>
+          <DevBadge className="mt-2.5" />
+        </div>
+
+        <nav className="mt-1 flex-1 overflow-y-auto px-3" aria-label="Navigasi utama">
+          <NavLinks role={profile.role} />
+        </nav>
+
+        <div className="border-t border-sidebar-border p-3">
+          <UserMenu profile={profile} />
+        </div>
+      </aside>
+
+      <div className="lg:pl-60">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm lg:hidden">
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-11"
+                aria-label="Buka navigasi"
+              >
+                <Menu className="size-5" aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              className="w-[17rem] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
+            >
+              <SheetHeader className="border-b border-sidebar-border px-5 py-5">
+                <SheetTitle className="font-heading text-xl font-semibold text-sidebar-foreground">
+                  WeAct
+                </SheetTitle>
+              </SheetHeader>
+              <div className="flex h-[calc(100%-5rem)] flex-col">
+                <nav
+                  className="flex-1 overflow-y-auto p-3"
+                  aria-label="Navigasi utama"
+                >
+                  <NavLinks
+                    role={profile.role}
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                </nav>
+                <div className="border-t border-sidebar-border p-3">
+                  <UserMenu profile={profile} />
+                </div>
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <Link
+            href="/kalender"
+            className="inline-flex min-h-11 items-center font-heading text-lg font-semibold"
+          >
+            WeAct
+          </Link>
+          <DevBadge tone="light" className="ml-auto" />
+        </header>
+
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
