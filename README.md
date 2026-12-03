@@ -21,6 +21,17 @@ WeAct memakai dua proyek Supabase dengan skema dan migrasi yang sama.
 
 Kode dan UI selalu sama. Yang berbeda hanya kredensial environment. Migrasi diterapkan ke kedua proyek, sedangkan data uji hanya masuk ke development.
 
+## Production
+
+| Item | Nilai |
+| --- | --- |
+| URL | `https://we-act-steel.vercel.app` |
+| Proyek Vercel | `we-act` pada scope `gouangs-projects` |
+| Repository | `Jexytd/WeAct`, branch `main` |
+| Database | `WeAct` (`ynntbymkaoyirukopkpx`) |
+
+Push ke `main` otomatis memicu deployment production. Build production selalu memakai kredensial production dari scope Production di Vercel.
+
 ## Prasyarat
 
 - Node.js 20 atau lebih baru
@@ -139,7 +150,9 @@ Ketentuan:
 4. Buka domain production sekali dan selesaikan `/siapkan` untuk membuat akun Kepala Kantor.
 5. Pastikan penanda `Mode pengembangan` tidak muncul di production.
 
-Penting: selama belum ada akun Kepala Kantor, halaman `/siapkan` terbuka untuk siapa saja yang mengetahui URL production. Selesaikan bootstrap segera setelah deploy pertama, lalu pastikan tautan tersebut hilang dari `/masuk`.
+Proyek Vercel memakai **Standard Protection**: deployment production dapat dibuka publik dan dilindungi login aplikasi, sedangkan URL preview tetap memerlukan login Vercel. Jangan mengubah protection menjadi `all` karena staf tidak akan bisa membuka aplikasi tanpa akun Vercel.
+
+Penting: selama belum ada profil `kepala_kantor`, halaman `/siapkan` terbuka untuk siapa saja yang mengetahui URL production. Selesaikan bootstrap segera setelah deploy pertama, lalu pastikan `/siapkan` mengarah ke `/masuk` dan tautannya hilang dari `/masuk`. Untuk proyek production saat ini bootstrap sudah selesai; jangan menghapus akun Kepala Kantor terakhir karena trigger database menolaknya.
 
 Jangan menaruh kredensial production pada scope Preview atau Development. Sebaliknya, jangan memakai kredensial development untuk deployment production.
 
@@ -157,7 +170,7 @@ npm run check:dev
 npm run check:production
 ```
 
-Keduanya hanya menghitung baris dan akun. Production harus tetap `0` sampai data kantor dimasukkan.
+Keduanya hanya menghitung baris dan akun. Production hanya boleh berisi data kantor sebenarnya. Saat ini production berisi satu akun Kepala Kantor; unit, posisi, dan tugas harus tetap `0` sampai data kantor dimasukkan.
 
 ## Perintah
 
