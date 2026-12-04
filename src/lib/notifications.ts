@@ -9,6 +9,10 @@ export const NOTIFICATION_TYPES = [
   "document_updated",
   "project_added",
   "milestone_due",
+  "approval_requested",
+  "approval_decided",
+  "approval_completed",
+  "approval_reminder",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -32,6 +36,8 @@ export type NotificationItem = {
   comment_id: string | null;
   project_id: string | null;
   milestone_id: string | null;
+  approval_request_id: string | null;
+  approval_step_id: string | null;
   actor_id: string | null;
   title: string;
   body: string;
@@ -51,6 +57,10 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   document_updated: "Dokumen diperbarui",
   project_added: "Anggota proyek",
   milestone_due: "Milestone jatuh tempo",
+  approval_requested: "Persetujuan diminta",
+  approval_decided: "Keputusan persetujuan",
+  approval_completed: "Persetujuan selesai",
+  approval_reminder: "Pengingat persetujuan",
 };
 
 export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
@@ -64,6 +74,10 @@ export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
   document_updated: "Saat dokumen yang tertaut ke tugas Anda diperbarui.",
   project_added: "Saat Anda ditambahkan sebagai anggota proyek.",
   milestone_due: "Pengingat sehari sebelum milestone proyek jatuh tempo.",
+  approval_requested: "Saat pengajuan memerlukan persetujuan Anda.",
+  approval_decided: "Saat pengajuan yang Anda ikuti diputuskan pada suatu tahap.",
+  approval_completed: "Saat pengajuan yang Anda kirim disetujui sepenuhnya.",
+  approval_reminder: "Pengingat sekali setelah pengajuan menunggu dua hari kerja.",
 };
 
 const DEADLINE_TYPES = new Set<NotificationType>([
@@ -137,9 +151,18 @@ export function groupNotifications(
 export function notificationHref(
   item: Pick<
     NotificationItem,
-    "task_id" | "comment_id" | "project_id" | "milestone_id" | "type"
+    | "task_id"
+    | "comment_id"
+    | "project_id"
+    | "milestone_id"
+    | "approval_request_id"
+    | "type"
   >,
 ) {
+  if (item.approval_request_id) {
+    return `/approvals/${item.approval_request_id}`;
+  }
+
   if (item.task_id) {
     const anchor = item.comment_id ? `#komentar-${item.comment_id}` : "";
     return `/tugas/${item.task_id}${anchor}`;

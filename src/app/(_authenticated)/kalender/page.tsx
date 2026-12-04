@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ClipboardCheck, TriangleAlert } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { isOverdue } from "@/lib/format";
 import { isLeader, seesAllTasks } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
+import { loadDashboardPendingApprovals } from "@/lib/approvals.server";
+import { isApprovalStepOverdue } from "@/lib/approvals";
 import { PageHeader } from "@/components/weact/page-header";
 import { EmptyState } from "@/components/weact/empty-state";
 import { CalendarBoard } from "@/components/weact/calendar/calendar-board";
@@ -62,6 +65,11 @@ export default async function KalenderPage() {
       .eq("is_active", true)
       .order("full_name"),
   ]);
+
+  const pendingApprovals = await loadDashboardPendingApprovals(
+    supabase,
+    profile.id,
+  );
 
   if (tasksResult.error || unitsResult.error || peopleResult.error) {
     console.error(
@@ -135,6 +143,62 @@ export default async function KalenderPage() {
           </span>
         }
       />
+
+      {pendingApprovals.count > 0 ? (
+        <section className="mt-5 rounded-lg border border-border bg-card">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <div className="flex items-center gap-2">
+              <ClipboardCheck
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <h2 className="font-heading text-base font-semibold">
+                Menunggu persetujuan Anda
+              </h2>
+              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground tnum">
+                {pendingApprovals.count}
+              </span>
+            </div>
+            <Link
+              href="/approvals?tab=action"
+              className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              Lihat semua
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </header>
+
+          <ul className="grid divide-y divide-border/70 md:grid-cols-3 md:divide-x md:divide-y-0">
+            {pendingApprovals.items.map((item) => {
+              const overdue = isApprovalStepOverdue(item.activated_at);
+
+              return (
+                <li key={`${item.request_id}-${item.step_order}`}>
+                  <Link
+                    href={`/approvals/${item.request_id}`}
+                    className="block px-4 py-3 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                  >
+                    <p className="line-clamp-2 text-sm font-medium text-foreground">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {item.code} · Tahap {item.step_order}: {item.step_name}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {item.requester_name ?? "Pengguna"}
+                      {overdue ? (
+                        <span className="ml-1.5 inline-flex items-center rounded-[4px] bg-status-overdue px-1.5 py-0.5 text-[10px] font-medium text-status-overdue-foreground">
+                          Tertunda {item.waiting_days} hari
+                        </span>
+                      ) : null}
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <CalendarBoard
         tasks={tasks}

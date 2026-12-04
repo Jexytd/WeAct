@@ -33,6 +33,12 @@ const tables = [
   "task_documents",
   "notifications",
   "notification_preferences",
+  "approval_flows",
+  "approval_flow_steps",
+  "approval_requests",
+  "approval_request_steps",
+  "approval_actions",
+  "approval_attachments",
 ];
 
 const pageSize = 1000;

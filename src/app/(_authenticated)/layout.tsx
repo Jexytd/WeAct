@@ -1,4 +1,5 @@
 import { requireProfile } from "@/lib/auth";
+import { fetchPendingApprovalCount } from "@/lib/approvals.server";
 import { fetchNotificationBootstrap } from "@/lib/notifications.server";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/weact/app-shell";
@@ -10,15 +11,22 @@ export default async function AuthenticatedLayout({
 }) {
   const profile = await requireProfile();
   const supabase = await createClient();
-  const notifications = await fetchNotificationBootstrap(supabase).catch(
-    (error: unknown) => {
+  const [notifications, pendingApprovals] = await Promise.all([
+    fetchNotificationBootstrap(supabase).catch((error: unknown) => {
       console.error(
         "AuthenticatedLayout: notification bootstrap failed",
         error instanceof Error ? error.message : error,
       );
       return { items: [], unreadCount: 0 };
-    },
-  );
+    }),
+    fetchPendingApprovalCount(supabase, profile.id).catch((error: unknown) => {
+      console.error(
+        "AuthenticatedLayout: pending approval count failed",
+        error instanceof Error ? error.message : error,
+      );
+      return 0;
+    }),
+  ]);
 
   return (
     <AppShell
@@ -29,6 +37,7 @@ export default async function AuthenticatedLayout({
         role: profile.role,
       }}
       notifications={notifications}
+      pendingApprovals={pendingApprovals}
     >
       {children}
     </AppShell>

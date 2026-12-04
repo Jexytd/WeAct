@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArchiveRestore, Archive, Pencil } from "lucide-react";
+import {
+  ArchiveRestore,
+  Archive,
+  ClipboardCheck,
+  Pencil,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { ProjectDetailData } from "@/lib/projects";
 import { setProjectArchived } from "@/app/(_authenticated)/projects/actions";
@@ -32,7 +38,16 @@ export function ProjectHeaderActions({
 
   const archived = project.archived_at !== null;
 
-  if (!project.can_manage) return null;
+  const approvalButton = (
+    <Button asChild variant="outline" className="h-11 md:h-9">
+      <Link href={`/approvals/new?projectId=${project.id}`}>
+        <ClipboardCheck aria-hidden="true" />
+        Ajukan persetujuan
+      </Link>
+    </Button>
+  );
+
+  if (!project.can_manage) return approvalButton;
 
   async function toggleArchive() {
     setBusy(true);
@@ -53,6 +68,7 @@ export function ProjectHeaderActions({
 
   return (
     <>
+      {approvalButton}
       <Button
         type="button"
         variant="outline"

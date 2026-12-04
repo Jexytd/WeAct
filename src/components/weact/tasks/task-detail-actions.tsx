@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { ClipboardCheck, Pencil, Trash2 } from "lucide-react";
 import type {
   TaskEditSource,
   TaskPersonOption,
@@ -34,11 +35,29 @@ export function TaskDetailActions({
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  if (!canEdit && !canDelete) return null;
+  if (!canEdit && !canDelete) {
+    return (
+      <div className="flex items-center gap-2">
+        <Button asChild variant="outline" className="h-11 md:h-9">
+          <Link href={`/approvals/new?taskId=${task.id}`}>
+            <ClipboardCheck aria-hidden="true" />
+            Ajukan persetujuan
+          </Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" className="h-11 md:h-9">
+          <Link href={`/approvals/new?taskId=${task.id}`}>
+            <ClipboardCheck aria-hidden="true" />
+            Ajukan persetujuan
+          </Link>
+        </Button>
+
         {canEdit ? (
           <Button
             type="button"

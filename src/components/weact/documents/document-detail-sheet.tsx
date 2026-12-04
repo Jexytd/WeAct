@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Check,
+  ClipboardCheck,
   Download,
   ExternalLink,
   Maximize2,
@@ -310,6 +311,17 @@ export function DocumentDetailSheet({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                  >
+                    <Link href={`/approvals/new?documentId=${item!.id}`}>
+                      <ClipboardCheck className="size-4" aria-hidden="true" />
+                      Ajukan persetujuan
+                    </Link>
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
