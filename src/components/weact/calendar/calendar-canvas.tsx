@@ -254,7 +254,7 @@ export default function CalendarCanvas({
         return cn(
           "weact-fc-event",
           isOverdue(task.due_date, task.status) && "is-overdue",
-          task.status === "completed" && "is-completed",
+          task.status === "done" && "is-completed",
           task.can_edit_dates && "is-editable",
         );
       }}

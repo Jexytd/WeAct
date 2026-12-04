@@ -63,15 +63,15 @@ const STATUS_CHIP_ACTIVE: Record<TaskStatus, string> = {
   todo: "border-status-todo bg-status-todo text-status-todo-foreground",
   in_progress:
     "border-status-progress bg-status-progress text-status-progress-foreground",
-  on_hold: "border-status-hold bg-status-hold text-status-hold-foreground",
-  completed: "border-status-done bg-status-done text-status-done-foreground",
+  cancelled: "border-status-hold bg-status-hold text-status-hold-foreground",
+  done: "border-status-done bg-status-done text-status-done-foreground",
 };
 
 const STATUS_DOT: Record<TaskStatus, string> = {
   todo: "bg-status-todo-foreground",
   in_progress: "bg-status-progress-foreground",
-  on_hold: "bg-status-hold-foreground",
-  completed: "bg-status-done-foreground",
+  cancelled: "bg-status-hold-foreground",
+  done: "bg-status-done-foreground",
 };
 
 function currentMonthTitle() {

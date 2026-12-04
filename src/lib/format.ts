@@ -61,7 +61,7 @@ export function todayInputValue() {
 }
 
 export function isOverdue(dueDate: string, status: string) {
-  if (status === "completed") return false;
+  if (status === "done" || status === "cancelled") return false;
   const due = toDate(dueDate);
   if (!due) return false;
   const today = new Date();

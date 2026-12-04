@@ -51,7 +51,7 @@ export function TaskStatusPanel({
     setProgressValue(progress === null ? "" : String(progress));
   }
 
-  const completed = status === "completed";
+  const completed = status === "done";
   const displayProgress = completed ? 100 : (progress ?? 0);
 
   async function changeStatus(next: TaskStatus) {

@@ -10,6 +10,7 @@ import {
   type TaskDraft,
   type TaskEditSource,
   type TaskPersonOption,
+  type TaskProjectOption,
   type TaskUnitOption,
 } from "@/lib/task";
 import { PRIORITIES, PRIORITY_LABELS, ROLE_LABELS } from "@/lib/roles";
@@ -35,6 +36,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
+const EMPTY_PROJECTS: TaskProjectOption[] = [];
+
 type TaskFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -42,9 +45,15 @@ type TaskFormDialogProps = {
   units: TaskUnitOption[];
   people: TaskPersonOption[];
   defaultUnitId: string | null;
+  projects?: TaskProjectOption[];
+  initialProjectId?: string | null;
+  projectLocked?: boolean;
 };
 
-function emptyDraft(unitId: string | null): TaskDraft {
+function emptyDraft(
+  unitId: string | null,
+  projectId: string | null = null,
+): TaskDraft {
   const today = todayInputValue();
 
   return {
@@ -52,9 +61,11 @@ function emptyDraft(unitId: string | null): TaskDraft {
     description: "",
     unit_id: unitId ?? "",
     assignee_id: null,
-    priority: "medium",
+    priority: "normal",
     start_date: today,
     due_date: today,
+    project_id: projectId,
+    milestone_id: null,
   };
 }
 
@@ -65,6 +76,9 @@ export function TaskFormDialog({
   units,
   people,
   defaultUnitId,
+  projects = EMPTY_PROJECTS,
+  initialProjectId = null,
+  projectLocked = false,
 }: TaskFormDialogProps) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -86,26 +100,41 @@ export function TaskFormDialog({
   const currentUnitName = task
     ? (units.find((unit) => unit.id === task.unit_id)?.name ?? null)
     : null;
-  const assigneeMissing = Boolean(
-    task?.assignee_id && !people.some((person) => person.id === task.assignee_id),
+
+  const selectedProjectId = useWatch({ control, name: "project_id" });
+  const selectedProject = projects.find(
+    (project) => project.id === selectedProjectId,
+  );
+
+  const assigneeOptions = selectedProject ? selectedProject.members : people;
+  const effectiveAssigneeMissing = Boolean(
+    task?.assignee_id &&
+      !assigneeOptions.some((person) => person.id === task.assignee_id),
   );
 
   useEffect(() => {
     if (!open) return;
 
     if (task) {
+      const taskProject = task.project_id
+        ? projects.find((project) => project.id === task.project_id)
+        : undefined;
+      const taskAssigneeOptions = taskProject ? taskProject.members : people;
+
       reset({
         title: task.title,
         description: task.description ?? "",
         unit_id: task.unit_id,
         assignee_id:
           task.assignee_id &&
-          people.some((person) => person.id === task.assignee_id)
+          taskAssigneeOptions.some((person) => person.id === task.assignee_id)
             ? task.assignee_id
             : null,
         priority: task.priority,
         start_date: task.start_date,
         due_date: task.due_date,
+        project_id: task.project_id ?? null,
+        milestone_id: task.milestone_id ?? null,
       });
       return;
     }
@@ -114,11 +143,29 @@ export function TaskFormDialog({
       defaultUnitId && units.some((unit) => unit.id === defaultUnitId)
         ? defaultUnitId
         : (units[0]?.id ?? null);
+    const initialProject = projects.find(
+      (project) => project.id === initialProjectId,
+    );
 
-    reset(emptyDraft(fallbackUnit));
-  }, [open, task, units, people, defaultUnitId, reset]);
+    reset(
+      emptyDraft(
+        initialProject?.unit_id ?? fallbackUnit,
+        initialProject?.id ?? null,
+      ),
+    );
+  }, [
+    open,
+    task,
+    units,
+    people,
+    projects,
+    initialProjectId,
+    defaultUnitId,
+    reset,
+  ]);
 
   const startDate = useWatch({ control, name: "start_date" });
+  const { setValue } = form;
 
   function closeDialog() {
     setServerError(null);
@@ -217,15 +264,135 @@ export function TaskFormDialog({
             ) : null}
           </div>
 
+          {projects.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="task-project">Proyek</Label>
+                {projectLocked && selectedProject ? (
+                  <p className="flex h-11 items-center rounded-md border border-border bg-muted/40 px-3 text-sm md:h-8">
+                    {selectedProject.name}
+                  </p>
+                ) : (
+                  <Controller
+                    control={control}
+                    name="project_id"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value ?? "none"}
+                        onValueChange={(value) => {
+                          const projectId = value === "none" ? null : value;
+                          const project = projects.find(
+                            (entry) => entry.id === projectId,
+                          );
+
+                          field.onChange(projectId);
+                          setValue("milestone_id", null);
+                          setValue("unit_id", project?.unit_id ?? "");
+
+                          if (
+                            project &&
+                            form.getValues("assignee_id") &&
+                            !project.members.some(
+                              (person) =>
+                                person.id === form.getValues("assignee_id"),
+                            )
+                          ) {
+                            setValue("assignee_id", null);
+                          }
+                        }}
+                      >
+                        <SelectTrigger
+                          id="task-project"
+                          className="h-11 w-full md:h-8"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Tanpa proyek</SelectItem>
+                          {projects.map((project) => (
+                            <SelectItem key={project.id} value={project.id}>
+                              {project.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                )}
+                {errors.project_id ? (
+                  <p className="text-xs text-destructive">
+                    {errors.project_id.message}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Tugas proyek mengikuti unit dan aturan akses proyek.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="task-milestone">Milestone</Label>
+                <Controller
+                  control={control}
+                  name="milestone_id"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? "none"}
+                      disabled={!selectedProject}
+                      onValueChange={(value) =>
+                        field.onChange(value === "none" ? null : value)
+                      }
+                    >
+                      <SelectTrigger
+                        id="task-milestone"
+                        className="h-11 w-full md:h-8"
+                      >
+                        <SelectValue
+                          placeholder={
+                            selectedProject
+                              ? "Pilih milestone"
+                              : "Pilih proyek dahulu"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Tanpa milestone</SelectItem>
+                        {(selectedProject?.milestones ?? []).map(
+                          (milestone) => (
+                            <SelectItem
+                              key={milestone.id}
+                              value={milestone.id}
+                            >
+                              {milestone.title}
+                            </SelectItem>
+                          ),
+                        )}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.milestone_id ? (
+                  <p className="text-xs text-destructive">
+                    {errors.milestone_id.message}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
-            {lockUnit ? (
+            {lockUnit || selectedProject ? (
               <div className="space-y-1.5">
                 <span className="text-sm font-medium">Unit</span>
                 <p className="flex h-11 items-center rounded-md border border-border bg-muted/40 px-3 text-sm text-muted-foreground md:h-8">
-                  {currentUnitName ?? "Mengikuti induk tugas"}
+                  {selectedProject
+                    ? (selectedProject.unit_name ?? "Mengikuti proyek")
+                    : (currentUnitName ?? "Mengikuti induk tugas")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Subtask mengikuti unit induknya.
+                  {selectedProject
+                    ? "Unit mengikuti proyek yang dipilih."
+                    : "Subtask mengikuti unit induknya."}
                 </p>
               </div>
             ) : (
@@ -283,7 +450,7 @@ export function TaskFormDialog({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">Belum ditentukan</SelectItem>
-                      {people.map((person) => (
+                      {assigneeOptions.map((person) => (
                         <SelectItem key={person.id} value={person.id}>
                           {person.full_name} · {ROLE_LABELS[person.role]}
                         </SelectItem>
@@ -292,8 +459,8 @@ export function TaskFormDialog({
                   </Select>
                 )}
               />
-              {assigneeMissing ? (
-                <p className="text-xs text-[#8a6428]">
+              {effectiveAssigneeMissing ? (
+                <p className="text-xs text-status-hold-foreground">
                   Pelaksana sebelumnya tidak lagi tersedia. Pilih pelaksana
                   baru atau biarkan kosong.
                 </p>

@@ -66,7 +66,7 @@ function emptyDraft(start: string, due: string): SubtaskDraft {
   return {
     title: "",
     assignee_id: null,
-    priority: "medium",
+    priority: "normal",
     start_date: start,
     due_date: due,
   };
@@ -104,7 +104,7 @@ export function TaskSubtasks({
 
   const startDate = useWatch({ control, name: "start_date" });
 
-  const done = subtasks.filter((item) => item.status === "completed").length;
+  const done = subtasks.filter((item) => item.status === "done").length;
   const total = subtasks.length;
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
 

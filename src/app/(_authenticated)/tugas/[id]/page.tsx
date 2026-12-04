@@ -1,24 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, TriangleAlert } from "lucide-react";
+import { ChevronLeft, FolderKanban, TriangleAlert } from "lucide-react";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
+import { daysUntil, formatShortDate, isOverdue } from "@/lib/format";
 import {
-  daysUntil,
-  formatRelative,
-  formatShortDate,
-  isOverdue,
-} from "@/lib/format";
-import {
-  STATUS_LABELS,
   canCreateTasks,
   seesAllTasks,
   type AppRole,
   type TaskPriority,
   type TaskStatus,
 } from "@/lib/roles";
+import {
+  fetchMentionCandidates,
+  fetchTaskComments,
+} from "@/lib/task-comments.server";
+import type {
+  MentionPerson,
+  TaskCommentItem,
+} from "@/lib/task-comments";
 import { createClient } from "@/lib/supabase/server";
+import { getLinkedDocuments } from "@/lib/documents.server";
+import { safeProjectReturnPath } from "@/lib/projects";
+import { loadTaskProjectOptions } from "@/lib/projects.server";
 import { getTaskAccess, type TaskEditSource, type TaskPersonOption } from "@/lib/task";
 import { subtreeIds } from "@/lib/tree";
 import { cn } from "@/lib/utils";
@@ -28,6 +33,8 @@ import { PageHeader } from "@/components/weact/page-header";
 import { PriorityLabel } from "@/components/weact/priority-label";
 import { TaskCollaborators } from "@/components/weact/tasks/task-collaborators";
 import { TaskDetailActions } from "@/components/weact/tasks/task-detail-actions";
+import { TaskDiscussion } from "@/components/weact/tasks/task-discussion";
+import { TaskDocuments } from "@/components/weact/tasks/task-documents";
 import { TaskStatusPanel } from "@/components/weact/tasks/task-status-panel";
 import { TaskSubtasks } from "@/components/weact/tasks/task-subtasks";
 
@@ -37,6 +44,7 @@ export const metadata: Metadata = {
 
 type PageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 };
 
 type DetailTaskRow = {
@@ -55,18 +63,13 @@ type DetailTaskRow = {
   assignee_id: string | null;
   unit_id: string;
   parent_task_id: string | null;
+  project_id: string | null;
+  milestone_id: string | null;
   assignee: { id: string; full_name: string } | null;
   creator: { id: string; full_name: string } | null;
   unit: { id: string; name: string } | null;
-};
-
-type HistoryRow = {
-  id: number;
-  from_status: TaskStatus | null;
-  to_status: TaskStatus;
-  note: string | null;
-  created_at: string;
-  changer: { id: string; full_name: string } | null;
+  project: { id: string; name: string } | null;
+  milestone: { id: string; title: string } | null;
 };
 
 type SubtaskQueryRow = {
@@ -84,15 +87,8 @@ type CollaboratorQueryRow = {
   profile: { id: string; full_name: string; role: AppRole } | null;
 };
 
-const HISTORY_DOT: Record<TaskStatus, string> = {
-  todo: "bg-status-todo-foreground/45",
-  in_progress: "bg-status-progress-foreground",
-  on_hold: "bg-status-hold-foreground",
-  completed: "bg-status-done-foreground",
-};
-
 function dueNote(dueDate: string, status: TaskStatus) {
-  if (status === "completed") return null;
+  if (status === "done") return null;
 
   const days = daysUntil(dueDate);
   if (days === null) return null;
@@ -102,8 +98,9 @@ function dueNote(dueDate: string, status: TaskStatus) {
   return null;
 }
 
-export default async function TaskDetailPage({ params }: PageProps) {
+export default async function TaskDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const { from } = await searchParams;
 
   if (!z.uuid().safeParse(id).success) {
     notFound();
@@ -118,9 +115,12 @@ export default async function TaskDetailPage({ params }: PageProps) {
       `id, title, description, status, priority, progress,
        start_date, due_date, completed_at, created_at, updated_at,
        creator_id, assignee_id, unit_id, parent_task_id,
+       project_id, milestone_id,
        assignee:profiles!tasks_assignee_id_fkey(id, full_name),
        creator:profiles!tasks_creator_id_fkey(id, full_name),
-       unit:units!tasks_unit_id_fkey(id, name)`,
+       unit:units!tasks_unit_id_fkey(id, name),
+       project:projects!tasks_project_id_fkey(id, name),
+       milestone:milestones!tasks_milestone_id_fkey(id, title)`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -154,12 +154,12 @@ export default async function TaskDetailPage({ params }: PageProps) {
   }
 
   const task = taskData as unknown as DetailTaskRow;
+  const returnPath = safeProjectReturnPath(from, task.project_id);
 
   const [
     unitsResult,
     peopleResult,
     collaboratorsResult,
-    historyResult,
     subtasksResult,
     parentResult,
   ] = await Promise.all([
@@ -175,13 +175,6 @@ export default async function TaskDetailPage({ params }: PageProps) {
         "profile_id, profile:profiles!task_collaborators_profile_id_fkey(id, full_name, role)",
       )
       .eq("task_id", task.id),
-    supabase
-      .from("task_status_history")
-      .select(
-        "id, from_status, to_status, note, created_at, changer:profiles!task_status_history_changed_by_fkey(id, full_name)",
-      )
-      .eq("task_id", task.id)
-      .order("created_at", { ascending: false }),
     supabase
       .from("tasks")
       .select(
@@ -203,7 +196,6 @@ export default async function TaskDetailPage({ params }: PageProps) {
     unitsResult.error ||
     peopleResult.error ||
     collaboratorsResult.error ||
-    historyResult.error ||
     subtasksResult.error ||
     parentResult.error;
 
@@ -231,9 +223,56 @@ export default async function TaskDetailPage({ params }: PageProps) {
 
   const units = unitsResult.data ?? [];
   const people: TaskPersonOption[] = peopleResult.data ?? [];
-  const history = (historyResult.data ?? []) as unknown as HistoryRow[];
   const subtaskRows = (subtasksResult.data ?? []) as unknown as SubtaskQueryRow[];
   const parent = (parentResult.data as { id: string; title: string } | null) ?? null;
+
+  const [commentsOutcome, mentionsOutcome, documentsOutcome] =
+    await Promise.allSettled([
+      fetchTaskComments(supabase, task.id),
+      fetchMentionCandidates(supabase, task.id),
+      getLinkedDocuments(supabase, task.id),
+    ]);
+
+  let initialComments: TaskCommentItem[] | null = null;
+  let initialCommentsError: string | null = null;
+
+  if (commentsOutcome.status === "fulfilled") {
+    initialComments = commentsOutcome.value;
+  } else {
+    console.error(
+      "TaskDetailPage: failed to load comments",
+      commentsOutcome.reason instanceof Error
+        ? commentsOutcome.reason.message
+        : commentsOutcome.reason,
+    );
+    initialCommentsError = "Komentar belum dapat dimuat. Coba lagi.";
+  }
+
+  let mentionCandidates: MentionPerson[] = [];
+
+  if (mentionsOutcome.status === "fulfilled") {
+    mentionCandidates = mentionsOutcome.value;
+  } else {
+    console.error(
+      "TaskDetailPage: failed to load mention candidates",
+      mentionsOutcome.reason instanceof Error
+        ? mentionsOutcome.reason.message
+        : mentionsOutcome.reason,
+    );
+  }
+
+  let linkedDocuments: Awaited<ReturnType<typeof getLinkedDocuments>> = [];
+
+  if (documentsOutcome.status === "fulfilled") {
+    linkedDocuments = documentsOutcome.value;
+  } else {
+    console.error(
+      "TaskDetailPage: failed to load linked documents",
+      documentsOutcome.reason instanceof Error
+        ? documentsOutcome.reason.message
+        : documentsOutcome.reason,
+    );
+  }
 
   const collaboratorRows = (collaboratorsResult.data ??
     []) as unknown as CollaboratorQueryRow[];
@@ -250,6 +289,12 @@ export default async function TaskDetailPage({ params }: PageProps) {
   const accessibleUnits = subtreeIds(units, profile.unit_id);
   const unitAccess = accessibleUnits.has(task.unit_id);
 
+  const { projects: projectOptions, permissions: projectPermissions } =
+    await loadTaskProjectOptions(supabase, profile, units, people);
+  const projectPermission = task.project_id
+    ? projectPermissions.get(task.project_id)
+    : undefined;
+
   const access = getTaskAccess({
     role: profile.role,
     profileId: profile.id,
@@ -257,6 +302,9 @@ export default async function TaskDetailPage({ params }: PageProps) {
     assigneeId: task.assignee_id,
     collaboratorIds,
     unitAccess,
+    projectCanEdit: projectPermission?.canEdit ?? false,
+    projectCanManage: projectPermission?.canManage ?? false,
+    projectIsViewer: projectPermission?.isViewer ?? false,
   });
 
   const formUnits = seesAll
@@ -286,12 +334,13 @@ export default async function TaskDetailPage({ params }: PageProps) {
     start_date: task.start_date,
     due_date: task.due_date,
     parent_task_id: task.parent_task_id,
+    project_id: task.project_id,
+    milestone_id: task.milestone_id,
   };
 
   const overdue = isOverdue(task.due_date, task.status);
   const overdueNote = dueNote(task.due_date, task.status);
   const isSubtask = task.parent_task_id !== null;
-  const taskUnitEditable = formUnits.some((unit) => unit.id === task.unit_id);
   const canAddSubtask =
     !isSubtask &&
     canCreateTasks(profile.role) &&
@@ -303,11 +352,11 @@ export default async function TaskDetailPage({ params }: PageProps) {
   return (
     <>
       <Link
-        href="/tugas"
+        href={returnPath ?? "/tugas"}
         className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground md:min-h-0"
       >
         <ChevronLeft className="size-3.5" aria-hidden="true" />
-        Daftar tugas
+        {returnPath ? "Kembali ke proyek" : "Daftar tugas"}
       </Link>
 
       <PageHeader
@@ -326,8 +375,9 @@ export default async function TaskDetailPage({ params }: PageProps) {
             task={editSource}
             units={formUnits}
             people={assignablePeople}
+            projects={projectOptions}
             defaultUnitId={formUnits[0]?.id ?? null}
-            canEdit={access.canEditFields && taskUnitEditable}
+            canEdit={access.canEditFields}
             canDelete={access.canDelete}
           />
         }
@@ -390,65 +440,14 @@ export default async function TaskDetailPage({ params }: PageProps) {
             />
           ) : null}
 
-          <section className="rounded-lg border border-border bg-card">
-            <header className="border-b border-border px-4 py-3">
-              <h2 className="font-heading text-base font-semibold">
-                Riwayat status
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Setiap perubahan status tercatat otomatis.
-              </p>
-            </header>
-
-            {history.length > 0 ? (
-              <ol className="divide-y divide-border/70">
-                {history.map((entry) => (
-                  <li key={entry.id} className="flex gap-3 px-4 py-3">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "mt-1.5 size-2 shrink-0 rounded-full",
-                        HISTORY_DOT[entry.to_status],
-                      )}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm">
-                        {entry.from_status ? (
-                          <>
-                            <span className="text-muted-foreground">
-                              {STATUS_LABELS[entry.from_status]}
-                            </span>
-                            <span className="mx-1.5 text-muted-foreground">
-                              →
-                            </span>
-                            <span className="font-medium">
-                              {STATUS_LABELS[entry.to_status]}
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="font-medium">Tugas dibuat</span>
-                            <span className="text-muted-foreground">
-                              {" · "}
-                              {STATUS_LABELS[entry.to_status]}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {entry.changer?.full_name ?? "Sistem"} ·{" "}
-                        {formatRelative(entry.created_at)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="px-4 py-4 text-sm text-muted-foreground">
-                Belum ada riwayat status.
-              </p>
-            )}
-          </section>
+          <TaskDiscussion
+            taskId={task.id}
+            currentUser={{ id: profile.id, full_name: profile.full_name }}
+            canModerate={profile.role === "kepala_kantor"}
+            initialComments={initialComments}
+            initialError={initialCommentsError}
+            mentionCandidates={mentionCandidates}
+          />
         </div>
 
         <aside className="min-w-0 space-y-6">
@@ -473,6 +472,23 @@ export default async function TaskDetailPage({ params }: PageProps) {
               <Fact label="Prioritas">
                 <PriorityLabel priority={task.priority} />
               </Fact>
+              {task.project ? (
+                <Fact label="Proyek">
+                  <Link
+                    href={`/projects/${task.project.id}`}
+                    className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline"
+                  >
+                    <FolderKanban
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{task.project.name}</span>
+                  </Link>
+                </Fact>
+              ) : null}
+              {task.milestone ? (
+                <Fact label="Milestone">{task.milestone.title}</Fact>
+              ) : null}
               <Fact label="Unit">{unitName}</Fact>
               <Fact label="Mulai">{formatShortDate(task.start_date)}</Fact>
               <Fact label="Tenggat">
@@ -496,6 +512,12 @@ export default async function TaskDetailPage({ params }: PageProps) {
               <Fact label="Dibuat">{formatShortDate(task.created_at)}</Fact>
             </dl>
           </section>
+
+          <TaskDocuments
+            taskId={task.id}
+            initialDocuments={linkedDocuments}
+            canManage={access.canEditFields}
+          />
 
           <TaskCollaborators
             taskId={task.id}

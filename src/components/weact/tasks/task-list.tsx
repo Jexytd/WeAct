@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Eye,
+  FolderKanban,
   ListChecks,
+  MessageSquare,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -27,6 +29,7 @@ import {
   type TaskEditSource,
   type TaskListRow,
   type TaskPersonOption,
+  type TaskProjectOption,
   type TaskUnitOption,
 } from "@/lib/task";
 import {
@@ -64,6 +67,7 @@ type TaskListProps = {
   tasks: TaskListRow[];
   units: TaskUnitOption[];
   people: TaskPersonOption[];
+  projects: TaskProjectOption[];
   formUnits: TaskUnitOption[];
   assignablePeople: TaskPersonOption[];
   currentUserId: string;
@@ -82,7 +86,7 @@ const STATUS_CHIPS: { value: StatusFilter; label: string }[] = [
 
 function dueLabel(task: TaskListRow) {
   const days = daysUntil(task.due_date);
-  const completed = task.status === "completed";
+  const completed = task.status === "done";
 
   if (days === null) return "-";
   if (completed) return formatShortDate(task.due_date);
@@ -105,6 +109,8 @@ function toEditSource(task: TaskListRow): TaskEditSource {
     start_date: task.start_date,
     due_date: task.due_date,
     parent_task_id: task.parent_task_id,
+    project_id: task.project_id,
+    milestone_id: task.milestone_id,
   };
 }
 
@@ -112,6 +118,7 @@ export function TaskList({
   tasks,
   units,
   people,
+  projects,
   formUnits,
   assignablePeople,
   currentUserId,
@@ -126,6 +133,7 @@ export function TaskList({
   );
   const [unitFilterId, setUnitFilterId] = useState("all");
   const [assigneeFilterId, setAssigneeFilterId] = useState("all");
+  const [projectFilterId, setProjectFilterId] = useState("all");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TaskListRow | null>(null);
@@ -135,6 +143,18 @@ export function TaskList({
     () => (unitFilterId === "all" ? null : subtreeIds(units, unitFilterId)),
     [units, unitFilterId],
   );
+
+  const projectFilterOptions = useMemo(() => {
+    const map = new Map<string, string>();
+
+    for (const task of tasks) {
+      if (task.project_id && task.project_name) {
+        map.set(task.project_id, task.project_name);
+      }
+    }
+
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [tasks]);
 
   const scoped = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -152,6 +172,15 @@ export function TaskList({
       if (scope === "main" && task.parent_task_id !== null) return false;
 
       if (unitSubtree && !unitSubtree.has(task.unit_id)) return false;
+
+      if (projectFilterId === "none") {
+        if (task.project_id !== null) return false;
+      } else if (
+        projectFilterId !== "all" &&
+        task.project_id !== projectFilterId
+      ) {
+        return false;
+      }
 
       if (assigneeFilterId === "none") {
         if (task.assignee_id !== null) return false;
@@ -172,6 +201,7 @@ export function TaskList({
           task.assignee_name ?? "",
           task.creator_name ?? "",
           task.unit_name ?? "",
+          task.project_name ?? "",
         ]
           .join(" ")
           .toLowerCase();
@@ -188,6 +218,7 @@ export function TaskList({
     unitSubtree,
     assigneeFilterId,
     priorityFilter,
+    projectFilterId,
     query,
   ]);
 
@@ -195,8 +226,8 @@ export function TaskList({
     const byStatus: Record<TaskStatus, number> = {
       todo: 0,
       in_progress: 0,
-      on_hold: 0,
-      completed: 0,
+      done: 0,
+      cancelled: 0,
     };
     let overdue = 0;
 
@@ -218,8 +249,8 @@ export function TaskList({
     });
 
     return [...rows].sort((a, b) => {
-      const aDone = a.status === "completed";
-      const bDone = b.status === "completed";
+      const aDone = a.status === "done";
+      const bDone = b.status === "done";
       if (aDone !== bDone) return aDone ? 1 : -1;
 
       const byDue = a.due_date.localeCompare(b.due_date);
@@ -242,6 +273,7 @@ export function TaskList({
     setPriorityFilter("all");
     setUnitFilterId("all");
     setAssigneeFilterId("all");
+    setProjectFilterId("all");
   }
 
   return (
@@ -268,7 +300,7 @@ export function TaskList({
           ) : null}
         </div>
 
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.8fr)]">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,0.9fr))]">
           <div className="relative">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -313,6 +345,24 @@ export function TaskList({
               {units.map((unit) => (
                 <SelectItem key={unit.id} value={unit.id}>
                   {unit.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={projectFilterId} onValueChange={setProjectFilterId}>
+            <SelectTrigger
+              aria-label="Saring proyek"
+              className="h-11 w-full md:h-9"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua proyek</SelectItem>
+              <SelectItem value="none">Tanpa proyek</SelectItem>
+              {projectFilterOptions.map(([id, name]) => (
+                <SelectItem key={id} value={id}>
+                  {name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -472,6 +522,7 @@ export function TaskList({
         units={formUnits}
         people={assignablePeople}
         defaultUnitId={defaultUnitId}
+        projects={projects}
       />
 
       <TaskFormDialog
@@ -483,6 +534,7 @@ export function TaskList({
         units={formUnits}
         people={assignablePeople}
         defaultUnitId={defaultUnitId}
+        projects={projects}
       />
 
       <TaskDeleteDialog
@@ -579,9 +631,27 @@ function TaskIdentity({ task }: { task: TaskListRow }) {
             </Link>
           </span>
         ) : null}
+        {task.project_id && task.project_name ? (
+          <Link
+            href={`/projects/${task.project_id}`}
+            className="inline-flex min-w-0 items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            <FolderKanban className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{task.project_name}</span>
+          </Link>
+        ) : null}
         <span>{task.unit_name ?? "Tanpa unit"}</span>
-        {task.progress !== null && task.status !== "completed" ? (
+        {task.progress !== null && task.status !== "done" ? (
           <span className="tnum">{task.progress}%</span>
+        ) : null}
+        {task.comment_count > 0 ? (
+          <span
+            className="inline-flex items-center gap-1"
+            aria-label={`${task.comment_count} komentar`}
+          >
+            <MessageSquare className="size-4" aria-hidden="true" />
+            <span className="tnum">{task.comment_count}</span>
+          </span>
         ) : null}
         <span className="md:hidden">
           <TaskAssignee task={task} compact />

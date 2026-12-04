@@ -9,6 +9,7 @@ import {
   type TaskStatus,
 } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
+import { loadTaskProjectOptions } from "@/lib/projects.server";
 import { subtreeIds } from "@/lib/tree";
 import type {
   TaskListRow,
@@ -37,52 +38,65 @@ type TaskRow = {
   creator_id: string;
   unit_id: string;
   parent_task_id: string | null;
+  project_id: string | null;
+  milestone_id: string | null;
   assignee: { id: string; full_name: string } | null;
   creator: { id: string; full_name: string } | null;
   unit: { id: string; name: string } | null;
+  project: { id: string; name: string } | null;
+};
+
+type CommentCountRow = {
+  task_id: string;
 };
 
 export default async function TugasPage() {
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const [tasksResult, unitsResult, peopleResult, collaboratorsResult] =
-    await Promise.all([
-      supabase
-        .from("tasks")
-        .select(
-          `id, title, description, status, priority, progress,
-           start_date, due_date, assignee_id, creator_id, unit_id,
-           parent_task_id,
-           assignee:profiles!tasks_assignee_id_fkey(id, full_name),
-           creator:profiles!tasks_creator_id_fkey(id, full_name),
-           unit:units!tasks_unit_id_fkey(id, name)`,
-        )
-        .order("due_date", { ascending: true }),
-      supabase
-        .from("units")
-        .select("id, name, parent_id")
-        .order("name"),
-      supabase
-        .from("profiles")
-        .select("id, full_name, role, unit_id")
-        .eq("is_active", true)
-        .order("full_name"),
-      supabase.from("task_collaborators").select("task_id, profile_id"),
-    ]);
+  const [
+    tasksResult,
+    unitsResult,
+    peopleResult,
+    collaboratorsResult,
+    commentsResult,
+  ] = await Promise.all([
+    supabase
+      .from("tasks")
+      .select(
+        `id, title, description, status, priority, progress,
+         start_date, due_date, assignee_id, creator_id, unit_id,
+         parent_task_id, project_id, milestone_id,
+         assignee:profiles!tasks_assignee_id_fkey(id, full_name),
+         creator:profiles!tasks_creator_id_fkey(id, full_name),
+         unit:units!tasks_unit_id_fkey(id, name),
+         project:projects!tasks_project_id_fkey(id, name)`,
+      )
+      .order("due_date", { ascending: true }),
+    supabase.from("units").select("id, name, parent_id").order("name"),
+    supabase
+      .from("profiles")
+      .select("id, full_name, role, unit_id")
+      .eq("is_active", true)
+      .order("full_name"),
+    supabase.from("task_collaborators").select("task_id, profile_id"),
+    supabase.from("task_comments").select("task_id"),
+  ]);
 
   if (
     tasksResult.error ||
     unitsResult.error ||
     peopleResult.error ||
-    collaboratorsResult.error
+    collaboratorsResult.error ||
+    commentsResult.error
   ) {
     console.error(
       "TugasPage: failed to load task data",
       tasksResult.error?.message ??
         unitsResult.error?.message ??
         peopleResult.error?.message ??
-        collaboratorsResult.error?.message,
+        collaboratorsResult.error?.message ??
+        commentsResult.error?.message,
     );
 
     return (
@@ -118,6 +132,12 @@ export default async function TugasPage() {
     }
   }
 
+  const commentCounts = new Map<string, number>();
+
+  for (const row of (commentsResult.data ?? []) as CommentCountRow[]) {
+    commentCounts.set(row.task_id, (commentCounts.get(row.task_id) ?? 0) + 1);
+  }
+
   const seesAll = seesAllTasks(profile.role);
   const accessibleUnits = subtreeIds(units, profile.unit_id);
 
@@ -133,6 +153,9 @@ export default async function TugasPage() {
         (person) => person.unit_id && accessibleUnits.has(person.unit_id),
       );
 
+  const { projects, permissions: projectPermissions } =
+    await loadTaskProjectOptions(supabase, profile, units, people);
+
   const defaultUnitId =
     profile.unit_id && formUnits.some((unit) => unit.id === profile.unit_id)
       ? profile.unit_id
@@ -140,6 +163,9 @@ export default async function TugasPage() {
 
   const tasks: TaskListRow[] = rows.map((row) => {
     const collaboratorIds = collaboratorMap.get(row.id) ?? [];
+    const projectPermission = row.project_id
+      ? projectPermissions.get(row.project_id)
+      : undefined;
     const access = getTaskAccess({
       role: profile.role,
       profileId: profile.id,
@@ -147,6 +173,9 @@ export default async function TugasPage() {
       assigneeId: row.assignee_id,
       collaboratorIds,
       unitAccess: accessibleUnits.has(row.unit_id),
+      projectCanEdit: projectPermission?.canEdit ?? false,
+      projectCanManage: projectPermission?.canManage ?? false,
+      projectIsViewer: projectPermission?.isViewer ?? false,
     });
 
     return {
@@ -168,8 +197,13 @@ export default async function TugasPage() {
       parent_title: row.parent_task_id
         ? (titleById.get(row.parent_task_id) ?? null)
         : null,
+      project_id: row.project_id,
+      project_name: row.project?.name ?? null,
+      milestone_id: row.milestone_id,
       collaborator_ids: collaboratorIds,
-      can_edit_fields: access.canEditFields && formUnitIds.has(row.unit_id),
+      comment_count: commentCounts.get(row.id) ?? 0,
+      can_edit_fields: access.canEditFields &&
+        (formUnitIds.has(row.unit_id) || Boolean(projectPermission?.canEdit)),
       can_delete: access.canDelete,
     };
   });
@@ -202,11 +236,15 @@ export default async function TugasPage() {
         tasks={tasks}
         units={units}
         people={people}
+        projects={projects}
         formUnits={formUnits}
         assignablePeople={assignablePeople}
         currentUserId={profile.id}
         defaultUnitId={defaultUnitId}
-        canCreate={canCreateTasks(profile.role) && formUnits.length > 0}
+        canCreate={
+          (canCreateTasks(profile.role) && formUnits.length > 0) ||
+          projects.length > 0
+        }
       />
     </>
   );

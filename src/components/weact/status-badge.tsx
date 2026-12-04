@@ -4,8 +4,8 @@ import { STATUS_LABELS, type TaskStatus } from "@/lib/roles";
 const STATUS_STYLES: Record<TaskStatus, string> = {
   todo: "bg-status-todo text-status-todo-foreground",
   in_progress: "bg-status-progress text-status-progress-foreground",
-  on_hold: "bg-status-hold text-status-hold-foreground",
-  completed: "bg-status-done text-status-done-foreground",
+  cancelled: "bg-status-hold text-status-hold-foreground",
+  done: "bg-status-done text-status-done-foreground",
 };
 
 export function StatusBadge({

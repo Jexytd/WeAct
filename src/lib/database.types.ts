@@ -14,6 +14,344 @@ export type Database = {
   }
   public: {
     Tables: {
+      doc_folders: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          parent_id: string | null
+          unit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          parent_id?: string | null
+          unit_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          parent_id?: string | null
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "doc_folders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_folders_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "doc_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doc_folders_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_versions: {
+        Row: {
+          created_at: string
+          document_id: string
+          file_name: string
+          file_path: string
+          id: string
+          mime_type: string
+          note: string | null
+          size: number
+          uploaded_by: string
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_id: string
+          file_name: string
+          file_path: string
+          id?: string
+          mime_type: string
+          note?: string | null
+          size: number
+          uploaded_by: string
+          version_number: number
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          mime_type?: string
+          note?: string | null
+          size?: number
+          uploaded_by?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_versions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_versions_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          created_at: string
+          created_by: string
+          current_version_id: string | null
+          deleted_at: string | null
+          description: string | null
+          folder_id: string
+          id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          current_version_id?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          folder_id: string
+          id?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          current_version_id?: string | null
+          deleted_at?: string | null
+          description?: string | null
+          folder_id?: string
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_current_version_fkey"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "doc_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      milestones: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          due_date: string
+          id: string
+          project_id: string
+          sort_order: number
+          status: Database["public"]["Enums"]["milestone_status"]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date: string
+          id?: string
+          project_id: string
+          sort_order?: number
+          status?: Database["public"]["Enums"]["milestone_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string
+          id?: string
+          project_id?: string
+          sort_order?: number
+          status?: Database["public"]["Enums"]["milestone_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "milestones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "milestones_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_preferences: {
+        Row: {
+          email: boolean
+          in_app: boolean
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          email?: boolean
+          in_app?: boolean
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        Update: {
+          email?: boolean
+          in_app?: boolean
+          type?: Database["public"]["Enums"]["notification_type"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          body: string
+          comment_id: string | null
+          created_at: string
+          id: string
+          milestone_id: string | null
+          project_id: string | null
+          read_at: string | null
+          task_id: string | null
+          title: string
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          body: string
+          comment_id?: string | null
+          created_at?: string
+          id?: string
+          milestone_id?: string | null
+          project_id?: string | null
+          read_at?: string | null
+          task_id?: string | null
+          title: string
+          type: Database["public"]["Enums"]["notification_type"]
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string
+          comment_id?: string | null
+          created_at?: string
+          id?: string
+          milestone_id?: string | null
+          project_id?: string | null
+          read_at?: string | null
+          task_id?: string | null
+          title?: string
+          type?: Database["public"]["Enums"]["notification_type"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "task_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_milestone_id_fkey"
+            columns: ["milestone_id"]
+            isOneToOne: false
+            referencedRelation: "milestones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       positions: {
         Row: {
           created_at: string
@@ -112,6 +450,173 @@ export type Database = {
           },
         ]
       }
+      project_members: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          project_id: string
+          role: Database["public"]["Enums"]["project_role"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          project_id: string
+          role?: Database["public"]["Enums"]["project_role"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          project_id?: string
+          role?: Database["public"]["Enums"]["project_role"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_members_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_members_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          archived_at: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_date: string
+          id: string
+          lead_id: string
+          name: string
+          start_date: string
+          status: Database["public"]["Enums"]["project_status"]
+          unit_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_date?: string
+          id?: string
+          lead_id: string
+          name: string
+          start_date?: string
+          status?: Database["public"]["Enums"]["project_status"]
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          due_date?: string
+          id?: string
+          lead_id?: string
+          name?: string
+          start_date?: string
+          status?: Database["public"]["Enums"]["project_status"]
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_activity: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: number
+          new_value: string | null
+          old_value: string | null
+          task_id: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          new_value?: string | null
+          old_value?: string | null
+          task_id: string
+          type: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          new_value?: string | null
+          old_value?: string | null
+          task_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_activity_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_activity_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_collaborators: {
         Row: {
           added_by: string | null
@@ -149,6 +654,153 @@ export type Database = {
           },
           {
             foreignKeyName: "task_collaborators_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_comment_attachments: {
+        Row: {
+          comment_id: string
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          mime_type: string
+          size: number
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id: string
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          mime_type: string
+          size: number
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          mime_type?: string
+          size?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comment_attachments_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "task_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_comment_mentions: {
+        Row: {
+          comment_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id: string
+          user_id: string
+        }
+        Update: {
+          comment_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comment_mentions_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "task_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_comment_mentions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          edited: boolean
+          id: string
+          task_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          edited?: boolean
+          id?: string
+          task_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          edited?: boolean
+          id?: string
+          task_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_comments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_documents: {
+        Row: {
+          document_id: string
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          document_id: string
+          task_id: string
+        }
+        Update: {
+          document_id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_documents_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_documents_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
             referencedRelation: "tasks"
@@ -205,15 +857,18 @@ export type Database = {
       tasks: {
         Row: {
           assignee_id: string | null
+          board_position: number
           completed_at: string | null
           created_at: string
           creator_id: string
           description: string | null
           due_date: string
           id: string
+          milestone_id: string | null
           parent_task_id: string | null
           priority: Database["public"]["Enums"]["task_priority"]
           progress: number | null
+          project_id: string | null
           start_date: string
           status: Database["public"]["Enums"]["task_status"]
           title: string
@@ -223,15 +878,18 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assignee_id?: string | null
+          board_position?: number
           completed_at?: string | null
           created_at?: string
           creator_id: string
           description?: string | null
           due_date?: string
           id?: string
+          milestone_id?: string | null
           parent_task_id?: string | null
           priority?: Database["public"]["Enums"]["task_priority"]
           progress?: number | null
+          project_id?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["task_status"]
           title: string
@@ -240,15 +898,18 @@ export type Database = {
         }
         Update: {
           assignee_id?: string | null
+          board_position?: number
           completed_at?: string | null
           created_at?: string
           creator_id?: string
           description?: string | null
           due_date?: string
           id?: string
+          milestone_id?: string | null
           parent_task_id?: string | null
           priority?: Database["public"]["Enums"]["task_priority"]
           progress?: number | null
+          project_id?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["task_status"]
           title?: string
@@ -271,10 +932,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tasks_milestone_id_fkey"
+            columns: ["milestone_id"]
+            isOneToOne: false
+            referencedRelation: "milestones"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tasks_parent_task_id_fkey"
             columns: ["parent_task_id"]
             isOneToOne: false
             referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -333,17 +1008,117 @@ export type Database = {
       can_access_unit: { Args: { target: string }; Returns: boolean }
       can_assign_to: { Args: { target_profile: string }; Returns: boolean }
       can_create_tasks: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_delete_doc_object: { Args: { p_name: string }; Returns: boolean }
+      can_edit_project_tasks: {
+        Args: { target_project: string }
+        Returns: boolean
+      }
       can_edit_task: { Args: { target_task: string }; Returns: boolean }
+      can_manage_doc_folder: {
+        Args: { target_folder: string }
+        Returns: boolean
+      }
+      can_manage_doc_unit: { Args: { target_unit: string }; Returns: boolean }
+      can_manage_document: {
+        Args: { target_document: string }
+        Returns: boolean
+      }
       can_manage_org: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_manage_project: { Args: { target_project: string }; Returns: boolean }
+      can_upload_doc_folder: {
+        Args: { target_folder: string }
+        Returns: boolean
+      }
+      can_upload_doc_object: { Args: { p_name: string }; Returns: boolean }
+      can_upload_document: {
+        Args: { target_document: string }
+        Returns: boolean
+      }
+      can_user_view_document: {
+        Args: { target_document: string; target_user: string }
+        Returns: boolean
+      }
+      can_user_view_project: {
+        Args: { target_project: string; target_user: string }
+        Returns: boolean
+      }
+      can_user_view_task: {
+        Args: { target_task: string; target_user: string }
+        Returns: boolean
+      }
+      can_view_comment: { Args: { target_comment: string }; Returns: boolean }
+      can_view_doc_folder: { Args: { target_folder: string }; Returns: boolean }
+      can_view_doc_object: { Args: { p_name: string }; Returns: boolean }
+      can_view_document: { Args: { target_document: string }; Returns: boolean }
+      can_view_project: { Args: { target_project: string }; Returns: boolean }
       can_view_task: { Args: { target_task: string }; Returns: boolean }
+      create_notification: {
+        Args: {
+          p_actor_id: string
+          p_body: string
+          p_comment_id: string
+          p_task_id: string
+          p_title: string
+          p_type: Database["public"]["Enums"]["notification_type"]
+          p_user_id: string
+        }
+        Returns: string
+      }
+      create_project_notification: {
+        Args: {
+          p_actor_id: string
+          p_body: string
+          p_milestone_id: string
+          p_project_id: string
+          p_title: string
+          p_type: Database["public"]["Enums"]["notification_type"]
+          p_user_id: string
+        }
+        Returns: string
+      }
+      doc_object_document_id: { Args: { p_name: string }; Returns: string }
+      doc_object_scope: {
+        Args: { p_name: string }
+        Returns: {
+          document_id: string
+          unit_id: string
+        }[]
+      }
+      generate_due_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      generate_milestone_due_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_leader: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_project_member: {
+        Args: {
+          include_viewer?: boolean
+          target_project: string
+          target_user: string
+        }
+        Returns: boolean
+      }
+      is_project_viewer: { Args: { target_project: string }; Returns: boolean }
       my_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
       my_unit_id: { Args: Record<PropertyKey, never>; Returns: string }
+      notification_actor_name: { Args: { p_actor: string }; Returns: string }
+      notification_excerpt: { Args: { p_body: string }; Returns: string }
       sees_all: { Args: Record<PropertyKey, never>; Returns: boolean }
+      task_mention_candidates: {
+        Args: { target_task: string }
+        Returns: {
+          full_name: string
+          id: string
+          position_title: string
+        }[]
+      }
       unit_chain: { Args: { target: string }; Returns: string[] }
     }
     Enums: {
@@ -354,8 +1129,27 @@ export type Database = {
         | "kepala_subbagian"
         | "ketua_tim"
         | "staf"
-      task_priority: "low" | "medium" | "high" | "urgent"
-      task_status: "todo" | "in_progress" | "on_hold" | "completed"
+      milestone_status: "open" | "done"
+      notification_type:
+        | "assigned"
+        | "mention"
+        | "comment"
+        | "status_changed"
+        | "due_soon"
+        | "due_today"
+        | "overdue"
+        | "document_updated"
+        | "project_added"
+        | "milestone_due"
+      project_role: "lead" | "member" | "viewer"
+      project_status:
+        | "planning"
+        | "active"
+        | "on_hold"
+        | "completed"
+        | "cancelled"
+      task_priority: "low" | "normal" | "high" | "urgent"
+      task_status: "todo" | "in_progress" | "cancelled" | "done"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -491,8 +1285,29 @@ export const Constants = {
         "ketua_tim",
         "staf",
       ],
-      task_priority: ["low", "medium", "high", "urgent"],
-      task_status: ["todo", "in_progress", "on_hold", "completed"],
+      milestone_status: ["open", "done"],
+      notification_type: [
+        "assigned",
+        "mention",
+        "comment",
+        "status_changed",
+        "due_soon",
+        "due_today",
+        "overdue",
+        "document_updated",
+        "project_added",
+        "milestone_due",
+      ],
+      project_role: ["lead", "member", "viewer"],
+      project_status: [
+        "planning",
+        "active",
+        "on_hold",
+        "completed",
+        "cancelled",
+      ],
+      task_priority: ["low", "normal", "high", "urgent"],
+      task_status: ["todo", "in_progress", "cancelled", "done"],
     },
   },
 } as const

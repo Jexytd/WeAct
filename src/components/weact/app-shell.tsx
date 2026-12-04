@@ -6,13 +6,17 @@ import { useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
+  FileText,
+  FolderKanban,
   ListChecks,
   LogOut,
   Menu,
   Network,
+  Settings,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import {
   ROLE_LABELS,
   canManageUsers,
@@ -20,6 +24,8 @@ import {
 } from "@/lib/roles";
 import { InitialAvatar } from "@/components/weact/initial-avatar";
 import { DevBadge } from "@/components/weact/dev-badge";
+import { NotificationBell } from "@/components/weact/notifications/notification-bell";
+import type { NotificationItem } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -38,6 +44,7 @@ import {
 } from "@/components/ui/sheet";
 
 type ShellProfile = {
+  id: string;
   full_name: string;
   email: string;
   role: AppRole;
@@ -53,6 +60,8 @@ function navItems(role: AppRole): NavItem[] {
   const items: NavItem[] = [
     { href: "/kalender", label: "Kalender", icon: CalendarDays },
     { href: "/tugas", label: "Tugas", icon: ListChecks },
+    { href: "/projects", label: "Proyek", icon: FolderKanban },
+    { href: "/documents", label: "Dokumen", icon: FileText },
     { href: "/organisasi", label: "Organisasi", icon: Network },
   ];
 
@@ -139,6 +148,12 @@ function UserMenu({ profile }: { profile: ShellProfile }) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
+          <Link href="/pengaturan" className="cursor-pointer">
+            <Settings className="size-4" aria-hidden="true" />
+            Pengaturan
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
           <a href="/keluar" className="cursor-pointer">
             <LogOut className="size-4" aria-hidden="true" />
             Keluar
@@ -151,26 +166,41 @@ function UserMenu({ profile }: { profile: ShellProfile }) {
 
 export function AppShell({
   profile,
+  notifications,
   children,
 }: {
   profile: ShellProfile;
+  notifications: { items: NotificationItem[]; unreadCount: number };
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const desktop = useMediaQuery("(min-width: 1024px)");
 
   return (
     <div className="min-h-svh">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground lg:flex">
         <div className="px-5 pt-6 pb-5">
-          <Link href="/kalender" className="inline-block">
-            <span className="font-heading text-[1.375rem] font-semibold tracking-tight">
-              WeAct
-            </span>
-          </Link>
-          <p className="mt-0.5 text-[11px] text-sidebar-foreground/60">
-            Ruang kerja kantor
-          </p>
-          <DevBadge className="mt-2.5" />
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <Link href="/kalender" className="inline-block">
+                <span className="font-heading text-[1.375rem] font-semibold tracking-tight">
+                  WeAct
+                </span>
+              </Link>
+              <p className="mt-0.5 text-[11px] text-sidebar-foreground/60">
+                Ruang kerja kantor
+              </p>
+              <DevBadge className="mt-2.5" />
+            </div>
+            {desktop ? (
+              <NotificationBell
+                userId={profile.id}
+                initialItems={notifications.items}
+                initialUnreadCount={notifications.unreadCount}
+                tone="sidebar"
+              />
+            ) : null}
+          </div>
         </div>
 
         <nav className="mt-1 flex-1 overflow-y-auto px-3" aria-label="Navigasi utama">
@@ -228,6 +258,14 @@ export function AppShell({
             WeAct
           </Link>
           <DevBadge tone="light" className="ml-auto" />
+          {!desktop ? (
+            <NotificationBell
+              userId={profile.id}
+              initialItems={notifications.items}
+              initialUnreadCount={notifications.unreadCount}
+              tone="header"
+            />
+          ) : null}
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">

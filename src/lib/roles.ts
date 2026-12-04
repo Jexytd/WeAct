@@ -34,29 +34,29 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
 export const STATUSES: TaskStatus[] = [
   "todo",
   "in_progress",
-  "on_hold",
-  "completed",
+  "done",
+  "cancelled",
 ];
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: "Belum mulai",
-  in_progress: "Dikerjakan",
-  on_hold: "Ditunda",
-  completed: "Selesai",
+  todo: "Belum dikerjakan",
+  in_progress: "Sedang dikerjakan",
+  done: "Selesai",
+  cancelled: "Dibatalkan",
 };
 
 export const STATUS_DESCRIPTIONS: Record<TaskStatus, string> = {
   todo: "Tugas sudah diterima tetapi belum dikerjakan.",
   in_progress: "Tugas sedang dikerjakan.",
-  on_hold: "Tugas tertahan dan menunggu keputusan atau bahan.",
-  completed: "Tugas sudah selesai dan diserahkan.",
+  done: "Tugas sudah selesai dan diserahkan.",
+  cancelled: "Tugas dibatalkan dan tidak dihitung dalam progres.",
 };
 
-export const PRIORITIES: TaskPriority[] = ["low", "medium", "high", "urgent"];
+export const PRIORITIES: TaskPriority[] = ["low", "normal", "high", "urgent"];
 
 export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   low: "Rendah",
-  medium: "Sedang",
+  normal: "Normal",
   high: "Tinggi",
   urgent: "Mendesak",
 };

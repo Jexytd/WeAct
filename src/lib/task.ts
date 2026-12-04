@@ -37,11 +37,20 @@ export const taskDraftSchema = z
     priority: taskPrioritySchema,
     start_date: z.iso.date("Tanggal mulai tidak valid."),
     due_date: z.iso.date("Tenggat tidak valid."),
+    project_id: z.uuid("Proyek tidak valid.").nullable(),
+    milestone_id: z.uuid("Milestone tidak valid.").nullable(),
   })
   .refine((data) => data.due_date >= data.start_date, {
     path: ["due_date"],
     message: "Tenggat tidak boleh sebelum tanggal mulai.",
-  });
+  })
+  .refine(
+    (data) => data.project_id !== null || data.milestone_id === null,
+    {
+      path: ["milestone_id"],
+      message: "Pilih proyek terlebih dahulu sebelum memilih milestone.",
+    },
+  );
 
 export type TaskDraft = z.infer<typeof taskDraftSchema>;
 
@@ -70,7 +79,7 @@ export const taskProgressSchema = z
 export const PRIORITY_ORDER: Record<TaskPriority, number> = {
   urgent: 0,
   high: 1,
-  medium: 2,
+  normal: 2,
   low: 3,
 };
 
@@ -85,6 +94,21 @@ export type TaskUnitOption = {
   id: string;
   name: string;
   parent_id: string | null;
+};
+
+export type TaskMilestoneOption = {
+  id: string;
+  title: string;
+};
+
+export type TaskProjectOption = {
+  id: string;
+  name: string;
+  code: string;
+  unit_id: string;
+  unit_name: string | null;
+  members: TaskPersonOption[];
+  milestones: TaskMilestoneOption[];
 };
 
 export type TaskListRow = {
@@ -104,7 +128,11 @@ export type TaskListRow = {
   creator_name: string | null;
   parent_task_id: string | null;
   parent_title: string | null;
+  project_id: string | null;
+  project_name: string | null;
+  milestone_id: string | null;
   collaborator_ids: string[];
+  comment_count: number;
   can_edit_fields: boolean;
   can_delete: boolean;
 };
@@ -119,6 +147,8 @@ export type TaskEditSource = {
   start_date: string;
   due_date: string;
   parent_task_id: string | null;
+  project_id: string | null;
+  milestone_id: string | null;
 };
 
 export type TaskAccessInput = {
@@ -129,6 +159,12 @@ export type TaskAccessInput = {
   collaboratorIds: string[];
   /** Whether the task's unit is the viewer's unit or below it. */
   unitAccess: boolean;
+  /** Member/lead of the task's project (not viewer), mirrors can_edit_project_tasks. */
+  projectCanEdit?: boolean;
+  /** Manager of the task's project, mirrors can_manage_project. */
+  projectCanManage?: boolean;
+  /** Explicit project viewer; the database blocks every mutation for them. */
+  projectIsViewer?: boolean;
 };
 
 export type TaskAccess = {
@@ -150,19 +186,27 @@ export function getTaskAccess({
   assigneeId,
   collaboratorIds,
   unitAccess,
+  projectCanEdit = false,
+  projectCanManage = false,
+  projectIsViewer = false,
 }: TaskAccessInput): TaskAccess {
   const seesAll = seesAllTasks(role);
   const creator = creatorId === profileId;
   const leaderAccess = isLeader(role) && unitAccess;
-  const canEditFields = seesAll || creator || leaderAccess;
+  const canEditFields =
+    !projectIsViewer &&
+    (seesAll || creator || leaderAccess || projectCanEdit);
   const participant =
-    assigneeId === profileId || collaboratorIds.includes(profileId);
+    !projectIsViewer &&
+    (assigneeId === profileId || collaboratorIds.includes(profileId));
 
   return {
     canEditFields,
     canUpdateStatus: canEditFields || participant,
     canManageCollaborators: canEditFields || participant,
-    canDelete: seesAll || creator || leaderAccess,
+    canDelete:
+      !projectIsViewer &&
+      (seesAll || creator || leaderAccess || projectCanManage),
   };
 }
 

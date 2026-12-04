@@ -37,6 +37,9 @@ yarn-error.log*
 # supabase cli
 supabase/.temp/
 
+# cadangan data lokal
+/backups/
+
 # vercel
 .vercel
 

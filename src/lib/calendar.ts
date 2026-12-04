@@ -65,11 +65,11 @@ export const STATUS_EVENT_STYLE: Record<
     color: "var(--status-progress)",
     contrastColor: "var(--status-progress-foreground)",
   },
-  on_hold: {
+  cancelled: {
     color: "var(--status-hold)",
     contrastColor: "var(--status-hold-foreground)",
   },
-  completed: {
+  done: {
     color: "var(--status-done)",
     contrastColor: "var(--status-done-foreground)",
   },

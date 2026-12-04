@@ -3,8 +3,8 @@ import { PRIORITY_LABELS, type TaskPriority } from "@/lib/roles";
 
 const PRIORITY_STYLES: Record<TaskPriority, string> = {
   low: "text-muted-foreground",
-  medium: "text-foreground",
-  high: "text-[#8a6428]",
+  normal: "text-foreground",
+  high: "text-status-hold-foreground",
   urgent: "text-destructive",
 };
 
@@ -19,7 +19,7 @@ export function PriorityLabel({
     <span
       className={cn(
         "text-xs whitespace-nowrap",
-        priority === "medium" || priority === "high" || priority === "urgent"
+        priority === "normal" || priority === "high" || priority === "urgent"
           ? "font-semibold"
           : "font-medium",
         PRIORITY_STYLES[priority],

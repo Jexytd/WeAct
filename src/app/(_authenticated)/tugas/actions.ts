@@ -39,6 +39,26 @@ function describeTaskError(error: DbError, fallback: string) {
     return "Pelaksana hanya dapat mengubah status dan progres tugas.";
   }
 
+  if (error.message.includes("Pelaksana tugas harus menjadi anggota proyek")) {
+    return "Pelaksana tugas harus menjadi anggota proyek.";
+  }
+
+  if (error.message.includes("peran pengamat tidak dapat menjadi pelaksana")) {
+    return "Anggota dengan peran pengamat tidak dapat menjadi pelaksana.";
+  }
+
+  if (error.message.includes("Milestone harus berasal dari proyek")) {
+    return "Milestone harus berasal dari proyek tugas yang sama.";
+  }
+
+  if (error.message.includes("Milestone hanya dapat dipakai")) {
+    return "Pilih proyek terlebih dahulu sebelum memilih milestone.";
+  }
+
+  if (error.message.includes("Proyek tugas tidak ditemukan")) {
+    return "Proyek tugas tidak ditemukan atau tidak dapat diakses.";
+  }
+
   if (
     error.code === "42501" ||
     error.message.includes("row-level security")
@@ -84,6 +104,16 @@ async function canEditTask(
   return !error && data === true;
 }
 
+async function canEditProjectTasks(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  projectId: string,
+) {
+  const { data, error } = await supabase.rpc("can_edit_project_tasks", {
+    target_project: projectId,
+  });
+  return !error && data === true;
+}
+
 function revalidateTask(taskId: string) {
   revalidatePath("/tugas");
   revalidatePath(`/tugas/${taskId}`);
@@ -105,17 +135,11 @@ export async function createTask(
   }
 
   const profile = await requireProfile();
-
-  if (!canCreateTasks(profile.role)) {
-    return {
-      ok: false,
-      error: "Hanya pimpinan yang dapat membuat tugas.",
-    };
-  }
-
   const supabase = await createClient();
   let unitId = parsed.data.unit_id;
   let parentId: string | null = null;
+  let projectId = parsed.data.project_id;
+  let milestoneId = parsed.data.milestone_id;
 
   if (parentTaskId) {
     const { data: parent, error: parentError } = await supabase
@@ -142,9 +166,45 @@ export async function createTask(
 
     unitId = parent.unit_id;
     parentId = parent.id;
+    projectId = null;
+    milestoneId = null;
   }
 
-  if (!(await canAccessUnit(supabase, unitId))) {
+  if (projectId) {
+    const { data: project, error: projectError } = await supabase
+      .from("projects")
+      .select("id, unit_id")
+      .eq("id", projectId)
+      .maybeSingle();
+
+    if (projectError) {
+      console.error("createTask: failed to read project", projectError.message);
+      return { ok: false, error: "Proyek tidak dapat dibaca. Coba lagi." };
+    }
+
+    if (!project) {
+      return {
+        ok: false,
+        error: "Proyek tidak ditemukan atau tidak dapat diakses.",
+      };
+    }
+
+    if (!(await canEditProjectTasks(supabase, projectId))) {
+      return {
+        ok: false,
+        error: "Anda tidak berwenang menambah tugas di proyek ini.",
+      };
+    }
+
+    unitId = project.unit_id;
+  } else if (!canCreateTasks(profile.role)) {
+    return {
+      ok: false,
+      error: "Hanya pimpinan yang dapat membuat tugas.",
+    };
+  }
+
+  if (!projectId && !(await canAccessUnit(supabase, unitId))) {
     return {
       ok: false,
       error: "Anda tidak berwenang menugaskan di unit ini.",
@@ -153,6 +213,7 @@ export async function createTask(
 
   if (
     parsed.data.assignee_id &&
+    !projectId &&
     !(await canAssignTo(supabase, parsed.data.assignee_id))
   ) {
     return {
@@ -173,6 +234,8 @@ export async function createTask(
       start_date: parsed.data.start_date,
       due_date: parsed.data.due_date,
       parent_task_id: parentId,
+      project_id: projectId,
+      milestone_id: milestoneId,
     })
     .select("id")
     .single();
@@ -290,7 +353,7 @@ export async function updateTask(
 
   const { data: task, error: fetchError } = await supabase
     .from("tasks")
-    .select("id, creator_id, unit_id, parent_task_id")
+    .select("id, creator_id, unit_id, parent_task_id, project_id")
     .eq("id", parsedId.data)
     .maybeSingle();
 
@@ -306,18 +369,56 @@ export async function updateTask(
     };
   }
 
+  const currentProjectEditable = task.project_id
+    ? await canEditProjectTasks(supabase, task.project_id)
+    : false;
+  const targetProjectEditable = parsed.data.project_id
+    ? await canEditProjectTasks(supabase, parsed.data.project_id)
+    : false;
+
   const allowed =
     seesAllTasks(profile.role) ||
     task.creator_id === profile.id ||
-    (isLeader(profile.role) && (await canAccessUnit(supabase, task.unit_id)));
+    (isLeader(profile.role) && (await canAccessUnit(supabase, task.unit_id))) ||
+    currentProjectEditable ||
+    targetProjectEditable;
 
   if (!allowed) {
     return { ok: false, error: "Anda tidak berwenang mengubah tugas ini." };
   }
 
-  const unitId = task.parent_task_id ? task.unit_id : parsed.data.unit_id;
+  const projectId = task.parent_task_id ? null : parsed.data.project_id;
+  const milestoneId = projectId ? parsed.data.milestone_id : null;
+  let unitId = task.parent_task_id ? task.unit_id : parsed.data.unit_id;
 
-  if (!(await canAccessUnit(supabase, unitId))) {
+  if (projectId) {
+    const { data: project, error: projectError } = await supabase
+      .from("projects")
+      .select("id, unit_id")
+      .eq("id", projectId)
+      .maybeSingle();
+
+    if (projectError) {
+      console.error("updateTask: failed to read project", projectError.message);
+      return { ok: false, error: "Proyek tidak dapat dibaca. Coba lagi." };
+    }
+
+    if (!project) {
+      return {
+        ok: false,
+        error: "Proyek tidak ditemukan atau tidak dapat diakses.",
+      };
+    }
+
+    if (!(await canEditProjectTasks(supabase, projectId))) {
+      return {
+        ok: false,
+        error: "Anda tidak berwenang mengubah tugas di proyek ini.",
+      };
+    }
+
+    unitId = project.unit_id;
+  } else if (!(await canAccessUnit(supabase, unitId))) {
     return {
       ok: false,
       error: "Anda tidak berwenang menugaskan di unit ini.",
@@ -326,6 +427,7 @@ export async function updateTask(
 
   if (
     parsed.data.assignee_id &&
+    !projectId &&
     !(await canAssignTo(supabase, parsed.data.assignee_id))
   ) {
     return {
@@ -344,6 +446,8 @@ export async function updateTask(
       priority: parsed.data.priority,
       start_date: parsed.data.start_date,
       due_date: parsed.data.due_date,
+      project_id: projectId,
+      milestone_id: milestoneId,
     })
     .eq("id", task.id);
 
@@ -428,7 +532,7 @@ export async function updateTaskProgress(
   }
 
   const nextProgress =
-    task.status === "completed" ? 100 : parsedProgress.data;
+    task.status === "done" ? 100 : parsedProgress.data;
 
   const { error } = await supabase
     .from("tasks")

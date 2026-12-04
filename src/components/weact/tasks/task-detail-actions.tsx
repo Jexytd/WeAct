@@ -5,6 +5,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import type {
   TaskEditSource,
   TaskPersonOption,
+  TaskProjectOption,
   TaskUnitOption,
 } from "@/lib/task";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ type TaskDetailActionsProps = {
   task: TaskEditSource;
   units: TaskUnitOption[];
   people: TaskPersonOption[];
+  projects?: TaskProjectOption[];
   defaultUnitId: string | null;
   canEdit: boolean;
   canDelete: boolean;
@@ -24,6 +26,7 @@ export function TaskDetailActions({
   task,
   units,
   people,
+  projects,
   defaultUnitId,
   canEdit,
   canDelete,
@@ -68,6 +71,7 @@ export function TaskDetailActions({
         task={task}
         units={units}
         people={people}
+        projects={projects}
         defaultUnitId={defaultUnitId}
       />
 
