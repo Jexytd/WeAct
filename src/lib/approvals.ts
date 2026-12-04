@@ -448,6 +448,7 @@ export type ApprovalPersonOption = {
 
 export type ApprovalAdminFlow = ApprovalFlow & {
   used: boolean;
+  usage_count: number;
   unit_name: string | null;
 };
 

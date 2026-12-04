@@ -893,6 +893,11 @@ export async function loadAdminApprovalFlows(): Promise<AdminApprovalFlowsData |
   }
 
   const usedIds = new Set((usedResult.data ?? []).map((row) => row.flow_id));
+  const usageCounts = new Map<string, number>();
+
+  for (const row of usedResult.data ?? []) {
+    usageCounts.set(row.flow_id, (usageCounts.get(row.flow_id) ?? 0) + 1);
+  }
 
   return {
     flows: ((flowsResult.data ?? []) as unknown as AdminFlowRow[]).map(
@@ -900,6 +905,7 @@ export async function loadAdminApprovalFlows(): Promise<AdminApprovalFlowsData |
         ...mapFlow(row),
         unit_name: joined(row.unit)?.name ?? null,
         used: usedIds.has(row.id),
+        usage_count: usageCounts.get(row.id) ?? 0,
       }),
     ),
     people: formData.people,

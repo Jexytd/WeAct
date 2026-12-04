@@ -729,7 +729,7 @@ export function ApprovalFlowAdmin({
                         </span>
                         {flow.used ? (
                           <span className="inline-flex items-center gap-1 rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            Sudah dipakai
+                            {flow.usage_count} pengajuan
                           </span>
                         ) : null}
                         {busy ? (
