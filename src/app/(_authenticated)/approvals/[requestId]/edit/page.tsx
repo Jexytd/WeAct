@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ClipboardCheck, TriangleAlert } from "lucide-react";
+import { requireProfile } from "@/lib/auth";
 import {
   loadApprovalDetail,
   loadApprovalFlowById,
@@ -22,9 +23,10 @@ type PageProps = {
 
 export default async function EditApprovalPage({ params }: PageProps) {
   const { requestId } = await params;
+  const profile = await requireProfile();
   const [detail, formData] = await Promise.all([
     loadApprovalDetail(requestId),
-    loadApprovalFormData(),
+    loadApprovalFormData(profile.unit_id ?? undefined),
   ]);
 
   if (!detail || !formData) {

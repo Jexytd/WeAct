@@ -43,6 +43,7 @@ function flow(overrides: Record<string, unknown> = {}) {
     name: "Alur Uji",
     description: "",
     subject_type: "general",
+    unit_id: null,
     steps: [step()],
     ...overrides,
   };
@@ -252,6 +253,15 @@ test("approvalFlowDraftSchema: 1-6 tahap dan target penyetuju", () => {
     steps: [step({ approver_type: "project_lead" })],
   });
   assert.equal(approvalFlowDraftSchema.safeParse(projectLeadTask).success, true);
+
+  assert.equal(
+    approvalFlowDraftSchema.safeParse(flow({ unit_id: REQUEST_ID })).success,
+    true,
+  );
+  assert.equal(
+    approvalFlowDraftSchema.safeParse(flow({ unit_id: "semua-unit" })).success,
+    false,
+  );
 });
 
 test("resolveApprovalAttachmentMime: ekstensi lebih diutamakan", () => {

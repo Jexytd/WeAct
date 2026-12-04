@@ -36,12 +36,14 @@ insert into test_ids (key, id) values
   ('flow_self', 'ffffffff-ffff-4fff-8fff-fffffffff102'),
   ('flow_missing', 'ffffffff-ffff-4fff-8fff-fffffffff103'),
   ('flow_direct', 'ffffffff-ffff-4fff-8fff-fffffffff104'),
+  ('flow_unit_a', 'ffffffff-ffff-4fff-8fff-fffffffff105'),
   ('req_full', '99999999-9999-4999-8999-999999999901'),
   ('req_revision', '99999999-9999-4999-8999-999999999902'),
   ('req_missing', '99999999-9999-4999-8999-999999999903'),
   ('req_self', '99999999-9999-4999-8999-999999999904'),
   ('req_stale', '99999999-9999-4999-8999-999999999905'),
-  ('req_freeze', '99999999-9999-4999-8999-999999999906');
+  ('req_freeze', '99999999-9999-4999-8999-999999999906'),
+  ('req_wrong_unit', '99999999-9999-4999-8999-999999999907');
 
 -- ---------------------------------------------------------------------------
 -- Pembantu: pastikan sebuah pernyataan gagal dengan pesan tertentu
@@ -246,6 +248,18 @@ values
     true
   );
 
+insert into public.approval_flows (
+  id, name, description, subject_type, unit_id, is_active
+)
+values (
+  (select id from test_ids where key = 'flow_unit_a'),
+  'Persetujuan Khusus Unit A',
+  'Hanya berlaku untuk pengajuan Unit Uji Utama.',
+  'general',
+  (select id from test_ids where key = 'unit_a'),
+  true
+);
+
 insert into public.approval_flow_steps (
   flow_id, step_order, name, approver_type, specific_user_id
 )
@@ -287,6 +301,13 @@ values
   ),
   (
     (select id from test_ids where key = 'flow_direct'),
+    1,
+    'Persetujuan Atasan Langsung',
+    'direct_manager',
+    null
+  ),
+  (
+    (select id from test_ids where key = 'flow_unit_a'),
     1,
     'Persetujuan Atasan Langsung',
     'direct_manager',
@@ -1205,7 +1226,7 @@ set local role authenticated;
 
 select public._test_expect_error(
   format(
-    'select public.save_approval_flow(null, %L, %L, %L, %L::jsonb)',
+    'select public.save_approval_flow(null, %L, %L, %L, %L::jsonb, null)',
     'Alur Tidak Sah',
     '',
     'general',
@@ -1260,7 +1281,8 @@ begin
         'approver_type', 'specific_user',
         'specific_user_id', (select id from test_ids where key = 'manager_b')
       )
-    )
+    ),
+    (select id from test_ids where key = 'unit_b')
   );
 
   if not v_duplicated then
@@ -1291,6 +1313,12 @@ begin
   end if;
 
   if (
+    select unit_id from public.approval_flows where id = v_saved
+  ) <> (select id from test_ids where key = 'unit_b') then
+    raise exception 'TEST_GAGAL: cakupan unit alur baru tidak tersimpan.';
+  end if;
+
+  if (
     select flow_name from public.approval_requests
     where id = (select id from test_ids where key = 'req_full')
   ) <> 'Persetujuan Dua Tahap' then
@@ -1298,6 +1326,45 @@ begin
   end if;
 end;
 $do$;
+
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Skenario: alur khusus unit tidak dapat dipakai unit lain
+-- ---------------------------------------------------------------------------
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'requester_b'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+
+insert into public.approval_requests (
+  id, flow_id, flow_name, title, description, subject_type,
+  requester_id, unit_id
+)
+values (
+  (select id from test_ids where key = 'req_wrong_unit'),
+  (select id from test_ids where key = 'flow_unit_a'),
+  'Persetujuan Khusus Unit A',
+  'Pengajuan dari unit lain',
+  'Menguji cakupan unit alur.',
+  'general',
+  (select id from test_ids where key = 'requester_b'),
+  (select id from test_ids where key = 'unit_b')
+);
+
+select public._test_expect_error(
+  format(
+    'select public.submit_approval(%L)',
+    (select id from test_ids where key = 'req_wrong_unit')
+  ),
+  'Alur persetujuan tidak berlaku untuk unit pengajuan.'
+);
 
 reset role;
 

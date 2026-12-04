@@ -373,6 +373,7 @@ export const approvalFlowDraftSchema = z
       .trim()
       .max(500, "Deskripsi alur maksimal 500 karakter."),
     subject_type: z.enum(APPROVAL_FLOW_SUBJECT_TYPES),
+    unit_id: z.uuid("Unit alur tidak valid.").nullable(),
     steps: z
       .array(approvalFlowStepDraftSchema)
       .min(1, "Alur harus memiliki minimal satu tahap.")
@@ -432,6 +433,7 @@ export type ApprovalFlow = {
   name: string;
   description: string | null;
   subject_type: ApprovalSubjectType | string;
+  unit_id: string | null;
   is_active: boolean;
   steps: ApprovalFlowStep[];
 };
@@ -444,12 +446,20 @@ export type ApprovalPersonOption = {
   position_title: string | null;
 };
 
-export type ApprovalAdminFlow = ApprovalFlow & { used: boolean };
+export type ApprovalAdminFlow = ApprovalFlow & {
+  used: boolean;
+  unit_name: string | null;
+};
 
 export type ApprovalPositionOption = {
   id: string;
   title: string;
   unit_name: string | null;
+};
+
+export type ApprovalUnitOption = {
+  id: string;
+  name: string;
 };
 
 export type ApprovalSubjectOption = {

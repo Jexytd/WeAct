@@ -47,6 +47,7 @@ import {
   type ApprovalFlowSubjectType,
   type ApprovalPersonOption,
   type ApprovalPositionOption,
+  type ApprovalUnitOption,
   type ApproverType,
 } from "@/lib/approvals";
 import {
@@ -90,6 +91,7 @@ type EditorState = {
   name: string;
   description: string;
   subject_type: ApprovalFlowSubjectType;
+  unit_id: string;
   steps: EditableStep[];
   used: boolean;
 };
@@ -109,6 +111,7 @@ function emptyEditor(): EditorState {
     name: "",
     description: "",
     subject_type: "general",
+    unit_id: "",
     steps: [
       {
         key: stepKey(),
@@ -130,6 +133,7 @@ function editorFromFlow(flow: ApprovalAdminFlow): EditorState {
     subject_type: (flow.subject_type === "general"
       ? "general"
       : flow.subject_type) as ApprovalFlowSubjectType,
+    unit_id: flow.unit_id ?? "",
     steps: flow.steps.map((step) => ({
       key: step.id,
       name: step.name,
@@ -394,10 +398,12 @@ export function ApprovalFlowAdmin({
   flows,
   people,
   positions,
+  units,
 }: {
   flows: ApprovalAdminFlow[];
   people: ApprovalPersonOption[];
   positions: ApprovalPositionOption[];
+  units: ApprovalUnitOption[];
 }) {
   const router = useRouter();
   const [editor, setEditor] = useState<EditorState>(() =>
@@ -524,6 +530,7 @@ export function ApprovalFlowAdmin({
       name: editor.name,
       description: editor.description,
       subject_type: editor.subject_type,
+      unit_id: editor.unit_id || null,
       steps: draftSteps,
     });
 
@@ -706,7 +713,8 @@ export function ApprovalFlowAdmin({
                       </span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
                         {approvalFlowSubjectLabel(flow.subject_type)} ·{" "}
-                        {flow.steps.length} tahap
+                        {flow.unit_name ?? "Semua unit"} · {flow.steps.length}{" "}
+                        tahap
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1">
                         <span
@@ -827,6 +835,39 @@ export function ApprovalFlowAdmin({
               </div>
 
               <div className="space-y-1.5">
+                <Label htmlFor="flow-unit">Unit</Label>
+                <Select
+                  value={editor.unit_id || "all"}
+                  disabled={saving}
+                  onValueChange={(value) =>
+                    setEditor((current) => ({
+                      ...current,
+                      unit_id: value === "all" ? "" : value,
+                    }))
+                  }
+                >
+                  <SelectTrigger
+                    id="flow-unit"
+                    aria-label="Unit alur"
+                    className="h-11 w-full md:h-9"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua unit</SelectItem>
+                    {units.map((unit) => (
+                      <SelectItem key={unit.id} value={unit.id}>
+                        {unit.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Alur khusus unit hanya muncul untuk pegawai unit tersebut.
+                </p>
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="flow-description">
                   Deskripsi{" "}
                   <span className="font-normal text-muted-foreground">

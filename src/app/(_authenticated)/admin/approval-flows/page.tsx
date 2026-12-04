@@ -80,6 +80,7 @@ export default async function ApprovalFlowsAdminPage() {
         flows={data.flows}
         people={data.people}
         positions={data.positions}
+        units={data.units}
       />
     </>
   );

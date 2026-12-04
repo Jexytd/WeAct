@@ -35,7 +35,7 @@ function first(value: string | string[] | undefined) {
 export default async function NewApprovalPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const profile = await requireProfile();
-  const data = await loadApprovalFormData();
+  const data = await loadApprovalFormData(profile.unit_id ?? undefined);
 
   let subjectType: ApprovalSubjectType = "general";
   let subjectId: string | null = null;

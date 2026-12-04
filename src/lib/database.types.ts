@@ -184,6 +184,7 @@ export type Database = {
           is_active: boolean
           name: string
           subject_type: string
+          unit_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -195,6 +196,7 @@ export type Database = {
           is_active?: boolean
           name: string
           subject_type?: string
+          unit_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -205,6 +207,7 @@ export type Database = {
           is_active?: boolean
           name?: string
           subject_type?: string
+          unit_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -213,6 +216,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_flows_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
@@ -1609,6 +1619,7 @@ export type Database = {
           p_name: string
           p_steps: Json
           p_subject_type: string
+          p_unit_id?: string
         }
         Returns: {
           duplicated: boolean

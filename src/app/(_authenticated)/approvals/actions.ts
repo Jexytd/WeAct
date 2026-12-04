@@ -677,6 +677,7 @@ export async function saveApprovalFlow(
     p_name: parsed.data.name,
     p_description: parsed.data.description || "",
     p_subject_type: parsed.data.subject_type,
+    p_unit_id: parsed.data.unit_id ?? undefined,
     p_steps: parsed.data.steps.map((step) => ({
       name: step.name,
       approver_type: step.approver_type,

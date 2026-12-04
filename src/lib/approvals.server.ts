@@ -20,6 +20,7 @@ import {
   type ApprovalPreviewStep,
   type ApprovalSubjectOption,
   type ApprovalSubjectType,
+  type ApprovalUnitOption,
 } from "@/lib/approvals";
 
 type Client = SupabaseClient<Database>;
@@ -293,6 +294,7 @@ type FlowRow = {
   name: string;
   description: string | null;
   subject_type: string;
+  unit_id: string | null;
   is_active: boolean;
   steps: {
     id: string;
@@ -310,6 +312,7 @@ function mapFlow(row: FlowRow): ApprovalFlow {
     name: row.name,
     description: row.description,
     subject_type: row.subject_type,
+    unit_id: row.unit_id,
     is_active: row.is_active,
     steps: [...(row.steps ?? [])]
       .sort((left, right) => left.step_order - right.step_order)
@@ -324,17 +327,25 @@ function mapFlow(row: FlowRow): ApprovalFlow {
   };
 }
 
-export async function loadApprovalFormData(): Promise<ApprovalFormData | null> {
+export async function loadApprovalFormData(
+  unitId?: string,
+): Promise<ApprovalFormData | null> {
   const supabase = await createClient();
 
+  let flowsQuery = supabase
+    .from("approval_flows")
+    .select(
+      `id, name, description, subject_type, unit_id, is_active,
+       steps:approval_flow_steps(id, step_order, name, approver_type, specific_user_id, position_id)`,
+    )
+    .eq("is_active", true);
+
+  if (unitId) {
+    flowsQuery = flowsQuery.or(`unit_id.is.null,unit_id.eq.${unitId}`);
+  }
+
   const [flowsResult, peopleResult, positionsResult] = await Promise.all([
-    supabase
-      .from("approval_flows")
-      .select(
-        `id, name, description, subject_type, is_active,
-         steps:approval_flow_steps(id, step_order, name, approver_type, specific_user_id, position_id)`,
-      )
-      .eq("is_active", true)
+    flowsQuery
       .order("name")
       .order("step_order", { referencedTable: "steps", ascending: true }),
     supabase
@@ -405,7 +416,7 @@ export async function loadApprovalFlowById(
   const { data, error } = await supabase
     .from("approval_flows")
     .select(
-      `id, name, description, subject_type, is_active,
+      `id, name, description, subject_type, unit_id, is_active,
        steps:approval_flow_steps(id, step_order, name, approver_type, specific_user_id, position_id)`,
     )
     .eq("id", flowId)
@@ -842,6 +853,11 @@ export type AdminApprovalFlowsData = {
   flows: ApprovalAdminFlow[];
   people: ApprovalPersonOption[];
   positions: ApprovalPositionOption[];
+  units: ApprovalUnitOption[];
+};
+
+type AdminFlowRow = FlowRow & {
+  unit: { name: string } | { name: string }[] | null;
 };
 
 export async function loadAdminApprovalFlows(): Promise<AdminApprovalFlowsData | null> {
@@ -850,24 +866,27 @@ export async function loadAdminApprovalFlows(): Promise<AdminApprovalFlowsData |
 
   const supabase = await createClient();
 
-  const [flowsResult, usedResult, formData] = await Promise.all([
+  const [flowsResult, usedResult, unitsResult, formData] = await Promise.all([
     supabase
       .from("approval_flows")
       .select(
-        `id, name, description, subject_type, is_active,
+        `id, name, description, subject_type, unit_id, is_active,
+         unit:units(name),
          steps:approval_flow_steps(id, step_order, name, approver_type, specific_user_id, position_id)`,
       )
       .order("name")
       .order("step_order", { referencedTable: "steps", ascending: true }),
     supabase.from("approval_requests").select("flow_id"),
+    supabase.from("units").select("id, name").order("name"),
     loadApprovalFormData(),
   ]);
 
-  if (flowsResult.error || usedResult.error || !formData) {
+  if (flowsResult.error || usedResult.error || unitsResult.error || !formData) {
     console.error(
       "loadAdminApprovalFlows: failed",
       flowsResult.error?.message ??
         usedResult.error?.message ??
+        unitsResult.error?.message ??
         "form data unavailable",
     );
     return null;
@@ -876,11 +895,15 @@ export async function loadAdminApprovalFlows(): Promise<AdminApprovalFlowsData |
   const usedIds = new Set((usedResult.data ?? []).map((row) => row.flow_id));
 
   return {
-    flows: ((flowsResult.data ?? []) as unknown as FlowRow[]).map((row) => ({
-      ...mapFlow(row),
-      used: usedIds.has(row.id),
-    })),
+    flows: ((flowsResult.data ?? []) as unknown as AdminFlowRow[]).map(
+      (row) => ({
+        ...mapFlow(row),
+        unit_name: joined(row.unit)?.name ?? null,
+        used: usedIds.has(row.id),
+      }),
+    ),
     people: formData.people,
     positions: formData.positions,
+    units: (unitsResult.data ?? []) as ApprovalUnitOption[],
   };
 }
