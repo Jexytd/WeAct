@@ -512,6 +512,23 @@ export function DocumentDetailSheet({
                               ) : null}
                             </div>
                             <Button
+                              asChild
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-8 shrink-0 text-muted-foreground"
+                            >
+                              <Link
+                                href={`/approvals/new?documentId=${item!.id}&versionId=${version.id}`}
+                                aria-label={`Ajukan persetujuan untuk versi ${version.version_number}`}
+                                title={`Ajukan persetujuan versi ${version.version_number}`}
+                              >
+                                <ClipboardCheck
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                              </Link>
+                            </Button>
+                            <Button
                               type="button"
                               variant="ghost"
                               size="icon-sm"

@@ -22,6 +22,7 @@ type PageProps = {
     taskId?: string | string[];
     projectId?: string | string[];
     documentId?: string | string[];
+    versionId?: string | string[];
     subjectType?: string | string[];
     subjectId?: string | string[];
   }>;
@@ -36,12 +37,14 @@ export default async function NewApprovalPage({ searchParams }: PageProps) {
   const profile = await requireProfile();
   const data = await loadApprovalFormData();
 
-  let subjectType: ApprovalSubjectType = "none";
+  let subjectType: ApprovalSubjectType = "general";
   let subjectId: string | null = null;
+  let subjectVersionId: string | null = null;
 
   const taskId = first(params.taskId);
   const projectId = first(params.projectId);
   const documentId = first(params.documentId);
+  const versionId = first(params.versionId);
   const explicitType = first(params.subjectType);
   const explicitId = first(params.subjectId);
 
@@ -54,6 +57,9 @@ export default async function NewApprovalPage({ searchParams }: PageProps) {
   } else if (documentId) {
     subjectType = "document";
     subjectId = documentId;
+    if (versionId && z.uuid().safeParse(versionId).success) {
+      subjectVersionId = versionId;
+    }
   } else if (
     explicitType === "task" ||
     explicitType === "project" ||
@@ -66,11 +72,11 @@ export default async function NewApprovalPage({ searchParams }: PageProps) {
   let subject: ApprovalSubjectOption | null = null;
 
   if (subjectId && z.uuid().safeParse(subjectId).success) {
-    subject = await loadApprovalSubject(subjectType, subjectId);
+    subject = await loadApprovalSubject(subjectType, subjectId, subjectVersionId);
   }
 
   if (!subject) {
-    subjectType = "none";
+    subjectType = "general";
   }
 
   if (!data) {

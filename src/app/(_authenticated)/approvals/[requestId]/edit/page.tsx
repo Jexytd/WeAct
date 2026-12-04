@@ -115,6 +115,8 @@ export default async function EditApprovalPage({ params }: PageProps) {
           flow_id: detail.detail.flow_id,
           subject_type: detail.detail.subject_type,
           subject_id: detail.detail.subject_id,
+          subject_version_id: detail.detail.subject_version_id,
+          subject_version_number: detail.detail.subject_version_number,
           subject_label: detail.detail.subject_label,
         }}
         attachments={detail.detail.attachments}

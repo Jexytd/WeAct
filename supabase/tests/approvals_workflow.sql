@@ -327,7 +327,7 @@ values
     'Persetujuan Dua Tahap',
     'Pengajuan dua tahap',
     'Menguji alur persetujuan penuh.',
-    'none',
+    'general',
     (select id from test_ids where key = 'requester_b'),
     (select id from test_ids where key = 'unit_b')
   ),
@@ -337,7 +337,7 @@ values
     'Persetujuan Dua Tahap',
     'Pengajuan yang akan direvisi',
     'Menguji pengembalian dan kirim ulang.',
-    'none',
+    'general',
     (select id from test_ids where key = 'requester_b'),
     (select id from test_ids where key = 'unit_b')
   ),
@@ -347,7 +347,7 @@ values
     'Persetujuan Dua Tahap',
     'Pengajuan penyetujuan ganda',
     'Menguji penyetujuan kedua pada tahap yang sudah maju.',
-    'none',
+    'general',
     (select id from test_ids where key = 'requester_b'),
     (select id from test_ids where key = 'unit_b')
   );
@@ -862,8 +862,8 @@ values (
   (select id from test_ids where key = 'flow_missing'),
   'Persetujuan Tanpa Pimpinan',
   'Pengajuan tanpa pimpinan',
-  null,
-  'none',
+  '',
+  'general',
   (select id from test_ids where key = 'solo_a'),
   (select id from test_ids where key = 'unit_a')
 );
@@ -923,8 +923,8 @@ values (
   (select id from test_ids where key = 'flow_self'),
   'Persetujuan Mandiri',
   'Pengajuan oleh penyetuju sendiri',
-  null,
-  'none',
+  '',
+  'general',
   (select id from test_ids where key = 'self_requester'),
   (select id from test_ids where key = 'unit_c')
 );
@@ -1017,8 +1017,8 @@ values (
   (select id from test_ids where key = 'flow_direct'),
   'Persetujuan Atasan Beku',
   'Pengajuan pembekuan penyetuju',
-  null,
-  'none',
+  '',
+  'general',
   (select id from test_ids where key = 'requester_d'),
   (select id from test_ids where key = 'unit_d')
 );
@@ -1067,7 +1067,7 @@ begin
   select approver_id into v_approver
   from public.preview_approval_flow(
     (select id from test_ids where key = 'flow_direct'),
-    'none',
+    'general',
     null
   );
 
@@ -1328,5 +1328,52 @@ begin
   end if;
 end;
 $do$;
+
+-- ---------------------------------------------------------------------------
+-- Skenario: draf dapat dibuat lewat INSERT ... RETURNING (PostgREST)
+-- ---------------------------------------------------------------------------
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'requester_b'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+
+do $do$
+declare
+  v_id uuid;
+begin
+  insert into public.approval_requests (
+    flow_id, flow_name, title, description, subject_type,
+    requester_id, unit_id
+  )
+  values (
+    (select id from test_ids where key = 'flow_direct'),
+    'Persetujuan Atasan Beku',
+    'Draf dengan returning',
+    '',
+    'general',
+    (select id from test_ids where key = 'requester_b'),
+    (select id from test_ids where key = 'unit_b')
+  )
+  returning id into v_id;
+
+  if v_id is null then
+    raise exception 'TEST_GAGAL: INSERT ... RETURNING tidak mengembalikan id.';
+  end if;
+
+  if not exists (
+    select 1 from public.approval_requests where id = v_id
+  ) then
+    raise exception 'TEST_GAGAL: draf baru tidak dapat dibaca oleh pengaju.';
+  end if;
+end;
+$do$;
+
+reset role;
 
 rollback;

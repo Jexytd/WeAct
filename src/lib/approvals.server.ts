@@ -268,7 +268,7 @@ export async function fetchApprovalPreview(
   const { data, error } = await supabase.rpc("preview_approval_flow", {
     p_flow_id: flowId,
     p_subject_type: subjectType,
-    p_subject_id: subjectType === "none" ? undefined : subjectId ?? undefined,
+    p_subject_id: subjectType === "general" ? undefined : subjectId ?? undefined,
   });
 
   if (error) {
@@ -425,8 +425,9 @@ export async function loadApprovalFlowById(
 export async function loadApprovalSubject(
   subjectType: ApprovalSubjectType,
   subjectId: string,
+  subjectVersionId: string | null = null,
 ): Promise<ApprovalSubjectOption | null> {
-  if (subjectType === "none") return null;
+  if (subjectType === "general") return null;
 
   const supabase = await createClient();
 
@@ -444,6 +445,7 @@ export async function loadApprovalSubject(
       id: data.id,
       label: data.title,
       detail: joined(data.project)?.name ?? null,
+      version_id: null,
     };
   }
 
@@ -456,26 +458,62 @@ export async function loadApprovalSubject(
 
     if (!data) return null;
 
-    return { type: "project", id: data.id, label: data.name, detail: data.code };
+    return {
+      type: "project",
+      id: data.id,
+      label: data.name,
+      detail: data.code,
+      version_id: null,
+    };
   }
 
   const { data } = await supabase
     .from("documents")
-    .select("id, title")
+    .select(
+      `id, title,
+       current_version:document_versions!documents_current_version_fkey(id, version_number)`,
+    )
     .eq("id", subjectId)
     .is("deleted_at", null)
     .maybeSingle();
 
   if (!data) return null;
 
-  return { type: "document", id: data.id, label: data.title, detail: null };
+  const current = joined(data.current_version);
+
+  if (!subjectVersionId) {
+    return {
+      type: "document",
+      id: data.id,
+      label: data.title,
+      detail: current?.version_number ? `Versi ${current.version_number}` : null,
+      version_id: current?.id ?? null,
+    };
+  }
+
+  const { data: version } = await supabase
+    .from("document_versions")
+    .select("id, version_number")
+    .eq("id", subjectVersionId)
+    .eq("document_id", data.id)
+    .maybeSingle();
+
+  if (!version) return null;
+
+  return {
+    type: "document",
+    id: data.id,
+    label: data.title,
+    detail: `Versi ${version.version_number}`,
+    version_id: version.id,
+  };
 }
 
 export async function searchApprovalSubjects(
   subjectType: ApprovalSubjectType,
   rawQuery: string,
 ): Promise<ApprovalSubjectOption[]> {
-  if (subjectType === "none") return [];
+  if (subjectType === "general") return [];
 
   const query = rawQuery.trim().replace(/[%_]/g, "");
   if (query.length < 2) return [];
@@ -531,7 +569,10 @@ export async function searchApprovalSubjects(
 
   const { data, error } = await supabase
     .from("documents")
-    .select("id, title")
+    .select(
+      `id, title,
+       current_version:document_versions!documents_current_version_fkey(id, version_number)`,
+    )
     .is("deleted_at", null)
     .ilike("title", pattern)
     .order("updated_at", { ascending: false })
@@ -542,12 +583,24 @@ export async function searchApprovalSubjects(
     return [];
   }
 
-  return (data ?? []).map((row) => ({
-    type: "document" as const,
-    id: row.id,
-    label: row.title,
-    detail: null,
-  }));
+  return ((data ?? []) as unknown as {
+    id: string;
+    title: string;
+    current_version:
+      | { id: string; version_number: number }
+      | { id: string; version_number: number }[]
+      | null;
+  }[]).map((row) => {
+    const current = joined(row.current_version);
+
+    return {
+      type: "document" as const,
+      id: row.id,
+      label: row.title,
+      detail: current?.version_number ? `Versi ${current.version_number}` : null,
+      version_id: current?.id ?? null,
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -600,6 +653,7 @@ type DetailRow = {
   flow_name: string;
   subject_type: string;
   subject_id: string | null;
+  subject_version_id: string | null;
   subject_label: string | null;
   requester_id: string;
   created_at: string;
@@ -611,6 +665,10 @@ type DetailRow = {
     | { id: string; full_name: string; role: Database["public"]["Enums"]["app_role"] }[]
     | null;
   unit: { name: string } | { name: string }[] | null;
+  subject_version:
+    | { version_number: number }
+    | { version_number: number }[]
+    | null;
   steps: DetailStepRow[];
   actions: DetailActionRow[];
   attachments: DetailAttachmentRow[];
@@ -633,6 +691,7 @@ export async function loadApprovalDetail(
       `*,
        requester:profiles!approval_requests_requester_id_fkey(id, full_name, role),
        unit:units!approval_requests_unit_id_fkey(name),
+       subject_version:document_versions!approval_requests_subject_version_id_fkey(version_number),
        steps:approval_request_steps(
          *,
          approver:profiles!approval_request_steps_approver_id_fkey(id, full_name)
@@ -744,6 +803,8 @@ export async function loadApprovalDetail(
       flow_name: row.flow_name,
       subject_type: row.subject_type,
       subject_id: row.subject_id,
+      subject_version_id: row.subject_version_id,
+      subject_version_number: joined(row.subject_version)?.version_number ?? null,
       subject_label: row.subject_label,
       requester_id: row.requester_id,
       requester_name: requester?.full_name ?? null,

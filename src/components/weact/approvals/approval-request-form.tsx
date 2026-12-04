@@ -68,6 +68,8 @@ export type ApprovalFormRequest = {
   flow_id: string;
   subject_type: string;
   subject_id: string | null;
+  subject_version_id: string | null;
+  subject_version_number?: number | null;
   subject_label: string | null;
 };
 
@@ -82,7 +84,7 @@ type ApprovalRequestFormProps = {
 };
 
 const SUBJECT_OPTIONS: ApprovalSubjectType[] = [
-  "none",
+  "general",
   "task",
   "project",
   "document",
@@ -90,7 +92,7 @@ const SUBJECT_OPTIONS: ApprovalSubjectType[] = [
 
 function normalizeSubjectType(value: string | null | undefined): ApprovalSubjectType {
   return (
-    SUBJECT_OPTIONS.find((entry) => entry === value) ?? "none"
+    SUBJECT_OPTIONS.find((entry) => entry === value) ?? "general"
   );
 }
 
@@ -112,7 +114,7 @@ export function ApprovalRequestForm({
 
   const initialSubjectType = request
     ? normalizeSubjectType(request.subject_type)
-    : (defaultSubject?.type ?? "none");
+    : (defaultSubject?.type ?? "general");
 
   const initialSubject = useMemo<ApprovalSubjectOption | null>(() => {
     if (defaultSubject) return defaultSubject;
@@ -120,11 +122,14 @@ export function ApprovalRequestForm({
       return {
         type: normalizeSubjectType(request.subject_type) as Exclude<
           ApprovalSubjectType,
-          "none"
+          "general"
         >,
         id: request.subject_id,
         label: request.subject_label ?? "Subjek pengajuan",
-        detail: null,
+        detail: request.subject_version_number
+          ? `Versi ${request.subject_version_number}`
+          : null,
+        version_id: request.subject_version_id,
       };
     }
     return null;
@@ -201,7 +206,7 @@ export function ApprovalRequestForm({
       const result = await previewApprovalFlowAction(
         flowId,
         subjectType,
-        subjectType === "none" ? null : subject?.id ?? null,
+        subjectType === "general" ? null : subject?.id ?? null,
       );
 
       if (cancelled) return;
@@ -224,7 +229,7 @@ export function ApprovalRequestForm({
   }, [flowId, subjectType, subject?.id]);
 
   useEffect(() => {
-    if (subjectType === "none" || subject) return;
+    if (subjectType === "general" || subject) return;
 
     const needle = subjectQuery.trim();
 
@@ -260,7 +265,7 @@ export function ApprovalRequestForm({
   const missingSteps = preview.filter((step) => !step.approver_id);
   const previewReady =
     !previewLoading && !previewError && preview.length > 0;
-  const subjectReady = subjectType === "none" || subject !== null;
+  const subjectReady = subjectType === "general" || subject !== null;
   const submitDisabled =
     saving ||
     sending ||
@@ -308,7 +313,9 @@ export function ApprovalRequestForm({
       title,
       description,
       subject_type: subjectType,
-      subject_id: subjectType === "none" ? null : subject?.id ?? null,
+      subject_id: subjectType === "general" ? null : subject?.id ?? null,
+      subject_version_id:
+        subjectType === "document" ? subject?.version_id ?? null : null,
     });
 
     if (!parsed.success) {
@@ -551,15 +558,13 @@ export function ApprovalRequestForm({
                   <SelectContent>
                     {SUBJECT_OPTIONS.map((type) => (
                       <SelectItem key={type} value={type}>
-                        {type === "none"
-                          ? "Tanpa subjek"
-                          : subjectTypeLabel(type)}
+                        {subjectTypeLabel(type)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
 
-                {subjectType !== "none" ? (
+                {subjectType !== "general" ? (
                   subject ? (
                     <div className="flex items-start justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2.5">
                       <div className="min-w-0">

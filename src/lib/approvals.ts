@@ -92,7 +92,7 @@ export const APPROVAL_ACTION_LABELS: Record<ApprovalActionKind, string> = {
 };
 
 export const APPROVAL_SUBJECT_TYPES = [
-  "none",
+  "general",
   "task",
   "project",
   "document",
@@ -101,7 +101,7 @@ export const APPROVAL_SUBJECT_TYPES = [
 export type ApprovalSubjectType = (typeof APPROVAL_SUBJECT_TYPES)[number];
 
 export const APPROVAL_SUBJECT_LABELS: Record<ApprovalSubjectType, string> = {
-  none: "Tanpa subjek",
+  general: "Tanpa subjek",
   task: "Tugas",
   project: "Proyek",
   document: "Dokumen",
@@ -287,9 +287,13 @@ export const approvalRequestDraftSchema = z
       .max(5000, "Deskripsi maksimal 5.000 karakter."),
     subject_type: z.enum(APPROVAL_SUBJECT_TYPES),
     subject_id: z.uuid("Subjek pengajuan tidak valid.").nullable(),
+    subject_version_id: z
+      .uuid("Versi dokumen tidak valid.")
+      .nullable()
+      .optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.subject_type !== "none" && !value.subject_id) {
+    if (value.subject_type !== "general" && !value.subject_id) {
       ctx.addIssue({
         code: "custom",
         path: ["subject_id"],
@@ -297,11 +301,30 @@ export const approvalRequestDraftSchema = z
       });
     }
 
-    if (value.subject_type === "none" && value.subject_id) {
+    if (value.subject_type === "general" && value.subject_id) {
       ctx.addIssue({
         code: "custom",
         path: ["subject_id"],
         message: "Subjek harus kosong bila jenis subjek tanpa subjek.",
+      });
+    }
+
+    if (
+      value.subject_type !== "document" &&
+      value.subject_version_id
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["subject_version_id"],
+        message: "Versi hanya dapat dipilih untuk subjek dokumen.",
+      });
+    }
+
+    if (value.subject_type === "general" && value.subject_version_id) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["subject_version_id"],
+        message: "Subjek tanpa tautan tidak memiliki versi.",
       });
     }
   });
@@ -430,10 +453,11 @@ export type ApprovalPositionOption = {
 };
 
 export type ApprovalSubjectOption = {
-  type: Exclude<ApprovalSubjectType, "none">;
+  type: Exclude<ApprovalSubjectType, "general">;
   id: string;
   label: string;
   detail: string | null;
+  version_id?: string | null;
 };
 
 export type ApprovalPreviewStep = {
@@ -515,6 +539,8 @@ export type ApprovalDetailData = {
   flow_name: string;
   subject_type: string;
   subject_id: string | null;
+  subject_version_id: string | null;
+  subject_version_number: number | null;
   subject_label: string | null;
   requester_id: string;
   requester_name: string | null;
@@ -543,7 +569,7 @@ export function flowAppliesToSubject(
   flow: Pick<ApprovalFlow, "subject_type">,
   subjectType: ApprovalSubjectType,
 ) {
-  if (subjectType === "none") return flow.subject_type === "general";
+  if (subjectType === "general") return flow.subject_type === "general";
   return flow.subject_type === "general" || flow.subject_type === subjectType;
 }
 

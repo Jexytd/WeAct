@@ -124,11 +124,14 @@ export async function saveApprovalRequest(
     flow_id: parsed.data.flow_id,
     flow_name: flow.name,
     title: parsed.data.title,
-    description:
-      parsed.data.description.length > 0 ? parsed.data.description : null,
+    description: parsed.data.description,
     subject_type: parsed.data.subject_type,
     subject_id:
-      parsed.data.subject_type === "none" ? null : parsed.data.subject_id,
+      parsed.data.subject_type === "general" ? null : parsed.data.subject_id,
+    subject_version_id:
+      parsed.data.subject_type === "document"
+        ? parsed.data.subject_version_id ?? null
+        : null,
   };
 
   if (parsed.data.request_id) {
@@ -635,7 +638,7 @@ export async function searchApprovalSubjectsAction(
   subjectType: ApprovalSubjectType,
   query: string,
 ): Promise<ApprovalSubjectOption[]> {
-  if (subjectType === "none") return [];
+  if (subjectType === "general") return [];
 
   try {
     return await searchApprovalSubjects(subjectType, query);

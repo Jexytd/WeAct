@@ -294,7 +294,7 @@ export type Database = {
           completed_at: string | null
           created_at: string
           current_step_order: number | null
-          description: string | null
+          description: string
           flow_id: string
           flow_name: string
           id: string
@@ -303,6 +303,7 @@ export type Database = {
           subject_id: string | null
           subject_label: string | null
           subject_type: string
+          subject_version_id: string | null
           submitted_at: string | null
           title: string
           unit_id: string
@@ -314,7 +315,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           current_step_order?: number | null
-          description?: string | null
+          description?: string
           flow_id: string
           flow_name: string
           id?: string
@@ -323,6 +324,7 @@ export type Database = {
           subject_id?: string | null
           subject_label?: string | null
           subject_type?: string
+          subject_version_id?: string | null
           submitted_at?: string | null
           title: string
           unit_id: string
@@ -333,7 +335,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           current_step_order?: number | null
-          description?: string | null
+          description?: string
           flow_id?: string
           flow_name?: string
           id?: string
@@ -342,6 +344,7 @@ export type Database = {
           subject_id?: string | null
           subject_label?: string | null
           subject_type?: string
+          subject_version_id?: string | null
           submitted_at?: string | null
           title?: string
           unit_id?: string
@@ -360,6 +363,13 @@ export type Database = {
             columns: ["requester_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_requests_subject_version_id_fkey"
+            columns: ["subject_version_id"]
+            isOneToOne: false
+            referencedRelation: "document_versions"
             referencedColumns: ["id"]
           },
           {
@@ -1432,6 +1442,14 @@ export type Database = {
       }
       can_manage_org: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_manage_project: { Args: { target_project: string }; Returns: boolean }
+      can_read_approval_subject: {
+        Args: {
+          p_subject_id: string
+          p_subject_type: string
+          p_subject_version_id?: string
+        }
+        Returns: boolean
+      }
       can_upload_approval_object: { Args: { p_name: string }; Returns: boolean }
       can_upload_doc_folder: {
         Args: { target_folder: string }

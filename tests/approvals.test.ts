@@ -75,11 +75,11 @@ test("parseApprovalTab: tab tidak dikenal kembali ke Perlu tindakan", () => {
 });
 
 test("flowAppliesToSubject: alur umum berlaku untuk semua, alur khusus tidak", () => {
-  assert.equal(flowAppliesToSubject({ subject_type: "general" }, "none"), true);
+  assert.equal(flowAppliesToSubject({ subject_type: "general" }, "general"), true);
   assert.equal(flowAppliesToSubject({ subject_type: "general" }, "task"), true);
   assert.equal(flowAppliesToSubject({ subject_type: "task" }, "task"), true);
   assert.equal(flowAppliesToSubject({ subject_type: "task" }, "project"), false);
-  assert.equal(flowAppliesToSubject({ subject_type: "task" }, "none"), false);
+  assert.equal(flowAppliesToSubject({ subject_type: "task" }, "general"), false);
 });
 
 test("approvalFlowSubjectLabel: general dan jenis subjek", () => {
@@ -140,7 +140,7 @@ test("approvalSubjectHref: tautan subjek tugas, proyek, dan dokumen", () => {
   assert.equal(approvalSubjectHref("task", "t1"), "/tugas/t1");
   assert.equal(approvalSubjectHref("project", "p1"), "/projects/p1");
   assert.equal(approvalSubjectHref("document", "d1"), "/documents");
-  assert.equal(approvalSubjectHref("none", null), null);
+  assert.equal(approvalSubjectHref("general", null), null);
   assert.equal(approvalSubjectHref("task", null), null);
 });
 
@@ -149,8 +149,9 @@ test("approvalRequestDraftSchema: subjek harus konsisten", () => {
     flow_id: REQUEST_ID,
     title: "Pengajuan uji",
     description: "",
-    subject_type: "none" as const,
+    subject_type: "general" as const,
     subject_id: null,
+    subject_version_id: null,
   };
 
   assert.equal(approvalRequestDraftSchema.safeParse(base).success, true);
@@ -171,6 +172,31 @@ test("approvalRequestDraftSchema: subjek harus konsisten", () => {
   );
   assert.equal(
     approvalRequestDraftSchema.safeParse({ ...base, title: "   " }).success,
+    false,
+  );
+  assert.equal(
+    approvalRequestDraftSchema.safeParse({
+      ...base,
+      subject_type: "document",
+      subject_id: REQUEST_ID,
+      subject_version_id: REQUEST_ID,
+    }).success,
+    true,
+  );
+  assert.equal(
+    approvalRequestDraftSchema.safeParse({
+      ...base,
+      subject_type: "task",
+      subject_id: REQUEST_ID,
+      subject_version_id: REQUEST_ID,
+    }).success,
+    false,
+  );
+  assert.equal(
+    approvalRequestDraftSchema.safeParse({
+      ...base,
+      subject_version_id: REQUEST_ID,
+    }).success,
     false,
   );
 });

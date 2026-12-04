@@ -125,6 +125,10 @@ export default async function ApprovalDetailPage({ params }: PageProps) {
   const subjectLabel =
     APPROVAL_SUBJECT_LABELS[detail.subject_type as ApprovalSubjectType] ??
     "Subjek";
+  const subjectDetail =
+    detail.subject_version_number !== null
+      ? `Versi ${detail.subject_version_number}`
+      : null;
 
   return (
     <>
@@ -202,7 +206,7 @@ export default async function ApprovalDetailPage({ params }: PageProps) {
                 <h3 className="text-xs font-medium text-muted-foreground">
                   Subjek
                 </h3>
-                {detail.subject_type === "none" ? (
+                {detail.subject_type === "general" ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     Tanpa subjek. Pengajuan ini berdiri sendiri.
                   </p>
@@ -212,6 +216,7 @@ export default async function ApprovalDetailPage({ params }: PageProps) {
                       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Link2 className="size-3.5" aria-hidden="true" />
                         {subjectLabel}
+                        {subjectDetail ? ` · ${subjectDetail}` : ""}
                       </p>
                       <p className="mt-0.5 text-sm font-medium break-words text-foreground">
                         {detail.subject_label ?? "Subjek tidak tersedia"}
