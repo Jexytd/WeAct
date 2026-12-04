@@ -24,6 +24,14 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -47,6 +55,8 @@ type ActionPanelProps = {
 
 type BusyAction = "submit" | "approve" | "reject" | "return" | "cancel" | null;
 
+type DecisionKind = "approve" | "reject" | "return";
+
 export function ApprovalActionPanel({
   requestId,
   status,
@@ -65,6 +75,7 @@ export function ApprovalActionPanel({
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [mobileAction, setMobileAction] = useState<DecisionKind | null>(null);
 
   const isRevision = status === "revision";
   const nothingToDo = !canEdit && !canSubmit && !canCancel && !canDecide;
@@ -93,7 +104,7 @@ export function ApprovalActionPanel({
     }
   }
 
-  async function handleDecision(kind: "approve" | "reject" | "return") {
+  async function handleDecision(kind: DecisionKind) {
     if (stepOrder === null) return;
 
     const trimmed = note.trim();
@@ -125,6 +136,7 @@ export function ApprovalActionPanel({
       }
 
       setNote("");
+      setMobileAction(null);
       toast.success(
         kind === "approve"
           ? "Pengajuan disetujui."
@@ -136,6 +148,11 @@ export function ApprovalActionPanel({
     } finally {
       setBusy(null);
     }
+  }
+
+  function openMobileAction(kind: DecisionKind) {
+    setError(null);
+    setMobileAction(kind);
   }
 
   async function handleCancel() {
@@ -179,7 +196,7 @@ export function ApprovalActionPanel({
 
         <div className="space-y-3 px-4 py-4">
           {canDecide && stepOrder !== null ? (
-            <>
+            <div className="hidden space-y-3 md:block">
               <div className="space-y-1.5">
                 <Label htmlFor="approval-decision-note">
                   Catatan{" "}
@@ -251,7 +268,7 @@ export function ApprovalActionPanel({
                   Tolak
                 </Button>
               </div>
-            </>
+            </div>
           ) : null}
 
           {canEdit ? (
@@ -309,6 +326,149 @@ export function ApprovalActionPanel({
           ) : null}
         </div>
       </section>
+
+      {canDecide && stepOrder !== null ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden">
+          <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
+            <Button
+              type="button"
+              className="h-11 px-2"
+              disabled={busy !== null}
+              onClick={() => openMobileAction("approve")}
+            >
+              Setujui
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 px-2"
+              disabled={busy !== null}
+              onClick={() => openMobileAction("return")}
+            >
+              Kembalikan
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="h-11 px-2"
+              disabled={busy !== null}
+              onClick={() => openMobileAction("reject")}
+            >
+              Tolak
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <Sheet
+        open={mobileAction !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMobileAction(null);
+            setError(null);
+          }
+        }}
+      >
+        <SheetContent
+          side="bottom"
+          className="pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        >
+          <SheetHeader>
+            <SheetTitle className="font-heading text-lg">
+              {mobileAction === "approve"
+                ? "Setujui pengajuan"
+                : mobileAction === "return"
+                  ? "Kembalikan untuk revisi"
+                  : "Tolak pengajuan"}
+            </SheetTitle>
+            <SheetDescription>
+              {mobileAction === "approve"
+                ? "Pengajuan akan diteruskan ke penyetuju berikutnya."
+                : mobileAction === "return"
+                  ? "Pengajuan dikembalikan ke pengaju untuk diperbaiki."
+                  : "Pengajuan yang ditolak tidak dapat dikirim ulang."}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="space-y-1.5 px-4">
+            <Label htmlFor="approval-mobile-note">
+              Catatan{" "}
+              <span className="font-normal text-muted-foreground">
+                {mobileAction === "approve" ? "(opsional)" : "(wajib)"}
+              </span>
+            </Label>
+            <Textarea
+              id="approval-mobile-note"
+              value={note}
+              onChange={(event) => {
+                setNote(event.target.value);
+                setError(null);
+              }}
+              rows={4}
+              maxLength={2000}
+              placeholder={
+                mobileAction === "approve"
+                  ? "Tambahkan catatan bila perlu."
+                  : "Tuliskan pertimbangan atau hal yang perlu diperbaiki."
+              }
+              aria-describedby="approval-mobile-help"
+            />
+            <p
+              id="approval-mobile-help"
+              className="text-xs text-muted-foreground"
+            >
+              {mobileAction === "reject"
+                ? "Penolakan memerlukan catatan minimal 10 karakter."
+                : mobileAction === "return"
+                  ? "Catatan pengembalian wajib diisi."
+                  : "Catatan akan terlihat oleh pengaju dan penyetuju lain."}
+            </p>
+          </div>
+
+          {error ? (
+            <p role="alert" className="px-4 text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <SheetFooter>
+            <Button
+              type="button"
+              variant={
+                mobileAction === "reject"
+                  ? "destructive"
+                  : mobileAction === "return"
+                    ? "outline"
+                    : "default"
+              }
+              className="h-11 w-full"
+              disabled={busy !== null}
+              onClick={() => {
+                if (mobileAction) void handleDecision(mobileAction);
+              }}
+            >
+              {busy === "approve" ||
+              busy === "return" ||
+              busy === "reject" ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : mobileAction === "approve" ? (
+                <Check aria-hidden="true" />
+              ) : mobileAction === "return" ? (
+                <RotateCcw aria-hidden="true" />
+              ) : (
+                <X aria-hidden="true" />
+              )}
+              {busy === "approve" || busy === "return" || busy === "reject"
+                ? "Memproses…"
+                : mobileAction === "approve"
+                  ? "Setujui"
+                  : mobileAction === "return"
+                    ? "Kembalikan"
+                    : "Tolak"}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       <AlertDialog
         open={confirmSubmitOpen}

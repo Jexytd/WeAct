@@ -851,9 +851,17 @@ begin
     select count(*)
     from public.approval_actions
     where request_id = v_request.id
-      and action in ('submitted', 'approved', 'returned')
+      and action in ('submitted', 'resubmitted', 'approved', 'returned')
   ) <> 4 then
     raise exception 'TEST_GAGAL: riwayat aksi setelah kirim ulang tidak lengkap.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.approval_actions
+    where request_id = v_request.id and action = 'resubmitted'
+  ) then
+    raise exception 'TEST_GAGAL: kirim ulang tidak tercatat sebagai resubmitted.';
   end if;
 end;
 $do$;

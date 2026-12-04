@@ -25,6 +25,7 @@ import {
 } from "@/lib/approvals";
 import { formatDateTime } from "@/lib/format";
 import { formatFileSize } from "@/lib/task-comment-text";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/weact/empty-state";
 import { PageHeader } from "@/components/weact/page-header";
@@ -146,7 +147,13 @@ export default async function ApprovalDetailPage({ params }: PageProps) {
         }
       />
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div
+        className={cn(
+          "mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]",
+          permissions.can_decide &&
+            "pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0",
+        )}
+      >
         <div className="space-y-5">
           <section className="rounded-lg border border-border bg-card">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">

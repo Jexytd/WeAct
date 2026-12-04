@@ -73,6 +73,7 @@ export const APPROVER_TYPE_DESCRIPTIONS: Record<ApproverType, string> = {
 
 export const APPROVAL_ACTION_KINDS = [
   "submitted",
+  "resubmitted",
   "approved",
   "rejected",
   "returned",
@@ -84,6 +85,7 @@ export type ApprovalActionKind = (typeof APPROVAL_ACTION_KINDS)[number];
 
 export const APPROVAL_ACTION_LABELS: Record<ApprovalActionKind, string> = {
   submitted: "Diajukan",
+  resubmitted: "Dikirim ulang",
   approved: "Disetujui",
   rejected: "Ditolak",
   returned: "Dikembalikan untuk revisi",

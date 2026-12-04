@@ -61,6 +61,7 @@ test("label status pengajuan dan tahap sesuai istilah Indonesia", () => {
   assert.equal(APPROVAL_STEP_STATUS_LABELS.pending, "Menunggu tindakan");
   assert.equal(APPROVAL_STEP_STATUS_LABELS.skipped, "Dilewati");
   assert.equal(APPROVAL_ACTION_LABELS.returned, "Dikembalikan untuk revisi");
+  assert.equal(APPROVAL_ACTION_LABELS.resubmitted, "Dikirim ulang");
 
   assert.equal(APPROVAL_FLOW_SUBJECT_LABELS.general, "Semua subjek");
   assert.equal(APPROVAL_FLOW_SUBJECT_LABELS.document, "Dokumen");
