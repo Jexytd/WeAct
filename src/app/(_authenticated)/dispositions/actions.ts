@@ -616,6 +616,7 @@ export async function archiveLetter(letterId: string): Promise<ActionResult> {
 
 export async function createLetterFileUrl(
   fileId: string,
+  options?: { download?: boolean },
 ): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   if (!uuidSchema.safeParse(fileId).success) {
     return { ok: false, error: "Data yang dikirim tidak valid." };
@@ -626,7 +627,7 @@ export async function createLetterFileUrl(
 
   const { data: file, error: fileError } = await supabase
     .from("incoming_letter_files")
-    .select("file_path, letter_id")
+    .select("file_path, file_name, letter_id")
     .eq("id", fileId)
     .maybeSingle();
 
@@ -650,7 +651,11 @@ export async function createLetterFileUrl(
 
   const { data: signed, error } = await supabase.storage
     .from(LETTERS_BUCKET)
-    .createSignedUrl(file.file_path, SIGNED_URL_TTL);
+    .createSignedUrl(
+      file.file_path,
+      SIGNED_URL_TTL,
+      options?.download ? { download: file.file_name } : undefined,
+    );
 
   if (error || !signed) {
     console.error("createLetterFileUrl: sign", error?.message);

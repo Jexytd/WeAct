@@ -385,6 +385,8 @@ export type LetterDetail = {
   tree: DispositionNode[];
   events: DispositionEventItem[];
   permissions: LetterPermissions;
+  people: LetterPersonOption[];
+  instructions: DispositionInstruction[];
   current_user_id: string;
 };
 

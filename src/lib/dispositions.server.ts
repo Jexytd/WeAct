@@ -26,6 +26,7 @@ import {
   uuidSchema,
 } from "@/lib/dispositions";
 import type { AppRole } from "@/lib/roles";
+import { subtreeIds } from "@/lib/tree";
 
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 type LetterRow = Database["public"]["Tables"]["incoming_letters"]["Row"];
@@ -636,7 +637,7 @@ export async function loadLetterDetail(
     if (event.actor_id) profileIds.add(event.actor_id);
   }
 
-  const [profilesResult, unitsResult] = await Promise.all([
+  const [profilesResult, unitsResult, activePeopleResult] = await Promise.all([
     profileIds.size > 0
       ? supabase
           .from("profiles")
@@ -644,12 +645,25 @@ export async function loadLetterDetail(
           .in("id", [...profileIds])
       : Promise.resolve({ data: [], error: null }),
     supabase.from("units").select("id, name, parent_id"),
+    supabase
+      .from("profiles")
+      .select(
+        "id, full_name, role, unit_id, unit:units!profiles_unit_id_fkey(name)",
+      )
+      .eq("is_active", true)
+      .order("full_name"),
   ]);
 
-  if (profilesResult.error || unitsResult.error) {
+  if (
+    profilesResult.error ||
+    unitsResult.error ||
+    activePeopleResult.error
+  ) {
     console.error(
       "loadLetterDetail: people",
-      profilesResult.error?.message ?? unitsResult.error?.message,
+      profilesResult.error?.message ??
+        unitsResult.error?.message ??
+        activePeopleResult.error?.message,
     );
     return null;
   }
@@ -657,15 +671,46 @@ export async function loadLetterDetail(
   const profileMap = new Map(
     (profilesResult.data ?? []).map((row) => [row.id, row]),
   );
-  const unitMap = new Map(
-    (unitsResult.data ?? []).map((row) => [row.id, row.name]),
-  );
+  const units = unitsResult.data ?? [];
+  const unitMap = new Map(units.map((row) => [row.id, row.name]));
   const instructionMap = new Map(
     ((instructionsResult.data ?? []) as InstructionRow[]).map((row) => [
       row.id,
       row,
     ]),
   );
+  const seesAllUnits =
+    profile.role === "kepala_kantor" || profile.role === "wakil_kepala";
+  const allowedUnitIds = seesAllUnits
+    ? null
+    : subtreeIds(units, profile.unit_id);
+  const people = (
+    activePeopleResult.data as unknown as {
+      id: string;
+      full_name: string;
+      role: AppRole;
+      unit_id: string | null;
+      unit: { name: string } | { name: string }[] | null;
+    }[]
+  )
+    .map(
+      (person): LetterPersonOption => ({
+        id: person.id,
+        full_name: person.full_name,
+        role: person.role,
+        unit_id: person.unit_id,
+        unit_name: joined(person.unit)?.name ?? null,
+      }),
+    )
+    .filter(
+      (person) =>
+        person.id !== profile.id &&
+        (allowedUnitIds === null ||
+          (person.unit_id !== null && allowedUnitIds.has(person.unit_id))),
+    );
+  const instructions = (
+    (instructionsResult.data ?? []) as InstructionRow[]
+  ).filter((row) => row.is_active);
   const linkMap = new Map<string, string[]>();
   for (const link of links) {
     const list = linkMap.get(link.disposition_id) ?? [];
@@ -855,6 +900,8 @@ export async function loadLetterDetail(
     tree: buildDispositionTree(nodes),
     events,
     permissions,
+    people,
+    instructions,
     current_user_id: profile.id,
   };
 }
