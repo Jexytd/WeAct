@@ -676,6 +676,7 @@ do $$
 declare
   v_letter uuid := (select id from test_ids where key = 'letter_a');
   v_d1 uuid := (select id from test_refs where key = 'd1');
+  v_d1_recipient uuid := (select id from test_refs where key = 'd1_recipient');
   v_staff_sub uuid := (select id from test_ids where key = 'staff_sub');
   v_outsider uuid := (select id from test_ids where key = 'outsider');
   v_instruction uuid := (
@@ -692,7 +693,7 @@ begin
   perform public.test_dispositions_expect_error(
     format(
       'select public.create_disposition(%L::uuid, %L::uuid, %L, %L::date, array[%L::uuid], array[%L::uuid])',
-      v_letter, v_d1, 'Koordinasikan dengan unit lain.', v_due,
+      v_letter, v_d1_recipient, 'Koordinasikan dengan unit lain.', v_due,
       v_instruction, v_outsider
     ),
     'di luar unit Anda'
@@ -702,7 +703,7 @@ begin
   perform public.test_dispositions_expect_error(
     format(
       'select public.create_disposition(%L::uuid, %L::uuid, %L, %L::date, array[%L::uuid], array[%L::uuid])',
-      v_letter, v_d1, 'Disposisi kepada diri sendiri.', v_due,
+      v_letter, v_d1_recipient, 'Disposisi kepada diri sendiri.', v_due,
       v_instruction, (select id from test_ids where key = 'staff_a')
     ),
     'diri sendiri'
@@ -712,7 +713,7 @@ begin
   perform public.test_dispositions_expect_error(
     format(
       'select public.create_disposition(%L::uuid, %L::uuid, %L, %L::date, array[%L::uuid], array[%L::uuid])',
-      v_letter, v_d1, 'Tenggat terlalu panjang.', v_due + 1,
+      v_letter, v_d1_recipient, 'Tenggat terlalu panjang.', v_due + 1,
       v_instruction, v_staff_sub
     ),
     'tidak boleh melebihi induk'
@@ -721,7 +722,7 @@ begin
   -- Disposisi turunan yang sah.
   v_d2 := public.create_disposition(
     v_letter,
-    v_d1,
+    v_d1_recipient,
     'Koordinasikan pelaksanaan rapat dengan subbagian.',
     v_due - 1,
     array[v_instruction],
@@ -762,6 +763,180 @@ begin
     select status from public.incoming_letters where id = v_letter
   ) <> 'in_disposition' then
     raise exception 'TEST_GAGAL: status surat berubah saat penerusan.';
+  end if;
+end $$;
+
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- Registrar di luar pohon tidak berwenang; registrar yang menjadi penerima
+-- hanya bertindak dari posisinya sendiri
+-- ---------------------------------------------------------------------------
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'registrar_a'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+
+do $$
+declare
+  v_letter uuid := (select id from test_ids where key = 'letter_a');
+  v_d1_recipient uuid := (select id from test_refs where key = 'd1_recipient');
+  v_staff uuid := (select id from test_ids where key = 'staff_a');
+  v_instruction uuid := (
+    select id from public.disposition_instructions
+    where name = 'Tindak lanjuti'
+  );
+  v_due date := (timezone('Asia/Jakarta', now()))::date + 5;
+begin
+  -- Registrar bukan penerima surat: disposisi akar ditolak.
+  perform public.test_dispositions_expect_error(
+    format(
+      'select public.create_disposition(%L::uuid, null, %L, %L::date, array[%L::uuid], array[%L::uuid])',
+      v_letter, 'Registrar mencoba mendisposisikan surat.', v_due,
+      v_instruction, v_staff
+    ),
+    'Hanya penerima surat'
+  );
+
+  -- Registrar bukan penerima disposisi induk: posisi orang lain ditolak.
+  perform public.test_dispositions_expect_error(
+    format(
+      'select public.create_disposition(%L::uuid, %L::uuid, %L, %L::date, array[%L::uuid], array[%L::uuid])',
+      v_letter, v_d1_recipient, 'Registrar memakai posisi orang lain.', v_due,
+      v_instruction, v_staff
+    ),
+    'Hanya penerima disposisi induk'
+  );
+end $$;
+
+reset role;
+
+-- Pimpinan mendisposisikan surat duplikat kepada registrar dan staf.
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'leader'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+
+do $$
+declare
+  v_letter uuid := (select id from test_ids where key = 'letter_dup');
+  v_registrar uuid := (select id from test_ids where key = 'registrar_a');
+  v_staff uuid := (select id from test_ids where key = 'staff_a');
+  v_instruction uuid := (
+    select id from public.disposition_instructions
+    where name = 'Tindak lanjuti'
+  );
+  v_d4 uuid;
+  v_registrar_recipient uuid;
+  v_staff_recipient uuid;
+begin
+  v_d4 := public.create_disposition(
+    v_letter,
+    null,
+    'Registrar dan staf menindaklanjuti surat duplikat.',
+    (timezone('Asia/Jakarta', now()))::date + 5,
+    array[v_instruction],
+    array[v_registrar, v_staff]
+  );
+
+  select id into v_registrar_recipient
+  from public.disposition_recipients
+  where disposition_id = v_d4
+    and recipient_id = v_registrar;
+
+  select id into v_staff_recipient
+  from public.disposition_recipients
+  where disposition_id = v_d4
+    and recipient_id = v_staff;
+
+  insert into test_refs (key, id) values
+    ('d4', v_d4),
+    ('d4_registrar_recipient', v_registrar_recipient),
+    ('d4_staff_recipient', v_staff_recipient);
+end $$;
+
+reset role;
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'registrar_a'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+
+do $$
+declare
+  v_letter uuid := (select id from test_ids where key = 'letter_dup');
+  v_d4 uuid := (select id from test_refs where key = 'd4');
+  v_own_recipient uuid := (
+    select id from test_refs where key = 'd4_registrar_recipient'
+  );
+  v_other_recipient uuid := (
+    select id from test_refs where key = 'd4_staff_recipient'
+  );
+  v_staff uuid := (select id from test_ids where key = 'staff_a');
+  v_instruction uuid := (
+    select id from public.disposition_instructions
+    where name = 'Koordinasikan'
+  );
+  v_due date := (select due_date from public.dispositions where id = v_d4);
+  v_d5 uuid;
+begin
+  -- Menjadi penerima tidak memberi hak membuat akar baru.
+  perform public.test_dispositions_expect_error(
+    format(
+      'select public.create_disposition(%L::uuid, null, %L, %L::date, array[%L::uuid], array[%L::uuid])',
+      v_letter, 'Registrar penerima mencoba akar baru.', v_due,
+      v_instruction, v_staff
+    ),
+    'Hanya penerima surat'
+  );
+
+  -- Posisi penerima lain pada surat yang sama tetap ditolak.
+  perform public.test_dispositions_expect_error(
+    format(
+      'select public.create_disposition(%L::uuid, %L::uuid, %L, %L::date, array[%L::uuid], array[%L::uuid])',
+      v_letter, v_other_recipient, 'Registrar memakai posisi staf.', v_due,
+      v_instruction, v_staff
+    ),
+    'Hanya penerima disposisi induk'
+  );
+
+  -- Dari posisinya sendiri, registrar dapat mendisposisikan.
+  v_d5 := public.create_disposition(
+    v_letter,
+    v_own_recipient,
+    'Registrar meneruskan dari posisinya sendiri.',
+    v_due - 1,
+    array[v_instruction],
+    array[v_staff]
+  );
+
+  if (
+    select status from public.disposition_recipients
+    where id = v_own_recipient
+  ) <> 'forwarded' then
+    raise exception 'TEST_GAGAL: posisi registrar tidak menjadi forwarded.';
+  end if;
+
+  if (
+    select parent_id from public.dispositions where id = v_d5
+  ) <> v_d4 then
+    raise exception 'TEST_GAGAL: disposisi registrar tidak memakai induk d4.';
   end if;
 end $$;
 
@@ -1012,7 +1187,7 @@ begin
   perform public.test_dispositions_expect_error(
     format(
       'select public.create_disposition(%L::uuid, %L::uuid, %L, %L::date, array[(select id from public.disposition_instructions where name = %L)], array[%L::uuid])',
-      v_letter, v_d2, 'Penerusan dari disposisi yang sudah selesai.', v_due,
+      v_letter, v_recipient, 'Penerusan dari disposisi yang sudah selesai.', v_due,
       'Koordinasikan', (select id from test_ids where key = 'staff_a')
     ),
     'Disposisi induk sudah selesai'
@@ -1109,6 +1284,7 @@ do $$
 declare
   v_letter uuid := (select id from test_ids where key = 'letter_a');
   v_d1 uuid := (select id from test_refs where key = 'd1');
+  v_d1_recipient uuid := (select id from test_refs where key = 'd1_recipient');
   v_staff_sub uuid := (select id from test_ids where key = 'staff_sub');
   v_due date := (select due_date from public.dispositions where id = v_d1);
 begin
@@ -1116,7 +1292,7 @@ begin
   perform public.test_dispositions_expect_error(
     format(
       'select public.create_disposition(%L::uuid, %L::uuid, %L, %L::date, array[(select id from public.disposition_instructions where name = %L)], array[%L::uuid])',
-      v_letter, v_d1, 'Penerusan setelah surat selesai.', v_due,
+      v_letter, v_d1_recipient, 'Penerusan setelah surat selesai.', v_due,
       'Koordinasikan', v_staff_sub
     ),
     'Surat ini sudah selesai atau diarsipkan'

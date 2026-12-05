@@ -2007,7 +2007,7 @@ export type Database = {
           p_instruction_ids: string[]
           p_letter: string
           p_note: string
-          p_parent: string
+          p_parent_recipient: string
           p_recipient_ids: string[]
         }
         Returns: string

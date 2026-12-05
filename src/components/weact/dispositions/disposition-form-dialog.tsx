@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
+  type DispositionActionPosition,
   type DispositionInstruction,
-  type DispositionNode,
   type LetterPersonOption,
 } from "@/lib/dispositions";
 import { createDisposition } from "@/app/(_authenticated)/dispositions/actions";
+import { formatShortDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -22,12 +23,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 
 type DispositionFormDialogProps = {
   letterId: string;
   letterLabel: string;
-  parent: DispositionNode | null;
+  positions: DispositionActionPosition[];
   instructions: DispositionInstruction[];
   people: LetterPersonOption[];
   open: boolean;
@@ -52,7 +54,7 @@ function defaultDueDate(max: string | null) {
 export function DispositionFormDialog({
   letterId,
   letterLabel,
-  parent,
+  positions,
   instructions,
   people,
   open,
@@ -61,6 +63,7 @@ export function DispositionFormDialog({
   const router = useRouter();
   const [note, setNote] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [positionKey, setPositionKey] = useState("");
   const [query, setQuery] = useState("");
   const [instructionIds, setInstructionIds] = useState<Set<string>>(
     () => new Set(),
@@ -72,20 +75,35 @@ export function DispositionFormDialog({
   const [busy, setBusy] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
-  const formKey = open ? (parent?.id ?? "root") : null;
+  const formKey = open ? "open" : null;
 
   if (formKey !== activeKey) {
     setActiveKey(formKey);
 
     if (formKey !== null) {
+      const initial = positions.length === 1 ? positions[0] : null;
+
+      setPositionKey(initial?.key ?? "");
       setNote("");
-      setDueDate(defaultDueDate(parent?.due_date ?? null));
+      setDueDate(defaultDueDate(initial?.parent_due_date ?? null));
       setQuery("");
       setInstructionIds(new Set());
       setRecipientIds(new Set());
       setError(null);
       setBusy(false);
     }
+  }
+
+  const selectedPosition =
+    positions.find((position) => position.key === positionKey) ?? null;
+  const singlePosition = positions.length === 1 ? positions[0] : null;
+
+  function choosePosition(key: string) {
+    const position = positions.find((entry) => entry.key === key) ?? null;
+
+    setPositionKey(key);
+    setDueDate(defaultDueDate(position?.parent_due_date ?? null));
+    setError(null);
   }
 
   const filteredPeople = useMemo(() => {
@@ -127,6 +145,16 @@ export function DispositionFormDialog({
   }
 
   async function handleSubmit() {
+    if (positions.length === 0) {
+      setError("Tidak ada posisi disposisi yang tersedia.");
+      return;
+    }
+
+    if (!selectedPosition) {
+      setError("Pilih posisi Anda sebelum mendisposisikan.");
+      return;
+    }
+
     if (note.trim().length === 0) {
       setError("Arahan disposisi wajib diisi.");
       return;
@@ -147,7 +175,10 @@ export function DispositionFormDialog({
       return;
     }
 
-    if (parent && dueDate > parent.due_date) {
+    if (
+      selectedPosition.parent_due_date &&
+      dueDate > selectedPosition.parent_due_date
+    ) {
       setError("Batas waktu turunan tidak boleh melebihi disposisi induk.");
       return;
     }
@@ -158,7 +189,7 @@ export function DispositionFormDialog({
     try {
       const result = await createDisposition({
         letter_id: letterId,
-        parent_id: parent?.id ?? null,
+        parent_recipient_id: selectedPosition.parent_recipient_id,
         note: note.trim(),
         due_date: dueDate,
         instruction_ids: [...instructionIds],
@@ -170,9 +201,7 @@ export function DispositionFormDialog({
         return;
       }
 
-      toast.success(
-        parent ? "Disposisi berhasil diteruskan." : "Disposisi berhasil dibuat.",
-      );
+      toast.success("Disposisi berhasil dibuat.");
       onOpenChange(false);
       router.refresh();
     } finally {
@@ -191,21 +220,63 @@ export function DispositionFormDialog({
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]">
         <DialogHeader>
           <DialogTitle className="font-heading text-lg">
-            {parent ? "Teruskan disposisi" : "Disposisikan surat"}
+            Disposisikan surat
           </DialogTitle>
           <DialogDescription>
-            {parent
-              ? `Meneruskan disposisi dari ${parent.giver_name}. `
+            {singlePosition?.kind === "recipient" &&
+            singlePosition.giver_name
+              ? `Meneruskan disposisi dari ${singlePosition.giver_name}. `
               : ""}
             {letterLabel}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">
-          {parent ? (
+          {positions.length > 1 ? (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">
+                Bertindak sebagai{" "}
+                <span className="font-normal text-muted-foreground">
+                  (wajib dipilih)
+                </span>
+              </legend>
+              <RadioGroup
+                value={positionKey}
+                onValueChange={choosePosition}
+                className="gap-1.5"
+              >
+                {positions.map((position) => (
+                  <label
+                    key={position.key}
+                    htmlFor={`disposition-position-${position.key}`}
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted/50"
+                  >
+                    <RadioGroupItem
+                      id={`disposition-position-${position.key}`}
+                      value={position.key}
+                    />
+                    <span className="min-w-0">
+                      <span className="block font-medium">
+                        {position.label}
+                      </span>
+                      {position.parent_due_date ? (
+                        <span className="block text-xs text-muted-foreground">
+                          Batas waktu induk{" "}
+                          {formatShortDate(position.parent_due_date)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
+                ))}
+              </RadioGroup>
+            </fieldset>
+          ) : null}
+
+          {selectedPosition?.parent_due_date ? (
             <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              Batas waktu induk {parent.due_date}. Batas waktu disposisi baru
-              tidak boleh melebihi tanggal tersebut.
+              Batas waktu induk{" "}
+              {formatShortDate(selectedPosition.parent_due_date)}. Batas waktu
+              disposisi baru tidak boleh melebihi tanggal tersebut.
             </div>
           ) : null}
 
@@ -307,7 +378,7 @@ export function DispositionFormDialog({
               id="disposition-due"
               type="date"
               value={dueDate}
-              max={parent?.due_date}
+              max={selectedPosition?.parent_due_date ?? undefined}
               onChange={(event) => {
                 setDueDate(event.target.value);
                 setError(null);
@@ -342,11 +413,7 @@ export function DispositionFormDialog({
             {busy ? (
               <Loader2 className="animate-spin" aria-hidden="true" />
             ) : null}
-            {busy
-              ? "Menyimpan…"
-              : parent
-                ? "Teruskan disposisi"
-                : "Buat disposisi"}
+            {busy ? "Menyimpan…" : "Disposisikan"}
           </Button>
         </DialogFooter>
       </DialogContent>

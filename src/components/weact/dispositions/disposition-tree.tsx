@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ExternalLink,
   RotateCcw,
-  Send,
 } from "lucide-react";
 import {
   DUE_TONE_CLASSES,
@@ -24,9 +23,7 @@ import { RecipientStatusBadge } from "@/components/weact/dispositions/dispositio
 type DispositionTreeProps = {
   tree: DispositionNode[];
   currentUserId: string;
-  forwardableNodeIds: string[];
   reopenableNodeIds: string[];
-  onForward: (node: DispositionNode) => void;
   onReopen: (node: DispositionNode) => void;
 };
 
@@ -53,9 +50,7 @@ function nodeDueTone(node: DispositionNode) {
 export function DispositionTree({
   tree,
   currentUserId,
-  forwardableNodeIds,
   reopenableNodeIds,
-  onForward,
   onReopen,
 }: DispositionTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() =>
@@ -67,7 +62,6 @@ export function DispositionTree({
     [tree, collapsed],
   );
 
-  const forwardable = new Set(forwardableNodeIds);
   const reopenable = new Set(reopenableNodeIds);
 
   function toggle(nodeId: string) {
@@ -225,18 +219,6 @@ export function DispositionTree({
               </div>
 
               <div className="flex shrink-0 flex-col gap-1">
-                {forwardable.has(node.id) ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2 text-xs"
-                    onClick={() => onForward(node)}
-                  >
-                    <Send aria-hidden="true" />
-                    <span className="hidden sm:inline">Teruskan</span>
-                  </Button>
-                ) : null}
                 {reopenable.has(node.id) ? (
                   <Button
                     type="button"

@@ -346,10 +346,19 @@ export type LetterFormOptions = {
   isAdmin: boolean;
 };
 
+export type DispositionActionPosition = {
+  key: string;
+  kind: "root" | "recipient";
+  parent_recipient_id: string | null;
+  parent_id: string | null;
+  giver_name: string | null;
+  parent_due_date: string | null;
+  label: string;
+};
+
 export type LetterPermissions = {
   is_admin: boolean;
   is_registrar: boolean;
-  can_create_root: boolean;
   can_archive: boolean;
   can_print: boolean;
   my_recipient_id: string | null;
@@ -357,7 +366,7 @@ export type LetterPermissions = {
   can_convert_task: boolean;
   can_complete: boolean;
   blocked_by_children: boolean;
-  forwardable_node_ids: string[];
+  action_positions: DispositionActionPosition[];
   reopenable_node_ids: string[];
 };
 
@@ -488,6 +497,71 @@ export function flattenDispositionTree(
 /** Indentasi maksimal 12 px per tingkat, dibatasi agar tetap terbaca di ponsel. */
 export function dispositionIndent(depth: number) {
   return Math.min(Math.max(depth, 0), 5) * 12;
+}
+
+/**
+ * Posisi yang boleh dipakai pengguna untuk mendisposisikan surat. Hak datang
+ * dari posisi pada pohon, bukan dari peran: penerima surat pertama (akar) atau
+ * penerima disposisi yang belum selesai/forward (turunan). Registrar yang
+ * tidak berada di pohon tidak mendapat posisi apa pun.
+ */
+export function buildDispositionActionPositions(input: {
+  letterStatus: IncomingLetterStatus;
+  firstAddresseeId: string;
+  currentUserId: string;
+  dispositions: DispositionNode[];
+}): DispositionActionPosition[] {
+  if (
+    input.letterStatus !== "registered" &&
+    input.letterStatus !== "in_disposition"
+  ) {
+    return [];
+  }
+
+  const positions: DispositionActionPosition[] = [];
+
+  if (input.firstAddresseeId === input.currentUserId) {
+    positions.push({
+      key: "root",
+      kind: "root",
+      parent_recipient_id: null,
+      parent_id: null,
+      giver_name: null,
+      parent_due_date: null,
+      label: "Penerima surat",
+    });
+  }
+
+  function visit(dispositions: DispositionNode[]) {
+    for (const disposition of [...dispositions].sort(compareCreated)) {
+      if (disposition.status === "active") {
+        const mine = disposition.recipients.find(
+          (recipient) =>
+            recipient.recipient_id === input.currentUserId &&
+            recipient.status !== "done" &&
+            recipient.status !== "forwarded",
+        );
+
+        if (mine) {
+          positions.push({
+            key: mine.id,
+            kind: "recipient",
+            parent_recipient_id: mine.id,
+            parent_id: disposition.id,
+            giver_name: disposition.giver_name,
+            parent_due_date: disposition.due_date,
+            label: `Penerima disposisi dari ${disposition.giver_name}`,
+          });
+        }
+      }
+
+      visit(disposition.children);
+    }
+  }
+
+  visit(input.dispositions);
+
+  return positions;
 }
 
 export function countTreeNodes(nodes: DispositionNode[]): number {
@@ -738,7 +812,7 @@ export const registerLetterSchema = letterFieldsSchema
 
 export const dispositionDraftSchema = z.object({
   letter_id: uuidSchema,
-  parent_id: uuidSchema.nullable().default(null),
+  parent_recipient_id: uuidSchema.nullable().default(null),
   note: z
     .string()
     .trim()

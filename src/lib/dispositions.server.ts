@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   SIGNED_URL_TTL,
   LETTERS_BUCKET,
+  buildDispositionActionPositions,
   buildDispositionTree,
   canShowLetterSecrets,
   type DispositionEventItem,
@@ -988,9 +989,6 @@ export async function loadLetterDetail(
     (row) => row.recipient_id === profile.id,
   );
   const chosen = pickRecipient(myRecipients);
-  const myRecipientByDisposition = new Map(
-    myRecipients.map((row) => [row.disposition_id, row]),
-  );
 
   const canSeeSecrets = canShowLetterSecrets({
     classification: letter.classification,
@@ -1013,11 +1011,6 @@ export async function loadLetterDetail(
   const permissions: LetterPermissions = {
     is_admin: isAdmin,
     is_registrar: isRegistrar,
-    can_create_root:
-      (letter.status === "registered" || letter.status === "in_disposition") &&
-      (isAdmin ||
-        letter.first_addressee_id === profile.id ||
-        isRegistrar),
     can_archive:
       letter.status === "completed" && (isAdmin || isRegistrar),
     can_print: canSeeSecrets,
@@ -1034,14 +1027,12 @@ export async function loadLetterDetail(
       letter.status !== "archived" &&
       !blockedByChildren,
     blocked_by_children: blockedByChildren,
-    forwardable_node_ids: dispositions
-      .filter((row) => {
-        if (row.status !== "active") return false;
-        if (isAdmin) return true;
-        const mine = myRecipientByDisposition.get(row.id);
-        return mine != null && mine.status !== "done";
-      })
-      .map((row) => row.id),
+    action_positions: buildDispositionActionPositions({
+      letterStatus: letter.status,
+      firstAddresseeId: letter.first_addressee_id,
+      currentUserId: profile.id,
+      dispositions: nodes,
+    }),
     reopenable_node_ids: dispositions
       .filter(
         (row) =>

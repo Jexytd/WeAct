@@ -58,7 +58,7 @@ export default async function DispositionsPage({ searchParams }: PageProps) {
     <>
       <PageHeader
         title="Disposisi"
-        description="Catat surat masuk, teruskan disposisi, dan pantau tindak lanjutnya."
+        description="Catat surat masuk, buat disposisi, dan pantau tindak lanjutnya."
         actions={
           data.canRegister ? (
             <Button asChild>

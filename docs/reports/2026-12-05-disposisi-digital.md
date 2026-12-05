@@ -35,6 +35,17 @@
 | — | Tabel `letter_agenda_sequences` + `next_letter_agenda()` | Agenda per tahun, aman dari race condition. |
 | — | Migrasi enum notifikasi terpisah | `ALTER TYPE ... ADD VALUE` tidak boleh dicampur dengan pemakaian nilai baru pada transaksi yang sama. |
 | — | `create_disposition_notification()` | Tidak mengubah signature `create_notification()` yang sudah dipakai modul lain. |
+| `dispositions.parent_id` | Parameter RPC `p_parent_recipient` | Server memvalidasi baris penerima yang dipilih, bukan sekadar id disposisi induk yang dikirim klien. |
+
+### Hak disposisi berbasis posisi
+
+Hak membuat disposisi tidak lagi berasal dari peran registrar atau admin. Hak itu ditentukan oleh posisi pengguna di pohon disposisi:
+
+- Disposisi akar hanya boleh dibuat oleh penerima surat pertama (`first_addressee_id`).
+- Disposisi turunan hanya boleh dibuat dari baris `disposition_recipients` milik pengguna sendiri yang belum selesai.
+- Bila pengguna memiliki lebih dari satu posisi yang dapat bertindak, UI menampilkan pilihan wajib **Bertindak sebagai** (“Penerima surat” atau “Penerima disposisi dari {nama pemberi}”). Bila hanya satu posisi, pilihan disembunyikan.
+- Server menerima `p_parent_recipient`, lalu memeriksa ulang identitas aktor, kecocokan surat, status induk, dan status baris penerima. Registrar di luar pohon tidak memiliki tombol dan ditolak bila memanggil RPC langsung.
+- Registrar yang juga berada di pohon hanya dapat bertindak dari posisinya sendiri, bukan sebagai registrar.
 
 ### Penyimpangan yang perlu diketahui
 
@@ -46,8 +57,9 @@
 
 ### Migrasi
 
-1. `supabase/migrations/20261205060000_disposition_notification_enum.sql`
+1. `supabase/migrations/20261205065000_disposition_notification_enum.sql`
    - Menambahkan nilai enum `notification_type`: `disposition_received`, `disposition_completed`, `letter_completed`, `disposition_due`, `disposition_overdue`.
+   - Semula bernama `20261205060000_disposition_notification_enum.sql`. Namanya diganti karena bentrok versi dengan `20261205060000_tasks_realtime.sql`; urutannya harus tetap sebelum migrasi tabel disposisi.
 2. `supabase/migrations/20261205070000_dispositions.sql` (1.743 baris)
    - Tabel: `letter_agenda_sequences`, `letter_registrars`, `incoming_letters`, `incoming_letter_contents`, `incoming_letter_files`, `disposition_instructions`, `dispositions`, `disposition_instruction_links`, `disposition_recipients`, `disposition_events`.
    - Enum: `letter_classification`, `incoming_letter_status`, `disposition_status`, `disposition_recipient_status`.
@@ -57,14 +69,18 @@
    - Trigger `disposition_events_immutable` menolak UPDATE/DELETE.
    - Cron `disposition-reminders` memanggil `generate_disposition_reminders()` untuk pengingat H-1 dan lewat tenggat sekali saja.
    - `updated_at` memakai `touch_updated_at()` yang sudah ada dari migrasi init.
-3. `supabase/tests/dispositions_workflow.sql` (1.837 baris)
+3. `supabase/migrations/20261205080000_disposition_positions.sql` (250 baris)
+   - Mengganti `public.create_disposition` dengan parameter `p_parent_recipient` (id baris `disposition_recipients`) menggantikan `p_parent` (id disposisi).
+   - Disposisi akar hanya untuk `first_addressee_id = auth.uid()`; disposisi turunan hanya dari baris penerima milik aktor yang belum selesai. Surat, induk, status aktif, dan tenggat induk diperiksa ulang di server. Peran registrar/admin bukan jalan pintas.
+4. `supabase/tests/dispositions_workflow.sql` (2.013 baris)
    - Suite regresi SQL dijalankan di dalam `begin; … rollback;`.
 
 Migrasi diterapkan **hanya ke dev** secara manual:
 
 ```bash
-npx supabase db query --remote=jcwzzbhnnogniygqcapn --yes --file supabase/migrations/20261205060000_disposition_notification_enum.sql
+npx supabase db query --remote=jcwzzbhnnogniygqcapn --yes --file supabase/migrations/20261205065000_disposition_notification_enum.sql
 npx supabase db query --remote=jcwzzbhnnogniygqcapn --yes --file supabase/migrations/20261205070000_dispositions.sql
+npx supabase db query --remote=jcwzzbhnnogniygqcapn --yes --file supabase/migrations/20261205080000_disposition_positions.sql
 ```
 
 Riwayat migrasi remote tidak dipakai sebagai bukti; objek database diverifikasi langsung. Proyek yang ter-link di CLI adalah produksi, sehingga setiap perintah memakai `--remote=jcwzzbhnnogniygqcapn` dan tidak pernah `db push` polos.
@@ -111,12 +127,13 @@ Fixture dibuat lewat RPC sebagai masing-masing pengguna, bukan insert mentah, ag
 - `SM-2026-000003` (`b65b22c9-50d2-443d-b5f0-ef706995922b`) — rahasia, akar Andi → Dewi, tenggat `2026-12-03` (lewat dua hari); Budi berada di luar pohon sehingga tampilan registrar dibatasi.
 - `SM-2026-000004` (`a0e5a370-cb0a-4d24-8747-b7540090f90f`) — segera, Andi → Dewi.
 - `SM-2026-000001` (`17855fcb-628d-4d70-80e1-7bd6c67fe4be`) — surat lama untuk memicu peringatan duplikat nomor + pengirim.
+- `SM-2026-000006` (`e0b8c2be-5488-481c-8acd-ba8a9726c2ba`) — fixture khusus selektor posisi: Dewi adalah penerima surat pertama sekaligus penerima disposisi dari Fajar. Saat Dewi membuka detail, formulir menampilkan dua pilihan **Bertindak sebagai**.
 
 ## 3. Hasil tes
 
 | Pemeriksaan | Perintah | Hasil |
 | --- | --- | --- |
-| Unit test | `npm test` | **45 lulus, 0 gagal**; 11 di antaranya `tests/dispositions.test.ts`. |
+| Unit test | `npm test` | **49 lulus, 0 gagal**; 15 di antaranya `tests/dispositions.test.ts`. |
 | Tipe | `npm run typecheck` | Bersih, tanpa error. |
 | Lint | `npm run lint` | Bersih, tanpa warning/error. |
 | Build | `npm run build` | Berhasil; route `/dispositions`, `/dispositions/letters/new`, `/dispositions/letters/[letterId]`, `/dispositions/letters/[letterId]/print`, `/admin/letter-registrars`, `/admin/disposition-instructions` ikut ter-build. |
@@ -129,7 +146,8 @@ Suite `dispositions_workflow.sql` menguji:
 
 - Pegawai bukan registrar tidak dapat mencatat surat; registrar subbagian tidak dapat mencatat untuk unit induk.
 - Pencatatan surat menghasilkan agenda `SM-YYYY-NNNNNN`, berkas wajib ada, dan duplikat nomor + pengirim meminta konfirmasi.
-- Disposisi akar oleh pimpinan, penerima di luar subtree ditolak, penerima diri sendiri ditolak, dan minimal satu penerima + satu instruksi.
+- Disposisi akar hanya oleh penerima surat pertama; registrar di luar pohon ditolak, penerima di luar subtree ditolak, penerima diri sendiri ditolak, dan minimal satu penerima + satu instruksi.
+- Registrar yang juga berada di pohon hanya dapat membuat disposisi turunan dari baris penerima miliknya; memakai baris penerima lain atau id disposisi induk ditolak.
 - Batas waktu disposisi turunan yang melewati induk ditolak.
 - Penerima hanya dapat mengubah barisnya sendiri; penerima turunan dapat melihat seluruh pohon.
 - Penyelesaian induk tertahan selama disposisi turunan belum selesai.
@@ -154,12 +172,13 @@ Semua screenshot berada di `artifacts/screenshots/disposisi/` (artefak lokal, ti
 | `13-inbox-empty-393.png` | 393×764 | Empty state mobile. |
 | `10-duplicate-1280.png` | 1280×832 | Form catat surat dengan peringatan duplikat dan agenda sebelumnya. |
 | `17-duplicate-393.png` | 393×764 | Peringatan duplikat di mobile. |
-| `07-detail-1280.png` | 1280×832 | Detail surat dua kolom, metadata, berkas, panel Tindakan. |
-| `08-tree-1280.png` | 1280×832 | Pohon disposisi 3 tingkat, node milik pengguna disorot, panel Tindakan. |
-| `04-detail-mobile-top-393.png` | 393×764 | Detail mobile dengan action bar lengket. |
-| `05-tree-mobile-393.png` | 393×764 | Pohon 3 tingkat di mobile, indentasi maksimal 12 px. |
-| `09-forward-sheet-1280.png` | 1280×832 | Sheet "Disposisikan"/"Teruskan" dengan penerima dan instruksi. |
-| `06-actions-sheet-393.png` | 393×764 | Bottom sheet tindakan: Jadikan tugas, Tandai selesai, Buka kembali, Cetak. |
+| `07-detail-1280.png` | 1280×832 | Detail surat dua kolom, metadata, berkas, panel Tindakan dengan satu tombol **Disposisikan**. |
+| `08-tree-1280.png` | 1280×832 | Pohon disposisi, node milik pengguna disorot, tanpa tombol teruskan per node. |
+| `04-detail-mobile-top-393.png` | 393×764 | Detail mobile dengan action bar lengket berisi **Disposisikan** dan **Tindakan**. |
+| `05-tree-mobile-393.png` | 393×764 | Pohon disposisi di mobile, indentasi maksimal 12 px, tanpa tombol teruskan per node. |
+| `09-disposisi-dialog-1280.png` | 1280×832 | Dialog **Disposisikan surat** dengan pilihan wajib **Bertindak sebagai**, instruksi, dan penerima. |
+| `09b-disposisi-dialog-393.png` | 393×764 | Dialog yang sama di mobile dengan selektor posisi. |
+| `06-actions-sheet-393.png` | 393×764 | Bottom sheet tindakan: **Disposisikan**, Jadikan tugas, Tandai selesai, Cetak lembar disposisi. |
 | `02-print-1280.png` | 1280×832 | Pratinjau lembar disposisi A4 dengan tabel riwayat lengkap. |
 | `19-print-393.png` | 393×764 | Lembar cetak di viewport mobile. |
 | `11-confidential-registrar-1280.png` | 1280×832 | Surat rahasia dilihat registrar di luar pohon: perihal/berkas dibatasi. |
@@ -175,7 +194,7 @@ Verifikasi fungsional manual juga mencakup: login/logout, badge unread, filter s
    Seluruh tabel yang diminta ada. `incoming_letter_contents` dan `incoming_letter_files` ditambahkan agar redaksi surat rahasia dan berkas privat dapat diterapkan di tingkat RLS. Agenda per tahun memakai `letter_agenda_sequences`; berkas dibatasi 20 MB dan MIME yang diizinkan; events dijaga trigger append-only.
 
 2. **Logika server-side** — ✅ dengan satu catatan
-   Ketujuh RPC ada dan memvalidasi hak registrar/admin, subtree penerima, larangan menunjuk diri sendiri, minimal satu penerima dan satu instruksi, induk belum selesai, tenggat anak tidak melewati induk, status `forwarded` pada penerima induk, serta status surat `in_disposition`. Catatan: hak `archive_letter` dibatasi ke registrar/admin, bukan penerima pertama (lihat bagian 1 dan 5).
+   Ketujuh RPC ada dan memvalidasi subtree penerima, larangan menunjuk diri sendiri, minimal satu penerima dan satu instruksi, induk belum selesai, tenggat anak tidak melewati induk, status `forwarded` pada penerima induk, serta status surat `in_disposition`. `create_disposition` memakai `p_parent_recipient` dan memeriksa posisi aktor di pohon: akar hanya untuk penerima surat pertama, turunan hanya dari baris penerima milik aktor yang belum selesai. Peran registrar/admin tidak menjadi jalan pintas. Catatan: hak `archive_letter` dibatasi ke registrar/admin, bukan penerima pertama (lihat bagian 1 dan 5).
 
 3. **Akses (RLS)** — ✅
    Policy select-only untuk seluruh tabel domain; penulisan hanya lewat RPC. Surat rahasia menyembunyikan perihal, ringkasan, dan berkas dari registrar setelah disposisi; pihak di luar pohon tidak melihat apa pun; penerima melihat pohon tetapi hanya dapat bertindak pada barisnya. Signed URL dibuat server setelah pengecekan akses, berlaku 300 detik, dan policy storage memakai pemeriksaan yang sama.
@@ -190,7 +209,7 @@ Verifikasi fungsional manual juga mencakup: login/logout, badge unread, filter s
    Field lengkap, unit tujuan hanya unit yang dilayani registrar, penerima pertama default manajer unit, drag-and-drop berkas dengan nama/ukuran, validasi zod (tanggal diterima tidak sebelum tanggal surat dan tidak di masa depan), peringatan duplikat dengan agenda sebelumnya dan tombol "Tetap catat"/"Batal", serta layar sukses berisi nomor agenda dan "Catat surat lain".
 
 7. **Detail surat** — ✅
-   Dua kolom di desktop dan satu kolom di mobile. Metadata, ringkasan, pratinjau/unduh berkas, pohon disposisi dengan `role="tree"`, `aria-expanded`, pelipatan, dan sorotan halus untuk node milik pengguna. Linimasa riwayat dilipat secara default. Panel aksi sticky di desktop, action bar + bottom sheet di mobile. Halaman tanpa akses memakai pesan yang diminta.
+   Dua kolom di desktop dan satu kolom di mobile. Metadata, ringkasan, pratinjau/unduh berkas, pohon disposisi dengan `role="tree"`, `aria-expanded`, pelipatan, dan sorotan halus untuk node milik pengguna. Linimasa riwayat dilipat secara default. Hanya ada satu tombol **Disposisikan**; tidak ada tombol teruskan per node. Bila pengguna punya lebih dari satu posisi, dialog menampilkan pilihan wajib **Bertindak sebagai**; bila hanya satu, pilihan disembunyikan. Panel aksi sticky di desktop, action bar + bottom sheet di mobile. Halaman tanpa akses memakai pesan yang diminta.
 
 8. **Lembar disposisi (cetak)** — ✅
    Halaman bersih tanpa sidebar/header, A4 portrait, kop "Badan Pusat Statistik" + nama unit, tabel metadata, tabel disposisi (Dari, Kepada, Instruksi, Arahan, Batas waktu, Tanggal), tombol Cetak yang hilang saat dicetak, dan tanda "RAHASIA" di atas serta bawah untuk surat rahasia.
@@ -211,13 +230,11 @@ Verifikasi fungsional manual juga mencakup: login/logout, badge unread, filter s
     Seluruh tes otomatis wajib tercakup di `tests/dispositions.test.ts` dan `supabase/tests/dispositions_workflow.sql`; hasil `npm test`, `typecheck`, `lint`, `build`, dan suite SQL semuanya lulus. Verifikasi manual dilakukan pada 1280×832 dan 393×764 dengan screenshot di atas.
 
 14. **Git dan deploy** — ✅
-    Pekerjaan berada di `feature/disposisi-digital`. Migrasi hanya diterapkan ke dev. Tidak ada merge ke `main`, tidak ada deploy produksi, dan proyek produksi tidak disentuh.
+    Pekerjaan berada di `feature/disposisi-digital`. Migrasi hanya diterapkan ke dev. Tidak ada merge ke `main`, tidak ada deploy produksi, dan proyek produksi tidak disentuh. Rencana penerapan produksi, termasuk urutan migrasi, backup, rehearsal, smoke test, dan rollback, ada di `docs/deploy-production.md`.
 
 ## 5. Hal yang butuh keputusan pengguna
 
 1. **Hak arsip penerima pertama.** Saat ini `archive_letter` hanya untuk registrar unit tujuan atau admin. Bila penerima pertama juga harus dapat mengarsipkan sesuai teks prompt, perlu penyesuaian RPC, permission UI, dan tes.
 2. **Perilaku buka kembali berjenjang.** Membuka kembali disposisi anak tidak membuka kembali induk yang sudah `done`. Bila induk harus ikut aktif kembali, perlu aturan eksplisit agar status dan riwayat tetap konsisten.
-3. **Urutan sidebar setelah merge.** Branch ini menempatkan "Disposisi" setelah "Proyek" karena belum ada "Persetujuan". Setelah kedua branch digabung, urutan perlu diverifikasi agar benar-benar berada setelah "Persetujuan".
-4. **Dua aksi registrar yang juga peserta pohon.** Registrar yang berada di pohon melihat "Disposisikan" (membuat disposisi akar) sekaligus "Teruskan disposisi dari …" (meneruskan disposisi yang ia terima). Keduanya sah secara RPC; perlu keputusan apakah UI harus menyembunyikan salah satunya agar tidak membingungkan.
-5. **Penyimpanan artefak.** Screenshot dan fixture saat ini berada di `artifacts/` yang tidak di-commit. Bila bukti visual harus ikut repositori atau review PR, folder disposisi dapat dipindahkan ke lokasi yang dilacak.
-6. **Rencana produksi.** Migrasi belum dijalankan ke produksi. Perlu keputusan kapan dan oleh siapa kedua migrasi dijalankan, termasuk urutan enum notifikasi sebelum migrasi tabel.
+3. **Penyimpanan artefak.** Screenshot dan fixture saat ini berada di `artifacts/` yang tidak di-commit. Bila bukti visual harus ikut repositori atau review PR, folder disposisi dapat dipindahkan ke lokasi yang dilacak.
+4. **Rencana produksi.** Tiga migrasi belum dijalankan ke produksi. Prosedur lengkap ada di `docs/deploy-production.md`; keputusan yang tersisa adalah memilih nomor ulang migrasi (disarankan) atau `db push --include-all`, serta menetapkan jadwal dan pelaksana.

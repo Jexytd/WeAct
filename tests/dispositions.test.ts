@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildDispositionActionPositions,
   buildDispositionTree,
   canShowLetterSecrets,
   completionNoteSchema,
@@ -20,6 +21,7 @@ function node(
   id: string,
   parentId: string | null,
   createdAt: string,
+  overrides: Partial<DispositionNode> = {},
 ): DispositionNode {
   return {
     id,
@@ -36,6 +38,7 @@ function node(
     recipients: [],
     children: [],
     depth: 0,
+    ...overrides,
   };
 }
 
@@ -88,6 +91,176 @@ test("rows whose parent is not visible become roots", () => {
 
   assert.equal(tree.length, 1);
   assert.equal(tree[0].id, "orphan");
+});
+
+test("action positions come from tree position, not the registrar role", () => {
+  const root = node("d1", null, "2026-12-05T00:00:00Z", {
+    giver_name: "Pimpinan",
+    recipients: [
+      {
+        ...recipient("r-staff", "read"),
+        disposition_id: "d1",
+        recipient_id: "staff",
+      },
+    ],
+  });
+
+  assert.deepEqual(
+    buildDispositionActionPositions({
+      letterStatus: "in_disposition",
+      firstAddresseeId: "leader",
+      currentUserId: "registrar",
+      dispositions: [root],
+    }),
+    [],
+  );
+
+  const rootOnly = buildDispositionActionPositions({
+    letterStatus: "registered",
+    firstAddresseeId: "leader",
+    currentUserId: "leader",
+    dispositions: [],
+  });
+
+  assert.deepEqual(
+    rootOnly.map((position) => [position.kind, position.label]),
+    [["root", "Penerima surat"]],
+  );
+  assert.equal(rootOnly[0].parent_recipient_id, null);
+
+  const child = buildDispositionActionPositions({
+    letterStatus: "in_disposition",
+    firstAddresseeId: "leader",
+    currentUserId: "staff",
+    dispositions: [root],
+  });
+
+  assert.equal(child.length, 1);
+  assert.equal(child[0].kind, "recipient");
+  assert.equal(child[0].parent_recipient_id, "r-staff");
+  assert.equal(child[0].parent_id, "d1");
+  assert.equal(child[0].parent_due_date, "2026-12-10");
+  assert.equal(child[0].label, "Penerima disposisi dari Pimpinan");
+});
+
+test("forwarded, done, and inactive positions are not actionable", () => {
+  for (const status of ["forwarded", "done"] as const) {
+    const root = node("d1", null, "2026-12-05T00:00:00Z", {
+      recipients: [
+        {
+          ...recipient("r-staff", status),
+          disposition_id: "d1",
+          recipient_id: "staff",
+        },
+      ],
+    });
+
+    assert.deepEqual(
+      buildDispositionActionPositions({
+        letterStatus: "in_disposition",
+        firstAddresseeId: "leader",
+        currentUserId: "staff",
+        dispositions: [root],
+      }),
+      [],
+    );
+  }
+
+  const finishedParent = node("d1", null, "2026-12-05T00:00:00Z", {
+    status: "done",
+    recipients: [
+      {
+        ...recipient("r-staff", "read"),
+        disposition_id: "d1",
+        recipient_id: "staff",
+      },
+    ],
+  });
+
+  assert.deepEqual(
+    buildDispositionActionPositions({
+      letterStatus: "in_disposition",
+      firstAddresseeId: "leader",
+      currentUserId: "staff",
+      dispositions: [finishedParent],
+    }),
+    [],
+  );
+
+  assert.deepEqual(
+    buildDispositionActionPositions({
+      letterStatus: "completed",
+      firstAddresseeId: "leader",
+      currentUserId: "leader",
+      dispositions: [],
+    }),
+    [],
+  );
+});
+
+test("an addressee who is also a recipient gets root then child positions", () => {
+  const root = node("d1", null, "2026-12-05T00:00:00Z", {
+    recipients: [
+      {
+        ...recipient("r-leader", "unread"),
+        disposition_id: "d1",
+        recipient_id: "leader",
+      },
+    ],
+  });
+
+  const positions = buildDispositionActionPositions({
+    letterStatus: "in_disposition",
+    firstAddresseeId: "leader",
+    currentUserId: "leader",
+    dispositions: [root],
+  });
+
+  assert.deepEqual(
+    positions.map((position) => position.kind),
+    ["root", "recipient"],
+  );
+});
+
+test("positions are found on nested dispositions", () => {
+  const child = node("d2", "d1", "2026-12-05T01:00:00Z", {
+    giver_name: "Kepala Bagian",
+    due_date: "2026-12-09",
+    recipients: [
+      {
+        ...recipient("r-staff", "in_progress"),
+        disposition_id: "d2",
+        recipient_id: "staff",
+      },
+    ],
+  });
+  const root = node("d1", null, "2026-12-05T00:00:00Z", {
+    children: [child],
+  });
+
+  const positions = buildDispositionActionPositions({
+    letterStatus: "in_disposition",
+    firstAddresseeId: "leader",
+    currentUserId: "staff",
+    dispositions: [root],
+  });
+
+  assert.deepEqual(
+    positions.map((position) => [
+      position.parent_recipient_id,
+      position.parent_id,
+      position.parent_due_date,
+      position.label,
+    ]),
+    [
+      [
+        "r-staff",
+        "d2",
+        "2026-12-09",
+        "Penerima disposisi dari Kepala Bagian",
+      ],
+    ],
+  );
 });
 
 test("flattenDispositionTree hides children of collapsed nodes", () => {

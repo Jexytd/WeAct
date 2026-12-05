@@ -73,9 +73,7 @@ export function LetterWorkspace({
 }) {
   const router = useRouter();
   const { permissions, tree, instructions, people } = detail;
-  const [formParent, setFormParent] = useState<
-    DispositionNode | null | undefined
-  >(undefined);
+  const [formOpen, setFormOpen] = useState(false);
   const [reopenTarget, setReopenTarget] = useState<DispositionNode | null>(
     null,
   );
@@ -87,19 +85,14 @@ export function LetterWorkspace({
   const markedRead = useRef(false);
 
   const flatNodes = useMemo(() => flattenAll(tree), [tree]);
-  const forwardableSet = useMemo(
-    () => new Set(permissions.forwardable_node_ids),
-    [permissions.forwardable_node_ids],
-  );
   const reopenableSet = useMemo(
     () => new Set(permissions.reopenable_node_ids),
     [permissions.reopenable_node_ids],
   );
-  const forwardNodes = flatNodes.filter((node) => forwardableSet.has(node.id));
   const reopenNodes = flatNodes.filter((node) => reopenableSet.has(node.id));
+  const actionPositions = permissions.action_positions;
   const hasActions =
-    permissions.can_create_root ||
-    forwardNodes.length > 0 ||
+    actionPositions.length > 0 ||
     permissions.can_convert_task ||
     permissions.can_complete ||
     reopenNodes.length > 0 ||
@@ -168,14 +161,9 @@ export function LetterWorkspace({
     }
   }
 
-  function openRootForm() {
+  function openForm() {
     setActionsOpen(false);
-    setFormParent(null);
-  }
-
-  function openForwardForm(node: DispositionNode) {
-    setActionsOpen(false);
-    setFormParent(node);
+    setFormOpen(true);
   }
 
   function openReopen(node: DispositionNode) {
@@ -196,31 +184,16 @@ export function LetterWorkspace({
 
     return (
       <>
-        {permissions.can_create_root ? (
+        {actionPositions.length > 0 ? (
           <Button
             type="button"
             className="h-11 w-full"
-            onClick={run(openRootForm)}
+            onClick={run(openForm)}
           >
             <Send aria-hidden="true" />
             Disposisikan
           </Button>
         ) : null}
-
-        {forwardNodes.map((node) => (
-          <Button
-            key={node.id}
-            type="button"
-            variant="outline"
-            className="h-11 w-full justify-start"
-            onClick={run(() => openForwardForm(node))}
-          >
-            <Send aria-hidden="true" />
-            <span className="truncate">
-              Teruskan disposisi dari {node.giver_name}
-            </span>
-          </Button>
-        ))}
 
         {permissions.can_convert_task ? (
           <Button
@@ -308,20 +281,16 @@ export function LetterWorkspace({
 
         {!hasActions ? (
           <p className="text-sm text-muted-foreground">
-            Tidak ada tindakan yang tersedia untuk peran Anda saat ini.
+            Tidak ada tindakan yang tersedia untuk posisi Anda saat ini.
           </p>
         ) : null}
       </>
     );
   };
 
-  const primaryAction = permissions.can_create_root
-    ? { label: "Disposisikan", run: openRootForm }
-    : forwardNodes.length === 1
-      ? {
-          label: "Teruskan",
-          run: () => openForwardForm(forwardNodes[0]),
-        }
+  const primaryAction =
+    actionPositions.length > 0
+      ? { label: "Disposisikan", run: openForm }
       : permissions.can_complete
         ? { label: "Tandai selesai", run: () => setCompleteOpen(true) }
         : null;
@@ -352,9 +321,7 @@ export function LetterWorkspace({
                 <DispositionTree
                   tree={tree}
                   currentUserId={detail.current_user_id}
-                  forwardableNodeIds={permissions.forwardable_node_ids}
                   reopenableNodeIds={permissions.reopenable_node_ids}
-                  onForward={openForwardForm}
                   onReopen={openReopen}
                 />
               )}
@@ -373,7 +340,7 @@ export function LetterWorkspace({
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {detail.status === "completed" || detail.status === "archived"
                   ? "Surat ini sudah selesai diproses."
-                  : "Pilihan yang tersedia sesuai peran Anda."}
+                  : "Pilihan yang tersedia sesuai posisi Anda pada surat ini."}
               </p>
             </header>
             <div className="space-y-2 px-4 py-4">{actionButtons(false)}</div>
@@ -436,13 +403,11 @@ export function LetterWorkspace({
       <DispositionFormDialog
         letterId={detail.id}
         letterLabel={letterLabel}
-        parent={formParent ?? null}
+        positions={actionPositions}
         instructions={instructions}
         people={people}
-        open={formParent !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setFormParent(undefined);
-        }}
+        open={formOpen}
+        onOpenChange={setFormOpen}
       />
 
       <NoteActionDialog

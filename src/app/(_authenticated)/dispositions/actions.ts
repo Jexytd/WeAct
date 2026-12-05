@@ -414,8 +414,9 @@ export async function createDisposition(
 
   const { data, error } = await supabase.rpc("create_disposition", {
     p_letter: parsed.data.letter_id,
-    // Disposisi akar mengirim null; tipe generate menandainya non-null.
-    p_parent: parsed.data.parent_id as string,
+    // Posisi akar mengirim null; posisi turunan mengirim baris penerima milik
+    // pengguna. Tipe generate menandainya non-null.
+    p_parent_recipient: parsed.data.parent_recipient_id as string,
     p_note: parsed.data.note,
     p_due_date: parsed.data.due_date,
     p_instruction_ids: parsed.data.instruction_ids,
