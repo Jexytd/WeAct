@@ -9,6 +9,15 @@ export const NOTIFICATION_TYPES = [
   "document_updated",
   "project_added",
   "milestone_due",
+  "approval_requested",
+  "approval_decided",
+  "approval_completed",
+  "approval_reminder",
+  "disposition_received",
+  "disposition_completed",
+  "letter_completed",
+  "disposition_due",
+  "disposition_overdue",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -32,6 +41,8 @@ export type NotificationItem = {
   comment_id: string | null;
   project_id: string | null;
   milestone_id: string | null;
+  letter_id: string | null;
+  disposition_id: string | null;
   actor_id: string | null;
   title: string;
   body: string;
@@ -51,6 +62,15 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   document_updated: "Dokumen diperbarui",
   project_added: "Anggota proyek",
   milestone_due: "Milestone jatuh tempo",
+  approval_requested: "Persetujuan diminta",
+  approval_decided: "Keputusan persetujuan",
+  approval_completed: "Persetujuan selesai",
+  approval_reminder: "Pengingat persetujuan",
+  disposition_received: "Disposisi masuk",
+  disposition_completed: "Disposisi selesai",
+  letter_completed: "Surat selesai",
+  disposition_due: "Disposisi jatuh tempo",
+  disposition_overdue: "Disposisi lewat tenggat",
 };
 
 export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
@@ -64,6 +84,15 @@ export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
   document_updated: "Saat dokumen yang tertaut ke tugas Anda diperbarui.",
   project_added: "Saat Anda ditambahkan sebagai anggota proyek.",
   milestone_due: "Pengingat sehari sebelum milestone proyek jatuh tempo.",
+  approval_requested: "Saat pengajuan menunggu keputusan Anda.",
+  approval_decided: "Saat pengajuan Anda diputuskan.",
+  approval_completed: "Saat seluruh alur persetujuan selesai.",
+  approval_reminder: "Pengingat pengajuan yang masih menunggu.",
+  disposition_received: "Saat Anda menerima disposisi surat masuk.",
+  disposition_completed: "Saat penerima disposisi Anda menyelesaikan tindak lanjut.",
+  letter_completed: "Saat seluruh disposisi sebuah surat selesai.",
+  disposition_due: "Pengingat sehari sebelum batas waktu disposisi.",
+  disposition_overdue: "Pengingat setelah batas waktu disposisi terlewat.",
 };
 
 const DEADLINE_TYPES = new Set<NotificationType>([
@@ -137,12 +166,21 @@ export function groupNotifications(
 export function notificationHref(
   item: Pick<
     NotificationItem,
-    "task_id" | "comment_id" | "project_id" | "milestone_id" | "type"
+    | "task_id"
+    | "comment_id"
+    | "project_id"
+    | "milestone_id"
+    | "letter_id"
+    | "type"
   >,
 ) {
   if (item.task_id) {
     const anchor = item.comment_id ? `#komentar-${item.comment_id}` : "";
     return `/tugas/${item.task_id}${anchor}`;
+  }
+
+  if (item.letter_id) {
+    return `/dispositions/letters/${item.letter_id}`;
   }
 
   if (item.project_id) {

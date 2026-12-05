@@ -14,6 +14,629 @@ export type Database = {
   }
   public: {
     Tables: {
+      approval_actions: {
+        Row: {
+          action: Database["public"]["Enums"]["approval_action_kind"]
+          actor_id: string | null
+          created_at: string
+          id: number
+          note: string | null
+          request_id: string
+          step_id: string | null
+          step_order: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: Database["public"]["Enums"]["approval_action_kind"]
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          request_id: string
+          step_id?: string | null
+          step_order?: number | null
+        }
+        Update: {
+          action?: Database["public"]["Enums"]["approval_action_kind"]
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          request_id?: string
+          step_id?: string | null
+          step_order?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_actions_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_actions_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_actions_step_id_fkey"
+            columns: ["step_id"]
+            isOneToOne: false
+            referencedRelation: "approval_request_steps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approval_attachments: {
+        Row: {
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          mime_type: string
+          request_id: string
+          size: number
+          uploaded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          mime_type: string
+          request_id: string
+          size: number
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          mime_type?: string
+          request_id?: string
+          size?: number
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_attachments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_attachments_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approval_flow_steps: {
+        Row: {
+          approver_type: Database["public"]["Enums"]["approval_approver_type"]
+          created_at: string
+          flow_id: string
+          id: string
+          name: string
+          position_id: string | null
+          specific_user_id: string | null
+          step_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          approver_type: Database["public"]["Enums"]["approval_approver_type"]
+          created_at?: string
+          flow_id: string
+          id?: string
+          name: string
+          position_id?: string | null
+          specific_user_id?: string | null
+          step_order: number
+        }
+        Update: {
+          approver_type?: Database["public"]["Enums"]["approval_approver_type"]
+          created_at?: string
+          flow_id?: string
+          id?: string
+          name?: string
+          position_id?: string | null
+          specific_user_id?: string | null
+          step_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_flow_steps_flow_id_fkey"
+            columns: ["flow_id"]
+            isOneToOne: false
+            referencedRelation: "approval_flows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_flow_steps_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_flow_steps_specific_user_id_fkey"
+            columns: ["specific_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approval_flows: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          subject_type: string
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          subject_type?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          subject_type?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_flows_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_flows_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approval_request_steps: {
+        Row: {
+          activated_at: string | null
+          approver_id: string
+          approver_position: string | null
+          approver_type: Database["public"]["Enums"]["approval_approver_type"]
+          approver_unit_id: string | null
+          approver_unit_name: string | null
+          decided_at: string | null
+          id: string
+          name: string
+          note: string | null
+          request_id: string
+          status: Database["public"]["Enums"]["approval_step_status"]
+          step_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string | null
+          approver_id: string
+          approver_position?: string | null
+          approver_type: Database["public"]["Enums"]["approval_approver_type"]
+          approver_unit_id?: string | null
+          approver_unit_name?: string | null
+          decided_at?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          request_id: string
+          status?: Database["public"]["Enums"]["approval_step_status"]
+          step_order: number
+        }
+        Update: {
+          activated_at?: string | null
+          approver_id?: string
+          approver_position?: string | null
+          approver_type?: Database["public"]["Enums"]["approval_approver_type"]
+          approver_unit_id?: string | null
+          approver_unit_name?: string | null
+          decided_at?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          request_id?: string
+          status?: Database["public"]["Enums"]["approval_step_status"]
+          step_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_request_steps_approver_id_fkey"
+            columns: ["approver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_request_steps_approver_unit_id_fkey"
+            columns: ["approver_unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_request_steps_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approval_requests: {
+        Row: {
+          code: string
+          completed_at: string | null
+          created_at: string
+          current_step_order: number | null
+          description: string
+          flow_id: string
+          flow_name: string
+          id: string
+          requester_id: string
+          status: Database["public"]["Enums"]["approval_status"]
+          subject_id: string | null
+          subject_label: string | null
+          subject_type: string
+          subject_version_id: string | null
+          submitted_at: string | null
+          title: string
+          unit_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string
+          completed_at?: string | null
+          created_at?: string
+          current_step_order?: number | null
+          description?: string
+          flow_id: string
+          flow_name: string
+          id?: string
+          requester_id: string
+          status?: Database["public"]["Enums"]["approval_status"]
+          subject_id?: string | null
+          subject_label?: string | null
+          subject_type?: string
+          subject_version_id?: string | null
+          submitted_at?: string | null
+          title: string
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          completed_at?: string | null
+          created_at?: string
+          current_step_order?: number | null
+          description?: string
+          flow_id?: string
+          flow_name?: string
+          id?: string
+          requester_id?: string
+          status?: Database["public"]["Enums"]["approval_status"]
+          subject_id?: string | null
+          subject_label?: string | null
+          subject_type?: string
+          subject_version_id?: string | null
+          submitted_at?: string | null
+          title?: string
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_requests_flow_id_fkey"
+            columns: ["flow_id"]
+            isOneToOne: false
+            referencedRelation: "approval_flows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_requests_subject_version_id_fkey"
+            columns: ["subject_version_id"]
+            isOneToOne: false
+            referencedRelation: "document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_requests_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      disposition_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          disposition_id: string | null
+          id: number
+          letter_id: string
+          note: string | null
+          recipient_id: string | null
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          disposition_id?: string | null
+          id?: never
+          letter_id: string
+          note?: string | null
+          recipient_id?: string | null
+          type: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          disposition_id?: string | null
+          id?: never
+          letter_id?: string
+          note?: string | null
+          recipient_id?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disposition_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_events_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_events_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_events_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "disposition_recipients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      disposition_instruction_links: {
+        Row: {
+          disposition_id: string
+          instruction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          disposition_id: string
+          instruction_id: string
+        }
+        Update: {
+          disposition_id?: string
+          instruction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disposition_instruction_links_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_instruction_links_instruction_id_fkey"
+            columns: ["instruction_id"]
+            isOneToOne: false
+            referencedRelation: "disposition_instructions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      disposition_instructions: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      disposition_recipients: {
+        Row: {
+          completion_note: string | null
+          created_at: string
+          disposition_id: string
+          done_at: string | null
+          id: string
+          read_at: string | null
+          recipient_id: string
+          status: Database["public"]["Enums"]["disposition_recipient_status"]
+          task_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completion_note?: string | null
+          created_at?: string
+          disposition_id: string
+          done_at?: string | null
+          id?: string
+          read_at?: string | null
+          recipient_id: string
+          status?: Database["public"]["Enums"]["disposition_recipient_status"]
+          task_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          completion_note?: string | null
+          created_at?: string
+          disposition_id?: string
+          done_at?: string | null
+          id?: string
+          read_at?: string | null
+          recipient_id?: string
+          status?: Database["public"]["Enums"]["disposition_recipient_status"]
+          task_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disposition_recipients_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_recipients_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_recipients_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispositions: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          due_date: string
+          giver_id: string
+          id: string
+          letter_id: string
+          note: string
+          parent_id: string | null
+          status: Database["public"]["Enums"]["disposition_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          due_date: string
+          giver_id: string
+          id?: string
+          letter_id: string
+          note: string
+          parent_id?: string | null
+          status?: Database["public"]["Enums"]["disposition_status"]
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          due_date?: string
+          giver_id?: string
+          id?: string
+          letter_id?: string
+          note?: string
+          parent_id?: string | null
+          status?: Database["public"]["Enums"]["disposition_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispositions_giver_id_fkey"
+            columns: ["giver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispositions_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispositions_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       doc_folders: {
         Row: {
           created_at: string
@@ -178,6 +801,219 @@ export type Database = {
           },
         ]
       }
+      incoming_letter_contents: {
+        Row: {
+          letter_id: string
+          subject: string
+          summary: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          letter_id: string
+          subject: string
+          summary?: string | null
+        }
+        Update: {
+          letter_id?: string
+          subject?: string
+          summary?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incoming_letter_contents_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: true
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      incoming_letter_files: {
+        Row: {
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          letter_id: string
+          mime_type: string
+          size: number
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          letter_id: string
+          mime_type: string
+          size: number
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          letter_id?: string
+          mime_type?: string
+          size?: number
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incoming_letter_files_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incoming_letter_files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      incoming_letters: {
+        Row: {
+          agenda_number: string
+          archived_at: string | null
+          classification: Database["public"]["Enums"]["letter_classification"]
+          completed_at: string | null
+          created_at: string
+          destination_unit_id: string
+          first_addressee_id: string
+          id: string
+          letter_date: string
+          letter_number: string
+          received_date: string
+          registrar_id: string
+          sender: string
+          status: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agenda_number?: string
+          archived_at?: string | null
+          classification?: Database["public"]["Enums"]["letter_classification"]
+          completed_at?: string | null
+          created_at?: string
+          destination_unit_id: string
+          first_addressee_id: string
+          id?: string
+          letter_date: string
+          letter_number: string
+          received_date: string
+          registrar_id: string
+          sender: string
+          status?: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at?: string
+        }
+        Update: {
+          agenda_number?: string
+          archived_at?: string | null
+          classification?: Database["public"]["Enums"]["letter_classification"]
+          completed_at?: string | null
+          created_at?: string
+          destination_unit_id?: string
+          first_addressee_id?: string
+          id?: string
+          letter_date?: string
+          letter_number?: string
+          received_date?: string
+          registrar_id?: string
+          sender?: string
+          status?: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incoming_letters_destination_unit_id_fkey"
+            columns: ["destination_unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incoming_letters_first_addressee_id_fkey"
+            columns: ["first_addressee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incoming_letters_registrar_id_fkey"
+            columns: ["registrar_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      letter_agenda_sequences: {
+        Row: {
+          last_value: number
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          last_value: number
+          year: number
+        }
+        Update: {
+          last_value?: number
+          year?: number
+        }
+        Relationships: []
+      }
+      letter_registrars: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          profile_id: string
+          unit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          profile_id: string
+          unit_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          profile_id?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "letter_registrars_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letter_registrars_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letter_registrars_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       milestones: {
         Row: {
           completed_at: string | null
@@ -266,10 +1102,14 @@ export type Database = {
       notifications: {
         Row: {
           actor_id: string | null
+          approval_request_id: string | null
+          approval_step_id: string | null
           body: string
           comment_id: string | null
           created_at: string
+          disposition_id: string | null
           id: string
+          letter_id: string | null
           milestone_id: string | null
           project_id: string | null
           read_at: string | null
@@ -281,10 +1121,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actor_id?: string | null
+          approval_request_id?: string | null
+          approval_step_id?: string | null
           body: string
           comment_id?: string | null
           created_at?: string
+          disposition_id?: string | null
           id?: string
+          letter_id?: string | null
           milestone_id?: string | null
           project_id?: string | null
           read_at?: string | null
@@ -295,10 +1139,14 @@ export type Database = {
         }
         Update: {
           actor_id?: string | null
+          approval_request_id?: string | null
+          approval_step_id?: string | null
           body?: string
           comment_id?: string | null
           created_at?: string
+          disposition_id?: string | null
           id?: string
+          letter_id?: string | null
           milestone_id?: string | null
           project_id?: string | null
           read_at?: string | null
@@ -316,10 +1164,38 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "notifications_approval_request_id_fkey"
+            columns: ["approval_request_id"]
+            isOneToOne: false
+            referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_approval_step_id_fkey"
+            columns: ["approval_step_id"]
+            isOneToOne: false
+            referencedRelation: "approval_request_steps"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "notifications_comment_id_fkey"
             columns: ["comment_id"]
             isOneToOne: false
             referencedRelation: "task_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
             referencedColumns: ["id"]
           },
           {
@@ -1005,10 +1881,42 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approval_direct_manager: { Args: { p_profile: string }; Returns: string }
+      approval_object_request_id: { Args: { p_name: string }; Returns: string }
+      approval_parent_unit_manager: {
+        Args: { p_profile: string }
+        Returns: string
+      }
+      approval_project_lead: {
+        Args: { p_subject_id: string; p_subject_type: string }
+        Returns: string
+      }
+      approval_role_label: {
+        Args: { p_role: Database["public"]["Enums"]["app_role"] }
+        Returns: string
+      }
+      approval_role_rank: {
+        Args: { p_role: Database["public"]["Enums"]["app_role"] }
+        Returns: number
+      }
+      approval_working_days_between: {
+        Args: { p_from: string; p_to: string }
+        Returns: number
+      }
+      approve_step: {
+        Args: { p_note?: string; p_request_id: string; p_step_order: number }
+        Returns: undefined
+      }
+      archive_letter: { Args: { p_letter: string }; Returns: undefined }
       can_access_unit: { Args: { target: string }; Returns: boolean }
+      can_act_for_recipient: { Args: { p_recipient: string }; Returns: boolean }
       can_assign_to: { Args: { target_profile: string }; Returns: boolean }
       can_create_tasks: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_delete_doc_object: { Args: { p_name: string }; Returns: boolean }
+      can_edit_approval_request: {
+        Args: { p_request: string }
+        Returns: boolean
+      }
       can_edit_project_tasks: {
         Args: { target_project: string }
         Returns: boolean
@@ -1025,6 +1933,15 @@ export type Database = {
       }
       can_manage_org: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_manage_project: { Args: { target_project: string }; Returns: boolean }
+      can_read_approval_subject: {
+        Args: {
+          p_subject_id: string
+          p_subject_type: string
+          p_subject_version_id?: string
+        }
+        Returns: boolean
+      }
+      can_upload_approval_object: { Args: { p_name: string }; Returns: boolean }
       can_upload_doc_folder: {
         Args: { target_folder: string }
         Returns: boolean
@@ -1038,6 +1955,10 @@ export type Database = {
         Args: { target_document: string; target_user: string }
         Returns: boolean
       }
+      can_user_view_letter: {
+        Args: { p_letter: string; p_user: string }
+        Returns: boolean
+      }
       can_user_view_project: {
         Args: { target_project: string; target_user: string }
         Returns: boolean
@@ -1046,12 +1967,63 @@ export type Database = {
         Args: { target_task: string; target_user: string }
         Returns: boolean
       }
+      can_view_approval_object: { Args: { p_name: string }; Returns: boolean }
+      can_view_approval_request: {
+        Args: { p_request: string }
+        Returns: boolean
+      }
       can_view_comment: { Args: { target_comment: string }; Returns: boolean }
       can_view_doc_folder: { Args: { target_folder: string }; Returns: boolean }
       can_view_doc_object: { Args: { p_name: string }; Returns: boolean }
       can_view_document: { Args: { target_document: string }; Returns: boolean }
+      can_view_letter: { Args: { p_letter: string }; Returns: boolean }
+      can_view_letter_secrets: { Args: { p_letter: string }; Returns: boolean }
       can_view_project: { Args: { target_project: string }; Returns: boolean }
       can_view_task: { Args: { target_task: string }; Returns: boolean }
+      cancel_request: {
+        Args: { p_note?: string; p_request_id: string }
+        Returns: undefined
+      }
+      complete_recipient: {
+        Args: { p_note: string; p_recipient: string }
+        Returns: undefined
+      }
+      convert_to_task: { Args: { p_recipient: string }; Returns: string }
+      create_approval_notification: {
+        Args: {
+          p_actor_id: string
+          p_body: string
+          p_request_id: string
+          p_step_id: string
+          p_title: string
+          p_type: Database["public"]["Enums"]["notification_type"]
+          p_user_id: string
+        }
+        Returns: string
+      }
+      create_disposition: {
+        Args: {
+          p_due_date: string
+          p_instruction_ids: string[]
+          p_letter: string
+          p_note: string
+          p_parent: string
+          p_recipient_ids: string[]
+        }
+        Returns: string
+      }
+      create_disposition_notification: {
+        Args: {
+          p_actor_id: string
+          p_body: string
+          p_disposition_id: string
+          p_letter_id: string
+          p_title: string
+          p_type: Database["public"]["Enums"]["notification_type"]
+          p_user_id: string
+        }
+        Returns: string
+      }
       create_notification: {
         Args: {
           p_actor_id: string
@@ -1076,6 +2048,7 @@ export type Database = {
         }
         Returns: string
       }
+      delete_approval_flow: { Args: { p_flow_id: string }; Returns: undefined }
       doc_object_document_id: { Args: { p_name: string }; Returns: string }
       doc_object_scope: {
         Args: { p_name: string }
@@ -1083,6 +2056,14 @@ export type Database = {
           document_id: string
           unit_id: string
         }[]
+      }
+      generate_approval_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      generate_disposition_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       generate_due_notifications: {
         Args: Record<PropertyKey, never>
@@ -1094,6 +2075,8 @@ export type Database = {
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_leader: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_letter_participant: { Args: { p_letter: string }; Returns: boolean }
+      is_letter_registrar: { Args: { p_unit: string }; Returns: boolean }
       is_project_member: {
         Args: {
           include_viewer?: boolean
@@ -1103,14 +2086,124 @@ export type Database = {
         Returns: boolean
       }
       is_project_viewer: { Args: { target_project: string }; Returns: boolean }
+      letter_object_letter: { Args: { p_name: string }; Returns: string }
+      letter_object_unit: { Args: { p_name: string }; Returns: string }
+      mark_read: { Args: { p_recipient: string }; Returns: undefined }
       my_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
       my_unit_id: { Args: Record<PropertyKey, never>; Returns: string }
+      my_unit_id_of: { Args: { p_profile: string }; Returns: string }
+      next_approval_code: { Args: Record<PropertyKey, never>; Returns: string }
+      next_letter_agenda: { Args: Record<PropertyKey, never>; Returns: string }
       notification_actor_name: { Args: { p_actor: string }; Returns: string }
       notification_excerpt: { Args: { p_body: string }; Returns: string }
+      preview_approval_flow: {
+        Args: {
+          p_flow_id: string
+          p_subject_id?: string
+          p_subject_type?: string
+        }
+        Returns: {
+          approver_id: string
+          approver_name: string
+          approver_position: string
+          approver_unit_name: string
+          step_name: string
+          step_order: number
+        }[]
+      }
+      register_letter: {
+        Args: {
+          p_classification: Database["public"]["Enums"]["letter_classification"]
+          p_confirm_duplicate?: boolean
+          p_destination_unit_id: string
+          p_files: Json
+          p_first_addressee_id: string
+          p_letter_date: string
+          p_letter_id: string
+          p_letter_number: string
+          p_received_date: string
+          p_sender: string
+          p_subject: string
+          p_summary: string
+        }
+        Returns: {
+          agenda_number: string
+          archived_at: string | null
+          classification: Database["public"]["Enums"]["letter_classification"]
+          completed_at: string | null
+          created_at: string
+          destination_unit_id: string
+          first_addressee_id: string
+          id: string
+          letter_date: string
+          letter_number: string
+          received_date: string
+          registrar_id: string
+          sender: string
+          status: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "incoming_letters"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      reject_step: {
+        Args: { p_note: string; p_request_id: string; p_step_order: number }
+        Returns: undefined
+      }
+      reopen_disposition: {
+        Args: { p_disposition: string; p_note: string }
+        Returns: undefined
+      }
+      resolve_approval_step: {
+        Args: {
+          p_flow_step_id: string
+          p_requester: string
+          p_subject_id?: string
+          p_subject_type?: string
+        }
+        Returns: {
+          approver_id: string
+          approver_name: string
+          approver_position: string
+          approver_unit_id: string
+          approver_unit_name: string
+        }[]
+      }
+      return_step: {
+        Args: { p_note: string; p_request_id: string; p_step_order: number }
+        Returns: undefined
+      }
+      save_approval_flow: {
+        Args: {
+          p_description: string
+          p_flow_id: string
+          p_name: string
+          p_steps: Json
+          p_subject_type: string
+          p_unit_id?: string
+        }
+        Returns: {
+          duplicated: boolean
+          saved_flow_id: string
+        }[]
+      }
+      seed_default_approval_flows: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       sees_all: { Args: Record<PropertyKey, never>; Returns: boolean }
+      set_approval_flow_active: {
+        Args: { p_active: boolean; p_flow_id: string }
+        Returns: undefined
+      }
+      submit_approval: { Args: { p_request_id: string }; Returns: undefined }
       task_mention_candidates: {
         Args: { target_task: string }
         Returns: {
@@ -1129,6 +2222,48 @@ export type Database = {
         | "kepala_subbagian"
         | "ketua_tim"
         | "staf"
+      approval_action_kind:
+        | "submitted"
+        | "approved"
+        | "rejected"
+        | "returned"
+        | "cancelled"
+        | "skipped"
+        | "resubmitted"
+      approval_approver_type:
+        | "direct_manager"
+        | "parent_unit_manager"
+        | "specific_user"
+        | "position_in_unit"
+        | "project_lead"
+      approval_status:
+        | "draft"
+        | "pending"
+        | "revision"
+        | "approved"
+        | "rejected"
+        | "cancelled"
+      approval_step_status:
+        | "waiting"
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "revision"
+        | "skipped"
+        | "cancelled"
+      disposition_recipient_status:
+        | "unread"
+        | "read"
+        | "forwarded"
+        | "in_progress"
+        | "done"
+      disposition_status: "active" | "done"
+      incoming_letter_status:
+        | "registered"
+        | "in_disposition"
+        | "completed"
+        | "archived"
+      letter_classification: "biasa" | "penting" | "segera" | "rahasia"
       milestone_status: "open" | "done"
       notification_type:
         | "assigned"
@@ -1141,6 +2276,15 @@ export type Database = {
         | "document_updated"
         | "project_added"
         | "milestone_due"
+        | "approval_requested"
+        | "approval_decided"
+        | "approval_completed"
+        | "approval_reminder"
+        | "disposition_received"
+        | "disposition_completed"
+        | "letter_completed"
+        | "disposition_due"
+        | "disposition_overdue"
       project_role: "lead" | "member" | "viewer"
       project_status:
         | "planning"
@@ -1285,6 +2429,54 @@ export const Constants = {
         "ketua_tim",
         "staf",
       ],
+      approval_action_kind: [
+        "submitted",
+        "approved",
+        "rejected",
+        "returned",
+        "cancelled",
+        "skipped",
+        "resubmitted",
+      ],
+      approval_approver_type: [
+        "direct_manager",
+        "parent_unit_manager",
+        "specific_user",
+        "position_in_unit",
+        "project_lead",
+      ],
+      approval_status: [
+        "draft",
+        "pending",
+        "revision",
+        "approved",
+        "rejected",
+        "cancelled",
+      ],
+      approval_step_status: [
+        "waiting",
+        "pending",
+        "approved",
+        "rejected",
+        "revision",
+        "skipped",
+        "cancelled",
+      ],
+      disposition_recipient_status: [
+        "unread",
+        "read",
+        "forwarded",
+        "in_progress",
+        "done",
+      ],
+      disposition_status: ["active", "done"],
+      incoming_letter_status: [
+        "registered",
+        "in_disposition",
+        "completed",
+        "archived",
+      ],
+      letter_classification: ["biasa", "penting", "segera", "rahasia"],
       milestone_status: ["open", "done"],
       notification_type: [
         "assigned",
@@ -1297,6 +2489,15 @@ export const Constants = {
         "document_updated",
         "project_added",
         "milestone_due",
+        "approval_requested",
+        "approval_decided",
+        "approval_completed",
+        "approval_reminder",
+        "disposition_received",
+        "disposition_completed",
+        "letter_completed",
+        "disposition_due",
+        "disposition_overdue",
       ],
       project_role: ["lead", "member", "viewer"],
       project_status: [

@@ -80,9 +80,7 @@ export const LETTER_STATUSES: IncomingLetterStatus[] = [
   "in_disposition",
   "completed",
   "archived",
-];
-
-export const LETTER_STATUS_LABELS: Record<IncomingLetterStatus, string> = {
+];export const LETTER_STATUS_LABELS: Record<IncomingLetterStatus, string> = {
   registered: "Tercatat",
   in_disposition: "Dalam disposisi",
   completed: "Selesai",
@@ -142,6 +140,66 @@ export function parseDispositionTab(
   return DISPOSITION_TABS.includes(raw as DispositionTab)
     ? (raw as DispositionTab)
     : "inbox";
+}
+
+function firstParam(value: string | string[] | undefined | null) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ?? "";
+}
+
+export function parseDispositionFilters(
+  params: Record<string, string | string[] | undefined>,
+): DispositionListFilters {
+  const status = firstParam(params.status);
+  const classification = firstParam(params.classification);
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+  return {
+    q: firstParam(params.q).slice(0, 120),
+    status: LETTER_STATUSES.includes(status as IncomingLetterStatus)
+      ? (status as IncomingLetterStatus)
+      : "all",
+    classification: LETTER_CLASSIFICATIONS.includes(
+      classification as LetterClassification,
+    )
+      ? (classification as LetterClassification)
+      : "all",
+    from: datePattern.test(firstParam(params.from)) ? firstParam(params.from) : "",
+    to: datePattern.test(firstParam(params.to)) ? firstParam(params.to) : "",
+    showDone: firstParam(params.show) === "done",
+  };
+}
+
+const MANAGER_ROLE_RANK: Record<string, number> = {
+  kepala_kantor: 5,
+  wakil_kepala: 4,
+  kepala_bagian: 3,
+  kepala_subbagian: 2,
+  ketua_tim: 1,
+};
+
+/**
+ * Penerima pertama bawaan: pejabat aktif di unit tujuan, diutamakan yang
+ * jabatannya paling tinggi. Dipakai form pendaftaran sebelum pengguna memilih
+ * sendiri.
+ */
+export function defaultAddresseeId(
+  unitId: string | null,
+  people: LetterPersonOption[],
+): string | null {
+  if (!unitId) return null;
+
+  const candidates = people.filter(
+    (person) => person.unit_id === unitId && MANAGER_ROLE_RANK[person.role] != null,
+  );
+
+  candidates.sort((left, right) => {
+    const rank = MANAGER_ROLE_RANK[right.role] - MANAGER_ROLE_RANK[left.role];
+    if (rank !== 0) return rank;
+    return left.full_name.localeCompare(right.full_name);
+  });
+
+  return candidates[0]?.id ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -267,14 +325,17 @@ export type LetterUnitOption = {
   id: string;
   name: string;
   parent_id: string | null;
-  default_addressee_id: string | null;
 };
 
 export type LetterFormOptions = {
   units: LetterUnitOption[];
+  registrableUnitIds: string[];
   people: LetterPersonOption[];
   instructions: DispositionInstruction[];
   canRegister: boolean;
+  currentUserId: string;
+  currentUnitId: string | null;
+  isAdmin: boolean;
 };
 
 export type LetterPermissions = {
@@ -287,6 +348,7 @@ export type LetterPermissions = {
   my_recipient_status: DispositionRecipientStatus | null;
   can_convert_task: boolean;
   can_complete: boolean;
+  blocked_by_children: boolean;
   forwardable_node_ids: string[];
   reopenable_node_ids: string[];
 };
@@ -315,6 +377,7 @@ export type LetterDetail = {
   tree: DispositionNode[];
   events: DispositionEventItem[];
   permissions: LetterPermissions;
+  current_user_id: string;
 };
 
 export type DispositionsPageData = {
@@ -324,8 +387,15 @@ export type DispositionsPageData = {
   unreadCount: number;
   isRegistrar: boolean;
   canRegister: boolean;
-  registrableUnitIds: string[];
-  people: LetterPersonOption[];
+};
+
+export type DispositionListFilters = {
+  q: string;
+  status: IncomingLetterStatus | "all";
+  classification: LetterClassification | "all";
+  from: string;
+  to: string;
+  showDone: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -682,6 +752,29 @@ export const instructionDraftSchema = z.object({
     .min(0, "Urutan tidak valid.")
     .max(999, "Urutan maksimal 999."),
   is_active: z.boolean().default(true),
+});
+
+export const prepareLetterUploadSchema = z.object({
+  unit_id: uuidSchema,
+  letter_id: uuidSchema.nullable().default(null),
+  file_name: z.string().trim().min(1).max(255),
+  mime_type: z.enum(LETTER_MIME_TYPES, {
+    message: "Jenis berkas tidak didukung.",
+  }),
+  size: z
+    .number()
+    .int()
+    .min(1, "Berkas kosong tidak dapat diunggah.")
+    .max(LETTER_MAX_SIZE, "Ukuran berkas maksimal 20 MB."),
+});
+
+export type PrepareLetterUploadInput = z.infer<
+  typeof prepareLetterUploadSchema
+>;
+
+export const letterRegistrarAssignmentSchema = z.object({
+  unit_id: uuidSchema,
+  profile_id: uuidSchema,
 });
 
 // ---------------------------------------------------------------------------

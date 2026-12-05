@@ -43,6 +43,8 @@ type RealtimeNotificationRow = {
   comment_id: string | null;
   project_id: string | null;
   milestone_id: string | null;
+  letter_id: string | null;
+  disposition_id: string | null;
   actor_id: string | null;
   title: string;
   body: string;
@@ -161,6 +163,8 @@ export function NotificationBell({
               comment_id: row.comment_id,
               project_id: row.project_id,
               milestone_id: row.milestone_id,
+              letter_id: row.letter_id,
+              disposition_id: row.disposition_id,
               actor_id: row.actor_id,
               title: row.title,
               body: row.body,
