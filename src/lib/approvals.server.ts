@@ -667,6 +667,7 @@ type DetailRow = {
   subject_version_id: string | null;
   subject_label: string | null;
   requester_id: string;
+  unit_id: string;
   created_at: string;
   submitted_at: string | null;
   completed_at: string | null;
@@ -780,6 +781,27 @@ export async function loadApprovalDetail(
         const { data: signed } = await supabase.storage
           .from(APPROVAL_ATTACHMENT_BUCKET)
           .createSignedUrl(attachment.file_path, 300);
+
+        if (signed?.signedUrl) {
+          const { error: logError } = await supabase.rpc("log_event", {
+            p_action: "file_access",
+            p_entity_type: "approval_request",
+            p_entity_id: row.id,
+            p_unit_id: row.unit_id,
+            p_changed_fields: ["file_access"],
+            p_new_values: {
+              attachment_id: attachment.id,
+              file_name: attachment.file_name,
+            },
+          });
+
+          if (logError) {
+            console.error(
+              "loadApprovalDetail: failed to log attachment access",
+              logError.message,
+            );
+          }
+        }
 
         return {
           id: attachment.id,

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Check,
   ClipboardCheck,
   Download,
   ExternalLink,
+  History,
   Maximize2,
   Pencil,
   Upload,
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/tabs";
 import { DocumentIcon } from "@/components/weact/documents/document-icon";
 import { NewVersionDialog } from "@/components/weact/documents/new-version-dialog";
+import { ChangeHistory } from "@/components/weact/audit/change-history";
 import {
   getDownloadUrl,
   loadDocumentDetail,
@@ -79,6 +81,7 @@ export function DocumentDetailSheet({
 }) {
   const [state, setState] = useState<DetailState>({ status: "idle" });
   const [tab, setTab] = useState("versions");
+  const [historyVersionId, setHistoryVersionId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [savingTitle, setSavingTitle] = useState(false);
@@ -460,10 +463,8 @@ export function DocumentDetailSheet({
                           version.id === item!.version_id;
 
                         return (
-                          <li
-                            key={version.id}
-                            className="flex items-start gap-3 py-3"
-                          >
+                          <Fragment key={version.id}>
+                            <li className="flex items-start gap-3 py-3">
                             <div className="min-w-0 flex-1">
                               <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
                                 <span className="font-semibold text-foreground">
@@ -533,6 +534,24 @@ export function DocumentDetailSheet({
                               variant="ghost"
                               size="icon-sm"
                               className="size-8 shrink-0 text-muted-foreground"
+                              aria-label={`Riwayat perubahan versi ${version.version_number}`}
+                              aria-expanded={historyVersionId === version.id}
+                              onClick={() =>
+                                setHistoryVersionId((current) =>
+                                  current === version.id ? null : version.id,
+                                )
+                              }
+                            >
+                              <History
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-8 shrink-0 text-muted-foreground"
                               disabled={downloading !== null}
                               aria-label={`Unduh versi ${version.version_number}`}
                               onClick={() => void download(version.id)}
@@ -542,7 +561,17 @@ export function DocumentDetailSheet({
                                 aria-hidden="true"
                               />
                             </Button>
-                          </li>
+                            </li>
+                            {historyVersionId === version.id ? (
+                              <li className="pb-3">
+                                <ChangeHistory
+                                  entityType="document_version"
+                                  entityId={version.id}
+                                  title={`Riwayat versi ${version.version_number}`}
+                                />
+                              </li>
+                            ) : null}
+                          </Fragment>
                         );
                       })}
                     </ul>

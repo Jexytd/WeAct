@@ -12,29 +12,33 @@ export default async function AuthenticatedLayout({
 }) {
   const profile = await requireProfile();
   const supabase = await createClient();
-  const [notifications, pendingApprovals, unreadDispositions] = await Promise.all([
-    fetchNotificationBootstrap(supabase).catch((error: unknown) => {
-      console.error(
-        "AuthenticatedLayout: notification bootstrap failed",
-        error instanceof Error ? error.message : error,
-      );
-      return { items: [], unreadCount: 0 };
-    }),
-    fetchPendingApprovalCount(supabase, profile.id).catch((error: unknown) => {
-      console.error(
-        "AuthenticatedLayout: pending approval count failed",
-        error instanceof Error ? error.message : error,
-      );
-      return 0;
-    }),
-    countDispositionUnread().catch((error: unknown) => {
-      console.error(
-        "AuthenticatedLayout: disposition badge failed",
-        error instanceof Error ? error.message : error,
-      );
-      return 0;
-    }),
-  ]);
+  const [auditorResult, notifications, pendingApprovals, unreadDispositions] =
+    await Promise.all([
+      supabase.rpc("is_auditor"),
+      fetchNotificationBootstrap(supabase).catch((error: unknown) => {
+        console.error(
+          "AuthenticatedLayout: notification bootstrap failed",
+          error instanceof Error ? error.message : error,
+        );
+        return { items: [], unreadCount: 0 };
+      }),
+      fetchPendingApprovalCount(supabase, profile.id).catch((error: unknown) => {
+        console.error(
+          "AuthenticatedLayout: pending approval count failed",
+          error instanceof Error ? error.message : error,
+        );
+        return 0;
+      }),
+      countDispositionUnread().catch((error: unknown) => {
+        console.error(
+          "AuthenticatedLayout: disposition badge failed",
+          error instanceof Error ? error.message : error,
+        );
+        return 0;
+      }),
+    ]);
+
+  const isAuditor = Boolean(auditorResult.data);
 
   return (
     <AppShell
@@ -47,6 +51,7 @@ export default async function AuthenticatedLayout({
       notifications={notifications}
       pendingApprovals={pendingApprovals}
       unreadDispositions={unreadDispositions}
+      isAuditor={isAuditor}
     >
       {children}
     </AppShell>

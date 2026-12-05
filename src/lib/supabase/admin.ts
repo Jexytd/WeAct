@@ -9,7 +9,7 @@ import type { Database } from "@/lib/database.types";
  * Service-role client. Never import this from a Client Component.
  * Used only for first-run bootstrap and admin account creation.
  */
-export function createAdminClient() {
+export function createAdminClient(headers?: Record<string, string>) {
   return createSupabaseClient<Database>(
     supabaseUrl,
     getServiceRoleKey(),
@@ -18,6 +18,7 @@ export function createAdminClient() {
         autoRefreshToken: false,
         persistSession: false,
       },
+      ...(headers ? { global: { headers } } : {}),
     },
   );
 }

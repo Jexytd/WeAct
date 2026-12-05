@@ -40,6 +40,9 @@ supabase/.temp/
 # cadangan data lokal
 /backups/
 
+# artefak tangkapan layar
+/artifacts/
+
 # vercel
 .vercel
 

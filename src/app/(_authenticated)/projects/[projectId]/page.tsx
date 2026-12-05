@@ -22,6 +22,7 @@ import {
 } from "@/components/weact/projects/project-gantt";
 import { ProjectMilestones } from "@/components/weact/projects/project-milestones";
 import { ProjectMembers } from "@/components/weact/projects/project-members";
+import { ChangeHistory } from "@/components/weact/audit/change-history";
 
 export const metadata: Metadata = {
   title: "Proyek",
@@ -125,6 +126,13 @@ export default async function ProjectDetailPage({
         ) : null}
         {activeTab === "members" ? (
           <ProjectMembers project={project} />
+        ) : null}
+        {activeTab === "history" ? (
+          <ChangeHistory
+            entityType="project"
+            entityId={project.id}
+            title="Riwayat proyek"
+          />
         ) : null}
       </div>
     </>

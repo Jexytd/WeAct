@@ -38,6 +38,7 @@ import { TaskDiscussion } from "@/components/weact/tasks/task-discussion";
 import { TaskDocuments } from "@/components/weact/tasks/task-documents";
 import { TaskStatusPanel } from "@/components/weact/tasks/task-status-panel";
 import { TaskSubtasks } from "@/components/weact/tasks/task-subtasks";
+import { ChangeHistory } from "@/components/weact/audit/change-history";
 
 export const metadata: Metadata = {
   title: "Detail tugas",
@@ -571,6 +572,8 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
             candidates={collaboratorCandidates}
             canManage={access.canManageCollaborators}
           />
+
+          <ChangeHistory entityType="task" entityId={task.id} />
         </aside>
       </div>
     </>

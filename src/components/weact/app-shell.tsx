@@ -15,6 +15,7 @@ import {
   Menu,
   Network,
   Settings,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -58,7 +59,7 @@ type NavItem = {
   icon: typeof CalendarDays;
 };
 
-function navItems(role: AppRole): NavItem[] {
+function navItems(role: AppRole, isAuditor: boolean): NavItem[] {
   const items: NavItem[] = [
     { href: "/kalender", label: "Kalender", icon: CalendarDays },
     { href: "/tugas", label: "Tugas", icon: ListChecks },
@@ -73,6 +74,10 @@ function navItems(role: AppRole): NavItem[] {
     items.push({ href: "/pengguna", label: "Pengguna", icon: Users });
   }
 
+  if (canManageUsers(role) || isAuditor) {
+    items.push({ href: "/admin/audit", label: "Audit", icon: ShieldCheck });
+  }
+
   return items;
 }
 
@@ -84,18 +89,20 @@ function NavLinks({
   role,
   pendingApprovals,
   unreadDispositions,
+  isAuditor,
   onNavigate,
 }: {
   role: AppRole;
   pendingApprovals: number;
   unreadDispositions: number;
+  isAuditor: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
 
   return (
     <ul className="space-y-1">
-      {navItems(role).map((item) => {
+      {navItems(role, isAuditor).map((item) => {
         const active = isActive(pathname, item.href);
         const Icon = item.icon;
         const badge =
@@ -195,12 +202,14 @@ export function AppShell({
   notifications,
   pendingApprovals,
   unreadDispositions,
+  isAuditor = false,
   children,
 }: {
   profile: ShellProfile;
   notifications: { items: NotificationItem[]; unreadCount: number };
   pendingApprovals: number;
   unreadDispositions: number;
+  isAuditor?: boolean;
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -238,6 +247,7 @@ export function AppShell({
             role={profile.role}
             pendingApprovals={pendingApprovals}
             unreadDispositions={unreadDispositions}
+            isAuditor={isAuditor}
           />
         </nav>
 
@@ -277,6 +287,7 @@ export function AppShell({
                     role={profile.role}
                     pendingApprovals={pendingApprovals}
                     unreadDispositions={unreadDispositions}
+                    isAuditor={isAuditor}
                     onNavigate={() => setMobileOpen(false)}
                   />
                 </nav>

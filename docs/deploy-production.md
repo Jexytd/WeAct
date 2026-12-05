@@ -2,7 +2,7 @@
 
 **Status:** rencana. Dokumen ini belum dieksekusi. Produksi `ynntbymkaoyirukopkpx` tidak disentuh pada 5 Desember 2026.
 **Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, lalu `feature/audit-trail`.
-**Basis `main`:** `f841dff` (modul proyek, kanban, dan gantt sudah tergabung).
+**Basis `main`:** `c2ad829` (modul proyek, kanban, gantt, persetujuan, dan disposisi sudah tergabung; branch audit di-rebase di atasnya).
 **Tujuan:** menerapkan tiga modul ke produksi tanpa kehilangan data, dengan urutan migrasi yang terkendali dan rollback yang sudah diuji.
 
 ---
@@ -99,13 +99,18 @@ Produksi saat ini diasumsikan sudah berada pada `main` `f841dff`, dengan riwayat
 | 12 | `20261205070000_dispositions.sql` | DDL besar + DML | Tabel surat/disposisi; RPC; RLS; bucket privat `letters`; seed 7 instruksi; preferensi notifikasi untuk profil yang ada; cron `disposition-reminders` pukul `0 1 * * *` (08.00 WIB). |
 | 13 | `20261205080000_disposition_positions.sql` | Fungsi | Mengganti `create_disposition` dengan parameter `p_parent_recipient`. Disposisi akar hanya oleh penerima surat pertama; disposisi turunan hanya dari baris penerima milik pengguna yang belum selesai. |
 
-### 3.3 Modul Audit Trail
+### 3.3 Modul Audit Trail (1 migrasi)
 
-Belum ada branch/migrasi di repository saat dokumen ini ditulis. Saat branch tersedia:
+| # | Berkas | Jenis | Catatan |
+| --- | --- | --- | --- |
+| 14 | `20261209000000_audit_trail.sql` | DDL besar + fungsi | Tabel `audit_logs` (rantai hash imutabel) dan `audit_viewers`; trigger `audit_row_change` pada tabel modul yang ada, termasuk persetujuan, disposisi, dan surat; RPC `log_event`, `entity_history`, `verify_audit_chain`; RLS auditor per unit; redaksi surat rahasia. |
 
-- Beri nomor versi **lebih besar dari versi tertinggi yang sudah diterapkan di produksi**.
-- Ikuti urutan yang sama: migrasi enum terpisah lebih dulu, lalu tabel/fungsi, lalu korektif.
-- Perbarui tabel inventaris ini dan isi nama fungsi `verify_audit_chain` yang sebenarnya.
+Catatan:
+
+- Versi ini sudah tercatat di `schema_migrations` dev dan **tidak boleh dijalankan ulang** di dev.
+- Migrasi ini wajib diterapkan setelah `20261208020000`. Trigger hanya dipasang pada tabel yang sudah ada, sehingga aman bila salah satu modul belum diterapkan.
+- `verify_audit_chain` memeriksa `is_admin()`; jalankan sebagai Kepala Kantor yang login, bukan `service_role`.
+- Peristiwa `login_failed` dari aplikasi ditulis lewat `service_role` dengan `actor_id` kosong. Lihat keterbatasan di bagian 8.3.
 
 ---
 
@@ -187,7 +192,10 @@ npx supabase db push --remote=$PROD --password $PW --include-all --yes
 
 ### 4.3 Dampak ke modul Audit Trail
 
-Versi tertinggi setelah deploy harus dicatat. Branch audit wajib memakai versi di atasnya. Bila disposisi memakai Opsi A, versi tertinggi menjadi `20261209030000`, sehingga audit minimal `20261210010000`. Bila memakai Opsi B, versi tertinggi tetap `20261208020000`, tetapi tetap disarankan memakai tanggal `20261210...` agar tidak mengulang masalah yang sama.
+Versi audit di repository adalah `20261209000000`, yaitu tepat setelah `20261208020000`.
+
+- **Bila disposisi memakai Opsi B (`--include-all`, nama berkas lama):** urutan aman. `db push` audit hanya menampilkan `20261209000000`.
+- **Bila disposisi memakai Opsi A (nomor ulang):** migrasi disposisi akan menempati `2026120901...`–`2026120903...`. Dalam hal itu audit **harus dinomori ulang** menjadi di atas versi disposisi tertinggi (misalnya `20261210010000`) sebelum push. Jangan menyalin riwayat `schema_migrations` dev mentah-mentah ke produksi.
 
 ---
 
@@ -474,7 +482,7 @@ Tunggu deploy `Ready`, jalankan smoke test Disposisi (bagian 9.2).
 git merge --no-ff feature/audit-trail
 ```
 
-Ulangi tes dan build. Terapkan migrasi audit dengan `db push` biasa (versinya harus lebih tinggi dari semua versi yang sudah ada). Verifikasi bagian 8.3, push `main`, lalu smoke test Audit (bagian 9.3).
+Ulangi tes dan build. Terapkan migrasi audit `20261209000000` dengan `db push` biasa. Bila disposisi memakai Opsi A, nomor migrasi audit sudah disesuaikan lebih dulu (bagian 4.3). Setelah push, verifikasi bagian 8.3 sebagai Kepala Kantor, push `main`, lalu smoke test Audit (bagian 9.3).
 
 ### 7.5 Bila ada kegagalan di tengah
 
@@ -545,10 +553,15 @@ order by type;
 ### 8.3 Audit Trail
 
 ```sql
-select public.verify_audit_chain();
+select checked_count, is_valid, first_broken_id
+from public.verify_audit_chain();
 ```
 
-Fungsi ini baru ada setelah branch audit-trail diterapkan. Hasil yang diharapkan: rantai utuh (mis. `ok`/`true`, sesuai implementasi branch). Bila mengembalikan baris yang rusak, jangan deploy aplikasi audit; simpan hasil query dan eskalasi.
+Hasil yang diharapkan: `is_valid = true` dan `first_broken_id` kosong. Fungsi ini memeriksa `is_admin()` di dalamnya, jadi jalankan dari sesi login Kepala Kantor (SQL Editor dengan JWT pengguna), bukan sebagai `service_role`. Setiap pemanggilan juga menulis baris audit `integrity_check`.
+
+**Keterbatasan `login_failed` yang diterima:** Supabase Auth menyimpan audit internal di `auth.audit_log_entries`, tetapi skema `auth` tidak dapat dibaca oleh role aplikasi. Karena itu halaman `/admin/audit` hanya menampilkan `login_failed` yang berhasil ditulis aplikasi lewat `log_event` dengan `service_role` (mis. kredensial salah pada form login). Percobaan login yang gagal sebelum handler aplikasi berjalan, atau peristiwa internal Supabase Auth lainnya, tidak muncul di audit trail. Baris `login_failed` memiliki `actor_id` kosong, menyimpan email di `actor_name`/`new_values`, dan hanya terlihat oleh admin atau auditor global — auditor per unit tidak melihatnya karena `unit_id` kosong.
+
+**Akses berkas:** pembuatan signed URL untuk lampiran persetujuan dan berkas surat menulis baris `file_access`. Untuk surat berkas `rahasia`, baris ditandai `is_sensitive = true` sehingga auditor per unit tidak dapat melihatnya; admin dan auditor global tetap dapat melihat. Karena signed URL dibuat saat halaman detail dimuat, setiap pemuatan halaman detail dengan lampiran/berkas menghasilkan baris `file_access` baru.
 
 ### 8.4 Realtime `public.tasks`
 
@@ -620,9 +633,12 @@ Lakukan pada `https://we-act-steel.vercel.app` setelah deploy masing-masing modu
 | # | Langkah | Hasil yang diharapkan |
 | --- | --- | --- |
 | 1 | Buka halaman audit trail sebagai auditor | Peristiwa dari tugas, persetujuan, dan disposisi tampil berurutan. |
-| 2 | Jalankan `select public.verify_audit_chain();` | Rantai utuh. |
+| 2 | Jalankan `select checked_count, is_valid, first_broken_id from public.verify_audit_chain();` sebagai Kepala Kantor | `is_valid = true`, `first_broken_id` kosong. |
 | 3 | Buka halaman yang sama sebagai staf biasa | Akses ditolak atau data tidak terlihat. |
 | 4 | Lakukan satu aksi baru (mis. menyetujui pengajuan), lalu muat ulang audit | Peristiwa baru tercatat dengan aktor dan waktu yang benar. |
+| 5 | Buka detail pengajuan dengan lampiran, lalu periksa audit | Tercatat `file_access` dengan `entity_type = approval_request`. |
+| 6 | Buka detail surat rahasia yang memiliki berkas, lalu periksa audit sebagai auditor unit | Baris `file_access` surat rahasia tidak terlihat; auditor global/admin melihatnya dengan `is_sensitive = true`. |
+| 7 | Login dengan kata sandi salah, lalu periksa audit sebagai admin | Tercatat `login_failed` dengan email di `actor_name`; tidak terlihat oleh auditor unit. |
 
 ### 9.4 Regresi modul lama
 
@@ -706,10 +722,10 @@ Konflik yang diperkirakan saat menggabungkan branch:
 
 | Berkas | Penyelesaian |
 | --- | --- |
-| `src/components/weact/app-shell.tsx` | Pertahankan kedua item navigasi, urutan: Proyek → Persetujuan → Disposisi → Dokumen. Badge unread masing-masing modul tetap dihitung. |
-| `src/app/(_authenticated)/layout.tsx` | Gabungkan perhitungan `pendingApprovals` dan `unreadDispositions`. |
+| `src/components/weact/app-shell.tsx` | Pertahankan kedua item navigasi, urutan: Proyek → Persetujuan → Disposisi → Dokumen. Badge unread masing-masing modul tetap dihitung. Setelah audit digabung, item **Audit** hanya tampil untuk admin atau auditor. |
+| `src/app/(_authenticated)/layout.tsx` | Gabungkan perhitungan `pendingApprovals`, `unreadDispositions`, dan `is_auditor`. |
 | `src/lib/notifications.ts`, `src/lib/notifications.server.ts` | Satukan tipe, label, deskripsi, dan href dari kedua modul. |
-| `src/lib/database.types.ts` | Jangan selesaikan konflik manual. Setelah semua migrasi dev diterapkan, regenerasi dari dev (lihat README), lalu periksa diff. |
+| `src/lib/database.types.ts` | Jangan selesaikan konflik manual. Setelah semua migrasi dev diterapkan, regenerasi dari dev (lihat README), lalu periksa diff. Tipe hasil regenerasi sudah mencakup audit, persetujuan, dan disposisi. |
 | `src/app/(_authenticated)/pengaturan/page.tsx` | Tampilkan tautan admin kedua modul. |
 | `README.md`, `docs/reports/*` | Gabungkan bagian modul; jangan menghapus catatan modul lain. |
 | `tests/*.test.ts` | Pertahankan seluruh tes; tidak ada tes yang boleh dihapus untuk menyelesaikan konflik. |

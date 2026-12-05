@@ -108,4 +108,26 @@ await writeFile(
   "utf8",
 );
 
+const rowCount = Object.values(tablesData).reduce(
+  (total, rows) => total + rows.length,
+  0,
+);
+
+const { error: auditError } = await supabase.rpc("log_event", {
+  p_action: "export",
+  p_entity_type: "backup",
+  p_actor_name: "Cadangan JSON",
+  p_changed_fields: ["row_count", "environment", "file", "format"],
+  p_new_values: {
+    environment: appEnvironment ?? null,
+    row_count: rowCount,
+    file: path.basename(file),
+    format: "json",
+  },
+});
+
+if (auditError) {
+  console.error(`Gagal mencatat ekspor cadangan: ${auditError.message}`);
+}
+
 console.log(`\nCadangan JSON ditulis ke ${file}`);

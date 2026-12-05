@@ -950,6 +950,28 @@ export async function loadLetterDetail(
         .from(LETTERS_BUCKET)
         .createSignedUrl(file.file_path, SIGNED_URL_TTL);
 
+      if (signed.data?.signedUrl) {
+        const { error: logError } = await supabase.rpc("log_event", {
+          p_action: "file_access",
+          p_entity_type: "incoming_letter",
+          p_entity_id: letterId,
+          p_unit_id: letter.destination_unit_id,
+          p_is_sensitive: letter.classification === "rahasia",
+          p_changed_fields: ["file_access"],
+          p_new_values: {
+            file_id: file.id,
+            file_name: file.file_name,
+          },
+        });
+
+        if (logError) {
+          console.error(
+            "loadLetterDetail: failed to log file access",
+            logError.message,
+          );
+        }
+      }
+
       return {
         id: file.id,
         file_name: file.file_name,

@@ -526,7 +526,9 @@ export async function getDocumentDownloadUrl(
 ): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const { data: document, error: documentError } = await supabase
     .from("documents")
-    .select("id, current_version_id")
+    .select(
+      "id, current_version_id, folder:doc_folders!documents_folder_id_fkey(unit_id)",
+    )
     .eq("id", documentId)
     .maybeSingle();
 
@@ -576,6 +578,29 @@ export async function getDocumentDownloadUrl(
   if (error) {
     console.error("getDocumentDownloadUrl: failed to sign", error.message);
     return { ok: false, error: "Berkas belum dapat diunduh. Coba lagi." };
+  }
+
+  const folder = Array.isArray(document.folder)
+    ? document.folder[0]
+    : document.folder;
+
+  const { error: logError } = await supabase.rpc("log_event", {
+    p_action: "file_access",
+    p_entity_type: "document",
+    p_entity_id: documentId,
+    p_unit_id: folder?.unit_id ?? undefined,
+    p_changed_fields: ["file_access"],
+    p_new_values: {
+      file_name: version.file_name,
+      version_id: version.id,
+    },
+  });
+
+  if (logError) {
+    console.error(
+      "getDocumentDownloadUrl: failed to log file access",
+      logError.message,
+    );
   }
 
   return { ok: true, url: data.signedUrl };

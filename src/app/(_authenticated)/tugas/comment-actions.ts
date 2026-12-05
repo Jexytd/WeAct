@@ -149,6 +149,44 @@ async function discardComment(commentId: string, paths: string[]) {
   await removeUploadedFiles(paths);
 }
 
+export async function logTaskAttachmentAccess(input: {
+  taskId: string;
+  attachmentId: string;
+  fileName: string;
+}): Promise<void> {
+  if (
+    !uuid.safeParse(input.taskId).success ||
+    !uuid.safeParse(input.attachmentId).success
+  ) {
+    return;
+  }
+
+  await requireProfile();
+  const supabase = await createClient();
+
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("unit_id")
+    .eq("id", input.taskId)
+    .maybeSingle();
+
+  const { error } = await supabase.rpc("log_event", {
+    p_action: "file_access",
+    p_entity_type: "task",
+    p_entity_id: input.taskId,
+    p_unit_id: task?.unit_id ?? undefined,
+    p_changed_fields: ["file_access"],
+    p_new_values: {
+      attachment_id: input.attachmentId,
+      file_name: input.fileName,
+    },
+  });
+
+  if (error) {
+    console.error("logTaskAttachmentAccess: failed", error.message);
+  }
+}
+
 export async function loadTaskComments(
   taskId: string,
 ): Promise<CommentsLoadResult> {

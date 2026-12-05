@@ -64,6 +64,7 @@ export const PROJECT_TABS = [
   "gantt",
   "milestones",
   "members",
+  "history",
 ] as const;
 
 export type ProjectTab = (typeof PROJECT_TABS)[number];
@@ -74,6 +75,7 @@ export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
   gantt: "Gantt",
   milestones: "Milestone",
   members: "Anggota",
+  history: "Riwayat",
 };
 
 export function parseProjectTab(

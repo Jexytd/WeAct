@@ -31,6 +31,7 @@ import { SaveAttachmentDialog } from "@/components/weact/documents/save-attachme
 import { formatDateTime, formatRelative } from "@/lib/format";
 import {
   deleteTaskComment,
+  logTaskAttachmentAccess,
   updateTaskComment,
 } from "@/app/(_authenticated)/tugas/comment-actions";
 import type { CommentAttachmentDraft, TaskCommentItem } from "@/lib/task-comments";
@@ -443,6 +444,15 @@ function AttachmentChip({
       <a
         href={url}
         download={name}
+        onClick={() => {
+          if (id && taskId) {
+            void logTaskAttachmentAccess({
+              taskId,
+              attachmentId: id,
+              fileName: name,
+            });
+          }
+        }}
         className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1 hover:bg-muted"
       >
         {content}
