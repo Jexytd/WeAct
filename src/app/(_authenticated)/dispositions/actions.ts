@@ -836,3 +836,61 @@ export async function saveDispositionInstruction(
   revalidateDispositions();
   return { ok: true, instruction_id: data.id };
 }
+
+export async function deleteDispositionInstruction(
+  instructionId: string,
+): Promise<ActionResult> {
+  if (!uuidSchema.safeParse(instructionId).success) {
+    return { ok: false, error: "Data yang dikirim tidak valid." };
+  }
+
+  const profile = await requireProfile();
+  const guard = requireAdmin(profile);
+  if (!guard.ok) return guard;
+
+  const supabase = await createClient();
+
+  const { count, error: usageError } = await supabase
+    .from("disposition_instruction_links")
+    .select("disposition_id", { count: "exact", head: true })
+    .eq("instruction_id", instructionId);
+
+  if (usageError) {
+    console.error("deleteDispositionInstruction: usage", usageError.message);
+    return {
+      ok: false,
+      error: "Instruksi gagal dihapus. Coba lagi.",
+    };
+  }
+
+  if ((count ?? 0) > 0) {
+    return {
+      ok: false,
+      error:
+        "Instruksi sudah dipakai pada disposisi. Nonaktifkan saja agar tidak dapat dipilih lagi.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("disposition_instructions")
+    .delete()
+    .eq("id", instructionId);
+
+  if (error) {
+    console.error("deleteDispositionInstruction: delete", error.message);
+    return {
+      ok: false,
+      error:
+        error.code === "23503"
+          ? "Instruksi sudah dipakai pada disposisi. Nonaktifkan saja."
+          : describeDispositionError(
+              error,
+              "Instruksi gagal dihapus. Coba lagi.",
+            ),
+    };
+  }
+
+  revalidatePath("/admin/disposition-instructions");
+  revalidateDispositions();
+  return { ok: true };
+}

@@ -980,22 +980,41 @@ export async function loadLetterRegistrarAdmin(): Promise<LetterRegistrarAdminDa
   };
 }
 
+export type DispositionInstructionAdminData = {
+  instructions: DispositionInstruction[];
+  usage: Record<string, number>;
+};
+
 export async function loadDispositionInstructionAdmin(): Promise<
-  DispositionInstruction[] | null
+  DispositionInstructionAdminData | null
 > {
   await requireProfile();
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("disposition_instructions")
-    .select("id, name, sort_order, is_active")
-    .order("sort_order")
-    .order("name");
+  const [instructionsResult, linksResult] = await Promise.all([
+    supabase
+      .from("disposition_instructions")
+      .select("id, name, sort_order, is_active")
+      .order("sort_order")
+      .order("name"),
+    supabase.from("disposition_instruction_links").select("instruction_id"),
+  ]);
 
-  if (error) {
-    console.error("loadDispositionInstructionAdmin", error.message);
+  if (instructionsResult.error || linksResult.error) {
+    console.error(
+      "loadDispositionInstructionAdmin",
+      instructionsResult.error?.message ?? linksResult.error?.message,
+    );
     return null;
   }
 
-  return (data ?? []) as DispositionInstruction[];
+  const usage: Record<string, number> = {};
+  for (const link of linksResult.data ?? []) {
+    usage[link.instruction_id] = (usage[link.instruction_id] ?? 0) + 1;
+  }
+
+  return {
+    instructions: (instructionsResult.data ?? []) as DispositionInstruction[],
+    usage,
+  };
 }
