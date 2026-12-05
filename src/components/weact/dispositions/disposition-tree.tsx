@@ -23,6 +23,7 @@ import { RecipientStatusBadge } from "@/components/weact/dispositions/dispositio
 
 type DispositionTreeProps = {
   tree: DispositionNode[];
+  currentUserId: string;
   forwardableNodeIds: string[];
   reopenableNodeIds: string[];
   onForward: (node: DispositionNode) => void;
@@ -51,6 +52,7 @@ function nodeDueTone(node: DispositionNode) {
 
 export function DispositionTree({
   tree,
+  currentUserId,
   forwardableNodeIds,
   reopenableNodeIds,
   onForward,
@@ -86,6 +88,11 @@ export function DispositionTree({
         const hasChildren = node.children.length > 0;
         const expanded = !collapsed.has(node.id);
         const tone = nodeDueTone(node);
+        const isMine =
+          node.giver_id === currentUserId ||
+          node.recipients.some(
+            (recipient) => recipient.recipient_id === currentUserId,
+          );
 
         return (
           <div
@@ -107,6 +114,7 @@ export function DispositionTree({
               "rounded-md border border-border bg-card outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
               depth > 0 && "border-l-2 border-l-status-progress-foreground/30",
               node.status === "done" && "bg-muted/30",
+              isMine && "border-primary/40 bg-primary/5",
             )}
           >
             <div className="flex items-start gap-2 px-3 py-2.5">

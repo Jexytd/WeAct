@@ -395,7 +395,7 @@ export function DispositionList({
       }}
       className="mt-6"
     >
-      <div className="overflow-x-auto border-b border-border">
+      <div className="overflow-x-auto overflow-y-hidden border-b border-border pb-1.5">
         <TabsList
           variant="line"
           className="h-auto min-w-max gap-2.5 p-0 sm:gap-4"
@@ -526,7 +526,9 @@ export function DispositionList({
             {rowsByTab[entry].length > 0 ? (
               <>
                 <div className="hidden grid-cols-[0.5rem_7rem_minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1.2fr)_6.5rem_6.5rem_7.5rem] gap-4 border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground lg:grid">
-                  <span className="sr-only">Status baca</span>
+                  <span>
+                    <span className="sr-only">Status baca</span>
+                  </span>
                   <span>Agenda</span>
                   <span>Perihal</span>
                   <span>Pengirim</span>

@@ -351,6 +351,7 @@ export function LetterWorkspace({
               ) : (
                 <DispositionTree
                   tree={tree}
+                  currentUserId={detail.current_user_id}
                   forwardableNodeIds={permissions.forwardable_node_ids}
                   reopenableNodeIds={permissions.reopenable_node_ids}
                   onForward={openForwardForm}
