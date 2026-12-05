@@ -21,6 +21,7 @@ import type {
   TaskCommentItem,
 } from "@/lib/task-comments";
 import { createClient } from "@/lib/supabase/server";
+import { loadDispositionTaskOrigin } from "@/lib/dispositions.server";
 import { getLinkedDocuments } from "@/lib/documents.server";
 import { safeProjectReturnPath } from "@/lib/projects";
 import { loadTaskProjectOptions } from "@/lib/projects.server";
@@ -162,6 +163,7 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     collaboratorsResult,
     subtasksResult,
     parentResult,
+    dispositionOrigin,
   ] = await Promise.all([
     supabase.from("units").select("id, name, parent_id").order("name"),
     supabase
@@ -190,6 +192,10 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
           .eq("id", task.parent_task_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    loadDispositionTaskOrigin(task.id).catch((error) => {
+      console.error("TaskDetailPage: failed to load disposition origin", error);
+      return null;
+    }),
   ]);
 
   const loadError =
@@ -403,6 +409,46 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
             progress={task.progress}
             canUpdate={access.canUpdateStatus}
           />
+
+          {dispositionOrigin ? (
+            <section className="rounded-lg border border-border bg-card">
+              <header className="border-b border-border px-4 py-3">
+                <h2 className="font-heading text-base font-semibold">
+                  Disposisi
+                </h2>
+              </header>
+              <div className="space-y-2 px-4 py-4">
+                <p className="text-sm text-foreground">
+                  Berasal dari disposisi{" "}
+                  <Link
+                    href={`/dispositions/letters/${dispositionOrigin.letter_id}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {dispositionOrigin.agenda_number}
+                  </Link>
+                </p>
+                {dispositionOrigin.subject ? (
+                  <p className="text-sm text-muted-foreground">
+                    {dispositionOrigin.subject}
+                  </p>
+                ) : null}
+                {task.status === "done" &&
+                dispositionOrigin.recipient_status !== "done" &&
+                dispositionOrigin.letter_status !== "archived" ? (
+                  <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    Tugas sudah selesai. Tandai disposisi ini selesai di{" "}
+                    <Link
+                      href={`/dispositions/letters/${dispositionOrigin.letter_id}`}
+                      className="font-medium text-foreground underline-offset-4 hover:underline"
+                    >
+                      halaman surat
+                    </Link>{" "}
+                    agar tindak lanjutnya tercatat.
+                  </p>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
 
           <section className="rounded-lg border border-border bg-card">
             <header className="border-b border-border px-4 py-3">

@@ -17,6 +17,7 @@ import {
   type DispositionRecipientItem,
   type DispositionRecipientStatus,
   type DispositionsPageData,
+  type IncomingLetterStatus,
   type LetterDetail,
   type LetterFileItem,
   type LetterFormOptions,
@@ -153,6 +154,182 @@ export async function countDispositionUnread(): Promise<number> {
     .eq("status", "unread");
 
   return count ?? 0;
+}
+
+// ---------------------------------------------------------------------------
+// Ringkasan kalender dan asal tugas
+// ---------------------------------------------------------------------------
+
+export type DashboardPendingDisposition = {
+  count: number;
+  deadlines: {
+    letter_id: string;
+    agenda_number: string;
+    subject: string | null;
+    due_date: string;
+  }[];
+};
+
+/** Disposisi yang masih menunggu tindakan pengguna, dengan tiga tenggat terdekat. */
+export async function loadDashboardPendingDispositions(): Promise<DashboardPendingDisposition | null> {
+  const profile = await requireProfile();
+  const supabase = await createClient();
+
+  const { data: recipientData, error: recipientError } = await supabase
+    .from("disposition_recipients")
+    .select("disposition_id")
+    .eq("recipient_id", profile.id)
+    .neq("status", "done");
+
+  if (recipientError) {
+    console.error(
+      "loadDashboardPendingDispositions: recipients",
+      recipientError.message,
+    );
+    return null;
+  }
+
+  const dispositionIds = [
+    ...new Set((recipientData ?? []).map((row) => row.disposition_id)),
+  ];
+
+  if (dispositionIds.length === 0) {
+    return { count: 0, deadlines: [] };
+  }
+
+  const { data: dispositionData, error: dispositionError } = await supabase
+    .from("dispositions")
+    .select("id, letter_id, due_date")
+    .in("id", dispositionIds);
+
+  if (dispositionError) {
+    console.error(
+      "loadDashboardPendingDispositions: dispositions",
+      dispositionError.message,
+    );
+    return null;
+  }
+
+  const dispositions = dispositionData ?? [];
+  const letterIds = [...new Set(dispositions.map((row) => row.letter_id))];
+
+  const [lettersResult, contentsResult] = await Promise.all([
+    supabase
+      .from("incoming_letters")
+      .select("id, agenda_number")
+      .in("id", letterIds),
+    supabase
+      .from("incoming_letter_contents")
+      .select("letter_id, subject")
+      .in("letter_id", letterIds),
+  ]);
+
+  if (lettersResult.error || contentsResult.error) {
+    console.error(
+      "loadDashboardPendingDispositions: letters",
+      lettersResult.error?.message ?? contentsResult.error?.message,
+    );
+    return null;
+  }
+
+  const agendaMap = new Map(
+    (lettersResult.data ?? []).map((row) => [row.id, row.agenda_number]),
+  );
+  const subjectMap = new Map(
+    (contentsResult.data ?? []).map((row) => [row.letter_id, row.subject]),
+  );
+
+  const deadlines = [...dispositions]
+    .sort((left, right) => left.due_date.localeCompare(right.due_date))
+    .slice(0, 3)
+    .map((row) => ({
+      letter_id: row.letter_id,
+      agenda_number: agendaMap.get(row.letter_id) ?? "-",
+      subject: subjectMap.get(row.letter_id) ?? null,
+      due_date: row.due_date,
+    }));
+
+  return { count: dispositions.length, deadlines };
+}
+
+export type DispositionTaskOrigin = {
+  disposition_id: string;
+  letter_id: string;
+  agenda_number: string;
+  subject: string | null;
+  due_date: string;
+  recipient_status: DispositionRecipientStatus;
+  letter_status: IncomingLetterStatus;
+};
+
+/** Tugas yang dibuat dari disposisi, hanya bila suratnya terlihat oleh pengguna. */
+export async function loadDispositionTaskOrigin(
+  taskId: string,
+): Promise<DispositionTaskOrigin | null> {
+  await requireProfile();
+  const supabase = await createClient();
+
+  const { data: recipient, error: recipientError } = await supabase
+    .from("disposition_recipients")
+    .select("disposition_id, status")
+    .eq("task_id", taskId)
+    .limit(1)
+    .maybeSingle();
+
+  if (recipientError) {
+    console.error(
+      "loadDispositionTaskOrigin: recipient",
+      recipientError.message,
+    );
+    return null;
+  }
+
+  if (!recipient) return null;
+
+  const { data: disposition, error: dispositionError } = await supabase
+    .from("dispositions")
+    .select("id, letter_id, due_date")
+    .eq("id", recipient.disposition_id)
+    .maybeSingle();
+
+  if (dispositionError) {
+    console.error(
+      "loadDispositionTaskOrigin: disposition",
+      dispositionError.message,
+    );
+    return null;
+  }
+
+  if (!disposition) return null;
+
+  const { data: letter, error: letterError } = await supabase
+    .from("incoming_letters")
+    .select("id, agenda_number, status")
+    .eq("id", disposition.letter_id)
+    .maybeSingle();
+
+  if (letterError) {
+    console.error("loadDispositionTaskOrigin: letter", letterError.message);
+    return null;
+  }
+
+  if (!letter) return null;
+
+  const { data: contents } = await supabase
+    .from("incoming_letter_contents")
+    .select("subject")
+    .eq("letter_id", letter.id)
+    .maybeSingle();
+
+  return {
+    disposition_id: disposition.id,
+    letter_id: letter.id,
+    agenda_number: letter.agenda_number,
+    subject: contents?.subject ?? null,
+    due_date: disposition.due_date,
+    recipient_status: recipient.status,
+    letter_status: letter.status,
+  };
 }
 
 const LETTER_LIST_SELECT = `id, agenda_number, letter_number, sender, classification,
