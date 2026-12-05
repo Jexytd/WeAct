@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireProfile } from "@/lib/auth";
 import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -18,9 +17,6 @@ import {
   type DispositionRecipientItem,
   type DispositionRecipientStatus,
   type DispositionsPageData,
-  type DispositionStatus,
-  type IncomingLetterStatus,
-  type LetterClassification,
   type LetterDetail,
   type LetterFileItem,
   type LetterFormOptions,
@@ -31,7 +27,6 @@ import {
 } from "@/lib/dispositions";
 import type { AppRole } from "@/lib/roles";
 
-type Client = SupabaseClient<Database>;
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 type LetterRow = Database["public"]["Tables"]["incoming_letters"]["Row"];
 type DispositionRow = Database["public"]["Tables"]["dispositions"]["Row"];
@@ -311,6 +306,7 @@ export async function loadDispositionsPage(
     letter: LetterListRow,
     relevantDispositions: typeof dispositions,
     myRows: RecipientRow[],
+    done: boolean,
   ): LetterListItem {
     const sorted = [...relevantDispositions].sort((left, right) =>
       left.created_at.localeCompare(right.created_at),
@@ -351,6 +347,7 @@ export async function loadDispositionsPage(
         chosen != null &&
         chosen.status !== "done" &&
         (letter.status === "registered" || letter.status === "in_disposition"),
+      done_for_me: done,
     };
   }
 
@@ -370,21 +367,21 @@ export async function loadDispositionsPage(
     if (myRows.length > 0) {
       const done = chosen?.status === "done";
       if (matchesFilters(letter, subject, filters, done)) {
-        inbox.push(makeItem(letter, related, myRows));
+        inbox.push(makeItem(letter, related, myRows, done));
       }
     }
 
     if (myDispositions.length > 0) {
       const done = myDispositions.every((row) => row.status === "done");
       if (matchesFilters(letter, subject, filters, done)) {
-        sent.push(makeItem(letter, myDispositions, myRows));
+        sent.push(makeItem(letter, myDispositions, myRows, done));
       }
     }
 
     const done =
       letter.status === "completed" || letter.status === "archived";
     if (matchesFilters(letter, subject, filters, done)) {
-      lettersList.push(makeItem(letter, related, myRows));
+      lettersList.push(makeItem(letter, related, myRows, done));
     }
   }
 

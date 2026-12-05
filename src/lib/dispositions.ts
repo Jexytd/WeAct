@@ -22,6 +22,8 @@ export const LETTER_MIME_TYPES = [
   "image/jpeg",
 ] as const;
 
+export type LetterMimeType = (typeof LETTER_MIME_TYPES)[number];
+
 export const LETTER_MIME_LABELS: Record<string, string> = {
   "application/pdf": "PDF",
   "application/msword": "Word",
@@ -31,7 +33,7 @@ export const LETTER_MIME_LABELS: Record<string, string> = {
   "image/jpeg": "Gambar JPEG",
 };
 
-const EXTENSION_MIME: Record<string, string> = {
+const EXTENSION_MIME: Record<string, LetterMimeType> = {
   pdf: "application/pdf",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -40,11 +42,14 @@ const EXTENSION_MIME: Record<string, string> = {
   jpeg: "image/jpeg",
 };
 
-export function resolveLetterMime(input: { name: string; type: string }) {
+export function resolveLetterMime(input: {
+  name: string;
+  type: string;
+}): LetterMimeType | null {
   const direct = input.type.split(";")[0]?.trim().toLowerCase() ?? "";
 
-  if (LETTER_MIME_TYPES.includes(direct as (typeof LETTER_MIME_TYPES)[number])) {
-    return direct;
+  if (LETTER_MIME_TYPES.includes(direct as LetterMimeType)) {
+    return direct as LetterMimeType;
   }
 
   const extension = input.name.split(".").pop()?.toLowerCase() ?? "";
@@ -80,7 +85,9 @@ export const LETTER_STATUSES: IncomingLetterStatus[] = [
   "in_disposition",
   "completed",
   "archived",
-];export const LETTER_STATUS_LABELS: Record<IncomingLetterStatus, string> = {
+];
+
+export const LETTER_STATUS_LABELS: Record<IncomingLetterStatus, string> = {
   registered: "Tercatat",
   in_disposition: "Dalam disposisi",
   completed: "Selesai",
@@ -311,6 +318,7 @@ export type LetterListItem = {
   my_recipient_status: DispositionRecipientStatus | null;
   unread: boolean;
   can_act: boolean;
+  done_for_me: boolean;
 };
 
 export type LetterPersonOption = {
@@ -636,36 +644,78 @@ function jakartaToday() {
   }).format(new Date());
 }
 
-export const registerLetterSchema = z
-  .object({
+type LetterDateFields = {
+  letter_date: string;
+  received_date: string;
+};
+
+function checkLetterDates(
+  value: LetterDateFields,
+  ctx: z.RefinementCtx,
+) {
+  if (value.received_date < value.letter_date) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["received_date"],
+      message: "Tanggal diterima tidak boleh sebelum tanggal surat.",
+    });
+  }
+
+  const today = jakartaToday();
+
+  if (value.letter_date > today) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["letter_date"],
+      message: "Tanggal surat tidak boleh di masa depan.",
+    });
+  }
+
+  if (value.received_date > today) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["received_date"],
+      message: "Tanggal diterima tidak boleh di masa depan.",
+    });
+  }
+}
+
+const letterFieldsSchema = z.object({
+  letter_number: z
+    .string()
+    .trim()
+    .min(1, "Nomor surat wajib diisi.")
+    .max(120, "Nomor surat maksimal 120 karakter."),
+  letter_date: dateOnly,
+  received_date: dateOnly,
+  sender: z
+    .string()
+    .trim()
+    .min(1, "Pengirim wajib diisi.")
+    .max(180, "Pengirim maksimal 180 karakter."),
+  subject: z
+    .string()
+    .trim()
+    .min(1, "Perihal wajib diisi.")
+    .max(200, "Perihal maksimal 200 karakter."),
+  summary: z
+    .string()
+    .trim()
+    .max(5000, "Ringkasan maksimal 5.000 karakter.")
+    .optional(),
+  classification: z.enum(["biasa", "penting", "segera", "rahasia"], {
+    message: "Klasifikasi tidak valid.",
+  }),
+  destination_unit_id: uuidSchema,
+  first_addressee_id: uuidSchema,
+});
+
+/** Bagian form pendaftaran yang dapat divalidasi sebelum berkas diunggah. */
+export const letterDraftSchema = letterFieldsSchema.superRefine(checkLetterDates);
+
+export const registerLetterSchema = letterFieldsSchema
+  .extend({
     letter_id: uuidSchema,
-    letter_number: z
-      .string()
-      .trim()
-      .min(1, "Nomor surat wajib diisi.")
-      .max(120, "Nomor surat maksimal 120 karakter."),
-    letter_date: dateOnly,
-    received_date: dateOnly,
-    sender: z
-      .string()
-      .trim()
-      .min(1, "Pengirim wajib diisi.")
-      .max(180, "Pengirim maksimal 180 karakter."),
-    subject: z
-      .string()
-      .trim()
-      .min(1, "Perihal wajib diisi.")
-      .max(200, "Perihal maksimal 200 karakter."),
-    summary: z
-      .string()
-      .trim()
-      .max(5000, "Ringkasan maksimal 5.000 karakter.")
-      .optional(),
-    classification: z.enum(["biasa", "penting", "segera", "rahasia"], {
-      message: "Klasifikasi tidak valid.",
-    }),
-    destination_unit_id: uuidSchema,
-    first_addressee_id: uuidSchema,
     files: z
       .array(
         z.object({
@@ -682,33 +732,7 @@ export const registerLetterSchema = z
       .min(1, "Lampiran surat wajib diisi minimal satu berkas."),
     confirm_duplicate: z.boolean().default(false),
   })
-  .superRefine((value, ctx) => {
-    if (value.received_date < value.letter_date) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["received_date"],
-        message: "Tanggal diterima tidak boleh sebelum tanggal surat.",
-      });
-    }
-
-    const today = jakartaToday();
-
-    if (value.letter_date > today) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["letter_date"],
-        message: "Tanggal surat tidak boleh di masa depan.",
-      });
-    }
-
-    if (value.received_date > today) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["received_date"],
-        message: "Tanggal diterima tidak boleh di masa depan.",
-      });
-    }
-  });
+  .superRefine(checkLetterDates);
 
 export const dispositionDraftSchema = z.object({
   letter_id: uuidSchema,
