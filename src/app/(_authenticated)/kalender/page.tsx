@@ -1,12 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ClipboardCheck, TriangleAlert } from "lucide-react";
+import {
+  ArrowRight,
+  ClipboardCheck,
+  Inbox,
+  TriangleAlert,
+} from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { isOverdue } from "@/lib/format";
 import { isLeader, seesAllTasks } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { loadDashboardPendingApprovals } from "@/lib/approvals.server";
 import { isApprovalStepOverdue } from "@/lib/approvals";
+import {
+  DUE_TONE_CLASSES,
+  dispositionDueLabel,
+  dispositionDueTone,
+} from "@/lib/dispositions";
+import { loadDashboardPendingDispositions } from "@/lib/dispositions.server";
 import { PageHeader } from "@/components/weact/page-header";
 import { EmptyState } from "@/components/weact/empty-state";
 import { CalendarBoard } from "@/components/weact/calendar/calendar-board";
@@ -46,25 +57,27 @@ export default async function KalenderPage() {
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const [tasksResult, unitsResult, peopleResult] = await Promise.all([
-    supabase
-      .from("tasks")
-      .select(
-        `id, title, description, status, priority, progress,
-         start_date, due_date, assignee_id, creator_id, unit_id,
-         assignee:profiles!tasks_assignee_id_fkey(id, full_name),
-         creator:profiles!tasks_creator_id_fkey(id, full_name),
-         unit:units!tasks_unit_id_fkey(id, name)`,
-      )
-      .is("parent_task_id", null)
-      .order("start_date", { ascending: true }),
-    supabase.from("units").select("id, name, parent_id").order("name"),
-    supabase
-      .from("profiles")
-      .select("id, full_name")
-      .eq("is_active", true)
-      .order("full_name"),
-  ]);
+  const [tasksResult, unitsResult, peopleResult, pendingDispositions] =
+    await Promise.all([
+      supabase
+        .from("tasks")
+        .select(
+          `id, title, description, status, priority, progress,
+           start_date, due_date, assignee_id, creator_id, unit_id,
+           assignee:profiles!tasks_assignee_id_fkey(id, full_name),
+           creator:profiles!tasks_creator_id_fkey(id, full_name),
+           unit:units!tasks_unit_id_fkey(id, name)`,
+        )
+        .is("parent_task_id", null)
+        .order("start_date", { ascending: true }),
+      supabase.from("units").select("id, name, parent_id").order("name"),
+      supabase
+        .from("profiles")
+        .select("id, full_name")
+        .eq("is_active", true)
+        .order("full_name"),
+      loadDashboardPendingDispositions(),
+    ]);
 
   const pendingApprovals = await loadDashboardPendingApprovals(
     supabase,
@@ -197,6 +210,63 @@ export default async function KalenderPage() {
               );
             })}
           </ul>
+        </section>
+      ) : null}
+
+      {pendingDispositions && pendingDispositions.count > 0 ? (
+        <section className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
+          <div className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-2 font-heading text-base font-semibold">
+                <Inbox
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                Disposisi belum selesai
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {pendingDispositions.count} disposisi menunggu tindak lanjut
+                Anda.
+              </p>
+            </div>
+            <Link
+              href="/dispositions"
+              className="inline-flex min-h-11 items-center text-xs font-medium text-foreground underline-offset-4 hover:underline sm:min-h-0"
+            >
+              Lihat semua
+            </Link>
+          </div>
+
+          {pendingDispositions.deadlines.length > 0 ? (
+            <ul className="divide-y divide-border/70">
+              {pendingDispositions.deadlines.map((deadline) => {
+                const tone = dispositionDueTone(deadline.due_date, "active");
+
+                return (
+                  <li key={`${deadline.letter_id}-${deadline.due_date}`}>
+                    <Link
+                      href={`/dispositions/letters/${deadline.letter_id}`}
+                      className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-muted/50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">
+                          {deadline.agenda_number}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {deadline.subject ?? "Perihal tidak tersedia"}
+                        </span>
+                      </span>
+                      <span
+                        className={`shrink-0 text-xs font-medium ${DUE_TONE_CLASSES[tone]}`}
+                      >
+                        {dispositionDueLabel(deadline.due_date)}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </section>
       ) : null}
 

@@ -17,7 +17,7 @@ export const NOTIFICATION_PAGE_SIZE = 20;
 
 const NOTIFICATION_SELECT = `id, type, task_id, comment_id, project_id, milestone_id,
   approval_request_id, approval_step_id,
-  actor_id, title, body, read_at, created_at,
+  letter_id, disposition_id, actor_id, title, body, read_at, created_at,
   actor:profiles!notifications_actor_id_fkey(id, full_name)`;
 
 type ActorJoin =
@@ -34,6 +34,8 @@ type NotificationQueryRow = {
   milestone_id: string | null;
   approval_request_id: string | null;
   approval_step_id: string | null;
+  letter_id: string | null;
+  disposition_id: string | null;
   actor_id: string | null;
   title: string;
   body: string;
@@ -59,6 +61,8 @@ export function mapNotificationRow(row: NotificationQueryRow): NotificationItem 
     milestone_id: row.milestone_id,
     approval_request_id: row.approval_request_id,
     approval_step_id: row.approval_step_id,
+    letter_id: row.letter_id,
+    disposition_id: row.disposition_id,
     actor_id: row.actor_id,
     title: row.title,
     body: row.body,

@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   FileText,
   FolderKanban,
+  Inbox,
   ListChecks,
   LogOut,
   Menu,
@@ -63,6 +64,7 @@ function navItems(role: AppRole): NavItem[] {
     { href: "/tugas", label: "Tugas", icon: ListChecks },
     { href: "/projects", label: "Proyek", icon: FolderKanban },
     { href: "/approvals", label: "Persetujuan", icon: ClipboardCheck },
+    { href: "/dispositions", label: "Disposisi", icon: Inbox },
     { href: "/documents", label: "Dokumen", icon: FileText },
     { href: "/organisasi", label: "Organisasi", icon: Network },
   ];
@@ -81,10 +83,12 @@ function isActive(pathname: string, href: string) {
 function NavLinks({
   role,
   pendingApprovals,
+  unreadDispositions,
   onNavigate,
 }: {
   role: AppRole;
   pendingApprovals: number;
+  unreadDispositions: number;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -97,7 +101,9 @@ function NavLinks({
         const badge =
           item.href === "/approvals" && pendingApprovals > 0
             ? pendingApprovals
-            : null;
+            : item.href === "/dispositions" && unreadDispositions > 0
+              ? unreadDispositions
+              : null;
 
         return (
           <li key={item.href}>
@@ -117,7 +123,11 @@ function NavLinks({
               {badge !== null ? (
                 <span
                   className="flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-medium text-primary-foreground tnum"
-                  aria-label={`${badge} pengajuan perlu tindakan`}
+                  aria-label={
+                    item.href === "/approvals"
+                      ? `${badge} pengajuan perlu tindakan`
+                      : `${badge} disposisi belum dibaca`
+                  }
                 >
                   {badge > 99 ? "99+" : badge}
                 </span>
@@ -184,11 +194,13 @@ export function AppShell({
   profile,
   notifications,
   pendingApprovals,
+  unreadDispositions,
   children,
 }: {
   profile: ShellProfile;
   notifications: { items: NotificationItem[]; unreadCount: number };
   pendingApprovals: number;
+  unreadDispositions: number;
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -225,6 +237,7 @@ export function AppShell({
           <NavLinks
             role={profile.role}
             pendingApprovals={pendingApprovals}
+            unreadDispositions={unreadDispositions}
           />
         </nav>
 
@@ -263,6 +276,7 @@ export function AppShell({
                   <NavLinks
                     role={profile.role}
                     pendingApprovals={pendingApprovals}
+                    unreadDispositions={unreadDispositions}
                     onNavigate={() => setMobileOpen(false)}
                   />
                 </nav>

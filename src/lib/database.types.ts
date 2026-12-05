@@ -391,6 +391,357 @@ export type Database = {
           },
         ]
       }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string | null
+          actor_unit_id: string | null
+          changed_fields: string[] | null
+          entity_id: string | null
+          entity_type: string
+          id: number
+          ip_address: unknown
+          is_sensitive: boolean
+          new_values: Json | null
+          occurred_at: string
+          old_values: Json | null
+          prev_hash: string | null
+          row_hash: string
+          unit_id: string | null
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string | null
+          actor_unit_id?: string | null
+          changed_fields?: string[] | null
+          entity_id?: string | null
+          entity_type: string
+          id?: never
+          ip_address?: unknown
+          is_sensitive?: boolean
+          new_values?: Json | null
+          occurred_at?: string
+          old_values?: Json | null
+          prev_hash?: string | null
+          row_hash: string
+          unit_id?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          actor_unit_id?: string | null
+          changed_fields?: string[] | null
+          entity_id?: string | null
+          entity_type?: string
+          id?: never
+          ip_address?: unknown
+          is_sensitive?: boolean
+          new_values?: Json | null
+          occurred_at?: string
+          old_values?: Json | null
+          prev_hash?: string | null
+          row_hash?: string
+          unit_id?: string | null
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
+      audit_viewers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          scope_unit_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          scope_unit_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          scope_unit_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_viewers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_viewers_scope_unit_id_fkey"
+            columns: ["scope_unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_viewers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      disposition_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          disposition_id: string | null
+          id: number
+          letter_id: string
+          note: string | null
+          recipient_id: string | null
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          disposition_id?: string | null
+          id?: never
+          letter_id: string
+          note?: string | null
+          recipient_id?: string | null
+          type: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          disposition_id?: string | null
+          id?: never
+          letter_id?: string
+          note?: string | null
+          recipient_id?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disposition_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_events_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_events_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_events_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "disposition_recipients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      disposition_instruction_links: {
+        Row: {
+          disposition_id: string
+          instruction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          disposition_id: string
+          instruction_id: string
+        }
+        Update: {
+          disposition_id?: string
+          instruction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disposition_instruction_links_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_instruction_links_instruction_id_fkey"
+            columns: ["instruction_id"]
+            isOneToOne: false
+            referencedRelation: "disposition_instructions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      disposition_instructions: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      disposition_recipients: {
+        Row: {
+          completion_note: string | null
+          created_at: string
+          disposition_id: string
+          done_at: string | null
+          id: string
+          read_at: string | null
+          recipient_id: string
+          status: Database["public"]["Enums"]["disposition_recipient_status"]
+          task_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completion_note?: string | null
+          created_at?: string
+          disposition_id: string
+          done_at?: string | null
+          id?: string
+          read_at?: string | null
+          recipient_id: string
+          status?: Database["public"]["Enums"]["disposition_recipient_status"]
+          task_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          completion_note?: string | null
+          created_at?: string
+          disposition_id?: string
+          done_at?: string | null
+          id?: string
+          read_at?: string | null
+          recipient_id?: string
+          status?: Database["public"]["Enums"]["disposition_recipient_status"]
+          task_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disposition_recipients_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_recipients_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disposition_recipients_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dispositions: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          due_date: string
+          giver_id: string
+          id: string
+          letter_id: string
+          note: string
+          parent_id: string | null
+          status: Database["public"]["Enums"]["disposition_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          due_date: string
+          giver_id: string
+          id?: string
+          letter_id: string
+          note: string
+          parent_id?: string | null
+          status?: Database["public"]["Enums"]["disposition_status"]
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          due_date?: string
+          giver_id?: string
+          id?: string
+          letter_id?: string
+          note?: string
+          parent_id?: string | null
+          status?: Database["public"]["Enums"]["disposition_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dispositions_giver_id_fkey"
+            columns: ["giver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispositions_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dispositions_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       doc_folders: {
         Row: {
           created_at: string
@@ -555,6 +906,219 @@ export type Database = {
           },
         ]
       }
+      incoming_letter_contents: {
+        Row: {
+          letter_id: string
+          subject: string
+          summary: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          letter_id: string
+          subject: string
+          summary?: string | null
+        }
+        Update: {
+          letter_id?: string
+          subject?: string
+          summary?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incoming_letter_contents_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: true
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      incoming_letter_files: {
+        Row: {
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          letter_id: string
+          mime_type: string
+          size: number
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          letter_id: string
+          mime_type: string
+          size: number
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          letter_id?: string
+          mime_type?: string
+          size?: number
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incoming_letter_files_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incoming_letter_files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      incoming_letters: {
+        Row: {
+          agenda_number: string
+          archived_at: string | null
+          classification: Database["public"]["Enums"]["letter_classification"]
+          completed_at: string | null
+          created_at: string
+          destination_unit_id: string
+          first_addressee_id: string
+          id: string
+          letter_date: string
+          letter_number: string
+          received_date: string
+          registrar_id: string
+          sender: string
+          status: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agenda_number?: string
+          archived_at?: string | null
+          classification?: Database["public"]["Enums"]["letter_classification"]
+          completed_at?: string | null
+          created_at?: string
+          destination_unit_id: string
+          first_addressee_id: string
+          id?: string
+          letter_date: string
+          letter_number: string
+          received_date: string
+          registrar_id: string
+          sender: string
+          status?: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at?: string
+        }
+        Update: {
+          agenda_number?: string
+          archived_at?: string | null
+          classification?: Database["public"]["Enums"]["letter_classification"]
+          completed_at?: string | null
+          created_at?: string
+          destination_unit_id?: string
+          first_addressee_id?: string
+          id?: string
+          letter_date?: string
+          letter_number?: string
+          received_date?: string
+          registrar_id?: string
+          sender?: string
+          status?: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incoming_letters_destination_unit_id_fkey"
+            columns: ["destination_unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incoming_letters_first_addressee_id_fkey"
+            columns: ["first_addressee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incoming_letters_registrar_id_fkey"
+            columns: ["registrar_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      letter_agenda_sequences: {
+        Row: {
+          last_value: number
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          last_value: number
+          year: number
+        }
+        Update: {
+          last_value?: number
+          year?: number
+        }
+        Relationships: []
+      }
+      letter_registrars: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          profile_id: string
+          unit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          profile_id: string
+          unit_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          profile_id?: string
+          unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "letter_registrars_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letter_registrars_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letter_registrars_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       milestones: {
         Row: {
           completed_at: string | null
@@ -648,7 +1212,9 @@ export type Database = {
           body: string
           comment_id: string | null
           created_at: string
+          disposition_id: string | null
           id: string
+          letter_id: string | null
           milestone_id: string | null
           project_id: string | null
           read_at: string | null
@@ -665,7 +1231,9 @@ export type Database = {
           body: string
           comment_id?: string | null
           created_at?: string
+          disposition_id?: string | null
           id?: string
+          letter_id?: string | null
           milestone_id?: string | null
           project_id?: string | null
           read_at?: string | null
@@ -681,7 +1249,9 @@ export type Database = {
           body?: string
           comment_id?: string | null
           created_at?: string
+          disposition_id?: string | null
           id?: string
+          letter_id?: string | null
           milestone_id?: string | null
           project_id?: string | null
           read_at?: string | null
@@ -717,6 +1287,20 @@ export type Database = {
             columns: ["comment_id"]
             isOneToOne: false
             referencedRelation: "task_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_disposition_id_fkey"
+            columns: ["disposition_id"]
+            isOneToOne: false
+            referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_letters"
             referencedColumns: ["id"]
           },
           {
@@ -1428,7 +2012,46 @@ export type Database = {
         Args: { p_note?: string; p_request_id: string; p_step_order: number }
         Returns: undefined
       }
+      archive_letter: { Args: { p_letter: string }; Returns: undefined }
+      audit_append: {
+        Args: {
+          p_action: string
+          p_actor_id: string
+          p_actor_name: string
+          p_actor_unit_id: string
+          p_changed_fields: string[]
+          p_entity_id: string
+          p_entity_type: string
+          p_ip_address: unknown
+          p_is_sensitive: boolean
+          p_new_values: Json
+          p_old_values: Json
+          p_unit_id: string
+          p_user_agent: string
+        }
+        Returns: number
+      }
+      audit_redact_keys: { Args: { p_values: Json }; Returns: Json }
+      audit_redact_letter_content: { Args: { p_values: Json }; Returns: Json }
+      audit_row_hash: {
+        Args: {
+          p_action: string
+          p_actor_id: string
+          p_entity_id: string
+          p_entity_type: string
+          p_new_values: Json
+          p_occurred_at: string
+          p_old_values: Json
+          p_prev_hash: string
+        }
+        Returns: string
+      }
+      audit_unit_for: {
+        Args: { p_row: Json; p_table: string }
+        Returns: string
+      }
       can_access_unit: { Args: { target: string }; Returns: boolean }
+      can_act_for_recipient: { Args: { p_recipient: string }; Returns: boolean }
       can_assign_to: { Args: { target_profile: string }; Returns: boolean }
       can_create_tasks: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_delete_doc_object: { Args: { p_name: string }; Returns: boolean }
@@ -1474,6 +2097,10 @@ export type Database = {
         Args: { target_document: string; target_user: string }
         Returns: boolean
       }
+      can_user_view_letter: {
+        Args: { p_letter: string; p_user: string }
+        Returns: boolean
+      }
       can_user_view_project: {
         Args: { target_project: string; target_user: string }
         Returns: boolean
@@ -1487,22 +2114,56 @@ export type Database = {
         Args: { p_request: string }
         Returns: boolean
       }
+      can_view_audit_entity: {
+        Args: { p_entity_id: string; p_entity_type: string }
+        Returns: boolean
+      }
       can_view_comment: { Args: { target_comment: string }; Returns: boolean }
       can_view_doc_folder: { Args: { target_folder: string }; Returns: boolean }
       can_view_doc_object: { Args: { p_name: string }; Returns: boolean }
       can_view_document: { Args: { target_document: string }; Returns: boolean }
+      can_view_letter: { Args: { p_letter: string }; Returns: boolean }
+      can_view_letter_secrets: { Args: { p_letter: string }; Returns: boolean }
       can_view_project: { Args: { target_project: string }; Returns: boolean }
       can_view_task: { Args: { target_task: string }; Returns: boolean }
       cancel_request: {
         Args: { p_note?: string; p_request_id: string }
         Returns: undefined
       }
+      complete_recipient: {
+        Args: { p_note: string; p_recipient: string }
+        Returns: undefined
+      }
+      convert_to_task: { Args: { p_recipient: string }; Returns: string }
       create_approval_notification: {
         Args: {
           p_actor_id: string
           p_body: string
           p_request_id: string
           p_step_id: string
+          p_title: string
+          p_type: Database["public"]["Enums"]["notification_type"]
+          p_user_id: string
+        }
+        Returns: string
+      }
+      create_disposition: {
+        Args: {
+          p_due_date: string
+          p_instruction_ids: string[]
+          p_letter: string
+          p_note: string
+          p_parent_recipient: string
+          p_recipient_ids: string[]
+        }
+        Returns: string
+      }
+      create_disposition_notification: {
+        Args: {
+          p_actor_id: string
+          p_body: string
+          p_disposition_id: string
+          p_letter_id: string
           p_title: string
           p_type: Database["public"]["Enums"]["notification_type"]
           p_user_id: string
@@ -1542,9 +2203,30 @@ export type Database = {
           unit_id: string
         }[]
       }
+      entity_history: {
+        Args: {
+          p_entity_id: string
+          p_entity_type: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          action: string
+          actor_name: string
+          changed_fields: string[]
+          id: number
+          new_values: Json
+          occurred_at: string
+          old_values: Json
+        }[]
+      }
       generate_approval_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      generate_disposition_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       generate_due_notifications: {
         Args: Record<PropertyKey, never>
@@ -1555,7 +2237,10 @@ export type Database = {
         Returns: number
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_auditor: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_leader: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_letter_participant: { Args: { p_letter: string }; Returns: boolean }
+      is_letter_registrar: { Args: { p_unit: string }; Returns: boolean }
       is_project_member: {
         Args: {
           include_viewer?: boolean
@@ -1565,6 +2250,24 @@ export type Database = {
         Returns: boolean
       }
       is_project_viewer: { Args: { target_project: string }; Returns: boolean }
+      letter_object_letter: { Args: { p_name: string }; Returns: string }
+      letter_object_unit: { Args: { p_name: string }; Returns: string }
+      log_event: {
+        Args: {
+          p_action: string
+          p_actor_id?: string
+          p_actor_name?: string
+          p_changed_fields?: string[]
+          p_entity_id?: string
+          p_entity_type: string
+          p_is_sensitive?: boolean
+          p_new_values?: Json
+          p_old_values?: Json
+          p_unit_id?: string
+        }
+        Returns: number
+      }
+      mark_read: { Args: { p_recipient: string }; Returns: undefined }
       my_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
@@ -1572,6 +2275,7 @@ export type Database = {
       my_unit_id: { Args: Record<PropertyKey, never>; Returns: string }
       my_unit_id_of: { Args: { p_profile: string }; Returns: string }
       next_approval_code: { Args: Record<PropertyKey, never>; Returns: string }
+      next_letter_agenda: { Args: Record<PropertyKey, never>; Returns: string }
       notification_actor_name: { Args: { p_actor: string }; Returns: string }
       notification_excerpt: { Args: { p_body: string }; Returns: string }
       preview_approval_flow: {
@@ -1589,8 +2293,51 @@ export type Database = {
           step_order: number
         }[]
       }
+      register_letter: {
+        Args: {
+          p_classification: Database["public"]["Enums"]["letter_classification"]
+          p_confirm_duplicate?: boolean
+          p_destination_unit_id: string
+          p_files: Json
+          p_first_addressee_id: string
+          p_letter_date: string
+          p_letter_id: string
+          p_letter_number: string
+          p_received_date: string
+          p_sender: string
+          p_subject: string
+          p_summary: string
+        }
+        Returns: {
+          agenda_number: string
+          archived_at: string | null
+          classification: Database["public"]["Enums"]["letter_classification"]
+          completed_at: string | null
+          created_at: string
+          destination_unit_id: string
+          first_addressee_id: string
+          id: string
+          letter_date: string
+          letter_number: string
+          received_date: string
+          registrar_id: string
+          sender: string
+          status: Database["public"]["Enums"]["incoming_letter_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "incoming_letters"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       reject_step: {
         Args: { p_note: string; p_request_id: string; p_step_order: number }
+        Returns: undefined
+      }
+      reopen_disposition: {
+        Args: { p_disposition: string; p_note: string }
         Returns: undefined
       }
       resolve_approval_step: {
@@ -1645,6 +2392,14 @@ export type Database = {
         }[]
       }
       unit_chain: { Args: { target: string }; Returns: string[] }
+      verify_audit_chain: {
+        Args: { p_from_id?: number; p_to_id?: number }
+        Returns: {
+          checked_count: number
+          first_broken_id: number
+          is_valid: boolean
+        }[]
+      }
     }
     Enums: {
       app_role:
@@ -1661,6 +2416,7 @@ export type Database = {
         | "returned"
         | "cancelled"
         | "skipped"
+        | "resubmitted"
       approval_approver_type:
         | "direct_manager"
         | "parent_unit_manager"
@@ -1682,6 +2438,19 @@ export type Database = {
         | "revision"
         | "skipped"
         | "cancelled"
+      disposition_recipient_status:
+        | "unread"
+        | "read"
+        | "forwarded"
+        | "in_progress"
+        | "done"
+      disposition_status: "active" | "done"
+      incoming_letter_status:
+        | "registered"
+        | "in_disposition"
+        | "completed"
+        | "archived"
+      letter_classification: "biasa" | "penting" | "segera" | "rahasia"
       milestone_status: "open" | "done"
       notification_type:
         | "assigned"
@@ -1698,6 +2467,11 @@ export type Database = {
         | "approval_decided"
         | "approval_completed"
         | "approval_reminder"
+        | "disposition_received"
+        | "disposition_completed"
+        | "letter_completed"
+        | "disposition_due"
+        | "disposition_overdue"
       project_role: "lead" | "member" | "viewer"
       project_status:
         | "planning"
@@ -1849,6 +2623,7 @@ export const Constants = {
         "returned",
         "cancelled",
         "skipped",
+        "resubmitted",
       ],
       approval_approver_type: [
         "direct_manager",
@@ -1874,6 +2649,21 @@ export const Constants = {
         "skipped",
         "cancelled",
       ],
+      disposition_recipient_status: [
+        "unread",
+        "read",
+        "forwarded",
+        "in_progress",
+        "done",
+      ],
+      disposition_status: ["active", "done"],
+      incoming_letter_status: [
+        "registered",
+        "in_disposition",
+        "completed",
+        "archived",
+      ],
+      letter_classification: ["biasa", "penting", "segera", "rahasia"],
       milestone_status: ["open", "done"],
       notification_type: [
         "assigned",
@@ -1890,6 +2680,11 @@ export const Constants = {
         "approval_decided",
         "approval_completed",
         "approval_reminder",
+        "disposition_received",
+        "disposition_completed",
+        "letter_completed",
+        "disposition_due",
+        "disposition_overdue",
       ],
       project_role: ["lead", "member", "viewer"],
       project_status: [

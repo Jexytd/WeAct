@@ -22,6 +22,8 @@ function item(id: string, createdAt: Date): NotificationItem {
     milestone_id: null,
     approval_request_id: null,
     approval_step_id: null,
+    letter_id: null,
+    disposition_id: null,
     actor_id: null,
     title: "Judul",
     body: "Isi",
@@ -72,62 +74,46 @@ test("groupNotifications: hanya grup berisi dan urut", () => {
   );
 });
 
-test("notificationHref: membuka tugas, komentar, dan proyek", () => {
+test("notificationHref: membuka tugas, komentar, proyek, persetujuan, dan surat", () => {
+  const base = {
+    task_id: null,
+    comment_id: null,
+    project_id: null,
+    milestone_id: null,
+    approval_request_id: null,
+    letter_id: null,
+    type: "assigned" as const,
+  };
+
   assert.equal(
-    notificationHref({
-      task_id: "task-1",
-      comment_id: null,
-      project_id: null,
-      milestone_id: null,
-      approval_request_id: null,
-      type: "assigned",
-    }),
+    notificationHref({ ...base, task_id: "task-1" }),
     "/tugas/task-1",
   );
   assert.equal(
-    notificationHref({
-      task_id: "task-1",
-      comment_id: "comment-9",
-      project_id: null,
-      milestone_id: null,
-      approval_request_id: null,
-      type: "comment",
-    }),
+    notificationHref({ ...base, task_id: "task-1", comment_id: "comment-9" }),
     "/tugas/task-1#komentar-comment-9",
   );
   assert.equal(
-    notificationHref({
-      task_id: null,
-      comment_id: null,
-      project_id: "project-2",
-      milestone_id: null,
-      approval_request_id: null,
-      type: "project_added",
-    }),
+    notificationHref({ ...base, project_id: "project-2" }),
     "/projects/project-2",
   );
   assert.equal(
     notificationHref({
-      task_id: null,
-      comment_id: null,
+      ...base,
       project_id: "project-2",
       milestone_id: "milestone-3",
-      approval_request_id: null,
-      type: "milestone_due",
     }),
     "/projects/project-2?tab=milestone#milestone-milestone-3",
   );
   assert.equal(
-    notificationHref({
-      task_id: null,
-      comment_id: null,
-      project_id: null,
-      milestone_id: null,
-      approval_request_id: null,
-      type: "assigned",
-    }),
-    "/notifications",
+    notificationHref({ ...base, approval_request_id: "approval-5" }),
+    "/approvals/approval-5",
   );
+  assert.equal(
+    notificationHref({ ...base, letter_id: "letter-4" }),
+    "/dispositions/letters/letter-4",
+  );
+  assert.equal(notificationHref(base), "/notifications");
 });
 
 test("isDeadlineNotification: hanya jenis tenggat", () => {
@@ -139,7 +125,7 @@ test("isDeadlineNotification: hanya jenis tenggat", () => {
 });
 
 test("label dan deskripsi tersedia untuk semua jenis", () => {
-  assert.equal(NOTIFICATION_TYPES.length, 14);
+  assert.equal(NOTIFICATION_TYPES.length, 19);
 
   for (const type of NOTIFICATION_TYPES) {
     assert.ok(NOTIFICATION_LABELS[type].length > 0);

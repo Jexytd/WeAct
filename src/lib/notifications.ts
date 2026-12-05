@@ -13,6 +13,11 @@ export const NOTIFICATION_TYPES = [
   "approval_decided",
   "approval_completed",
   "approval_reminder",
+  "disposition_received",
+  "disposition_completed",
+  "letter_completed",
+  "disposition_due",
+  "disposition_overdue",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -38,6 +43,8 @@ export type NotificationItem = {
   milestone_id: string | null;
   approval_request_id: string | null;
   approval_step_id: string | null;
+  letter_id: string | null;
+  disposition_id: string | null;
   actor_id: string | null;
   title: string;
   body: string;
@@ -61,6 +68,11 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   approval_decided: "Keputusan persetujuan",
   approval_completed: "Persetujuan selesai",
   approval_reminder: "Pengingat persetujuan",
+  disposition_received: "Disposisi masuk",
+  disposition_completed: "Disposisi selesai",
+  letter_completed: "Surat selesai",
+  disposition_due: "Disposisi jatuh tempo",
+  disposition_overdue: "Disposisi lewat tenggat",
 };
 
 export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
@@ -78,6 +90,11 @@ export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
   approval_decided: "Saat pengajuan yang Anda ikuti diputuskan pada suatu tahap.",
   approval_completed: "Saat pengajuan yang Anda kirim disetujui sepenuhnya.",
   approval_reminder: "Pengingat sekali setelah pengajuan menunggu dua hari kerja.",
+  disposition_received: "Saat Anda menerima disposisi surat masuk.",
+  disposition_completed: "Saat penerima disposisi Anda menyelesaikan tindak lanjut.",
+  letter_completed: "Saat seluruh disposisi sebuah surat selesai.",
+  disposition_due: "Pengingat sehari sebelum batas waktu disposisi.",
+  disposition_overdue: "Pengingat setelah batas waktu disposisi terlewat.",
 };
 
 const DEADLINE_TYPES = new Set<NotificationType>([
@@ -156,6 +173,7 @@ export function notificationHref(
     | "project_id"
     | "milestone_id"
     | "approval_request_id"
+    | "letter_id"
     | "type"
   >,
 ) {
@@ -166,6 +184,10 @@ export function notificationHref(
   if (item.task_id) {
     const anchor = item.comment_id ? `#komentar-${item.comment_id}` : "";
     return `/tugas/${item.task_id}${anchor}`;
+  }
+
+  if (item.letter_id) {
+    return `/dispositions/letters/${item.letter_id}`;
   }
 
   if (item.project_id) {
