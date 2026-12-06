@@ -6,6 +6,10 @@ import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import { canManageUsers } from "@/lib/roles";
 import {
+  buildDisplayUserMetadata,
+  buildProvisioningAppMetadata,
+} from "@/lib/provisioning";
+import {
   userCreateSchema,
   userUpdateSchema,
   type UserCreateDraft,
@@ -15,7 +19,6 @@ import {
   type UserUpdateDraft,
 } from "@/lib/user";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 type SupabaseError = { code?: string; message: string };
 
@@ -107,12 +110,12 @@ export async function createUser(
     email,
     password,
     email_confirm: true,
-    user_metadata: {
-      full_name,
+    user_metadata: buildDisplayUserMetadata(full_name),
+    app_metadata: buildProvisioningAppMetadata({
       role,
-      unit_id: unit_id ?? "",
-      position_id: position_id ?? "",
-    },
+      unitId: unit_id,
+      positionId: position_id,
+    }),
   });
 
   if (error || !created.user) {
@@ -189,8 +192,8 @@ export async function updateUser(
     return { ok: false, error: "Peran Anda sendiri tidak dapat diubah." };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const admin = createAdminClient();
+  const { data, error } = await admin
     .from("profiles")
     .update({
       full_name: parsed.data.full_name,
@@ -252,8 +255,7 @@ export async function setUserActive(
     }
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data, error } = await admin
     .from("profiles")
     .update({ is_active: active })
     .eq("id", userId)

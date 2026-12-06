@@ -2,6 +2,12 @@
 
 import { z } from "zod";
 import { redirect } from "next/navigation";
+import {
+  BOOTSTRAP_ADMIN_EXISTS_MESSAGE,
+  buildDisplayUserMetadata,
+  buildProvisioningAppMetadata,
+  canBootstrapFirstAdmin,
+} from "@/lib/provisioning";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -62,11 +68,8 @@ export async function createFirstAdmin(
     };
   }
 
-  if ((count ?? 0) > 0) {
-    return {
-      error:
-        "Akun Kepala Kantor sudah ada. Silakan masuk dengan akun tersebut.",
-    };
+  if (!canBootstrapFirstAdmin(count ?? 0)) {
+    return { error: BOOTSTRAP_ADMIN_EXISTS_MESSAGE };
   }
 
   const { data: created, error: createError } =
@@ -74,10 +77,8 @@ export async function createFirstAdmin(
       email: parsed.data.email,
       password: parsed.data.password,
       email_confirm: true,
-      user_metadata: {
-        full_name: parsed.data.full_name,
-        role: "kepala_kantor",
-      },
+      user_metadata: buildDisplayUserMetadata(parsed.data.full_name),
+      app_metadata: buildProvisioningAppMetadata({ role: "kepala_kantor" }),
     });
 
   if (createError || !created.user) {
@@ -113,6 +114,55 @@ export async function createFirstAdmin(
           "Akun dibuat, tetapi profil gagal disimpan. Masuk lalu hubungi pengembang.",
       };
     }
+  }
+
+  // Jangan lanjut bila trigger lama mengabaikan app_metadata: akun tanpa peran
+  // Kepala Kantor tidak boleh dipakai untuk bootstrap.
+  const { data: createdProfile, error: createdProfileError } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", created.user.id)
+    .maybeSingle();
+
+  if (createdProfileError || createdProfile?.role !== "kepala_kantor") {
+    console.error(
+      "createFirstAdmin role check failed",
+      createdProfileError?.message ?? createdProfile?.role ?? "profil hilang",
+    );
+    await admin.auth.admin.deleteUser(created.user.id);
+    return {
+      error:
+        "Akun dibuat, tetapi peran administrator gagal diterapkan. Coba lagi.",
+    };
+  }
+
+  // /siapkan bersifat publik. Bila dua permintaan berjalan bersamaan, simpan
+  // id terkecil dan hapus duplikat yang baru saja dibuat permintaan ini.
+  const { data: firstAdmin, error: firstAdminError } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("role", "kepala_kantor")
+    .order("id", { ascending: true })
+    .limit(1);
+
+  if (firstAdminError) {
+    console.error("createFirstAdmin guard failed", firstAdminError.message);
+    await admin.auth.admin.deleteUser(created.user.id);
+    return {
+      error: "Tidak dapat memeriksa status awal aplikasi. Coba lagi.",
+    };
+  }
+
+  if (firstAdmin?.[0] && firstAdmin[0].id !== created.user.id) {
+    const { error: cleanupError } = await admin.auth.admin.deleteUser(
+      created.user.id,
+    );
+
+    if (cleanupError) {
+      console.error("createFirstAdmin cleanup failed", cleanupError.message);
+    }
+
+    return { error: BOOTSTRAP_ADMIN_EXISTS_MESSAGE };
   }
 
   const supabase = await createClient();

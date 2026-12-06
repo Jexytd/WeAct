@@ -165,6 +165,23 @@ where id in ('letters', 'approvals');
 
 Yang tidak boleh ada sebelum deploy adalah objek dari modul baru: tabel `incoming_letters`, `dispositions`, `approval_requests`, dan sejenisnya. Jika sebagian sudah ada karena percobaan sebelumnya, **jangan** menjalankan ulang migrasi. Gunakan `supabase migration repair --status applied <versi>` setelah memastikan objeknya lengkap, atau selesaikan dengan migrasi korektif baru.
 
+### 2.4 Pendaftaran publik dimatikan
+
+Pendaftaran mandiri harus mati sebelum dan sesudah deploy. Periksa dari terminal, bukan hanya dari tampilan Dashboard:
+
+```powershell
+curl.exe -s "https://ynntbymkaoyirukopkpx.supabase.co/auth/v1/settings?cb=$(Get-Random)" `
+  -H "apikey: sb_publishable_WX8s412DkqKGnhx0VTTEXQ_QPHgZbFP"
+```
+
+`disable_signup` harus bernilai `true`. Bila masih `false`:
+
+1. Supabase Dashboard → Authentication → Sign In / Providers → matikan **Allow new users to sign up**.
+2. Simpan, lalu ulangi perintah di atas sampai `disable_signup: true` terlihat di respons Auth API.
+3. Jangan menjalankan deploy aplikasi selama nilai itu masih `false`.
+
+Akun pegawai tetap dibuat oleh Kepala Kantor lewat `/pengguna` memakai service role, sehingga tidak memerlukan pendaftaran publik.
+
 ---
 
 ## 3. Inventaris migrasi
@@ -850,10 +867,12 @@ Setelah setiap merge: `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`,
 - [ ] Data kantor minimum (unit, posisi, profil) tersedia. — produksi masih 0 unit; modul menampilkan empty state.
 - [x] Tidak ada objek modul baru yang tertinggal dari percobaan sebelumnya.
 - [x] Opsi urutan migrasi dipilih: nomor ulang (disarankan) atau `--include-all`. — tidak diperlukan; seluruh versi lokal lebih baru dari remote.
+- [ ] **`disable_signup: true` terverifikasi lewat `/auth/v1/settings` produksi.** — wajib; lihat 2.4. Jangan deploy selama masih `false`.
 - [ ] Pengumuman jendela deploy dikirim.
 
 ### Saat deploy
 
+- [ ] **`disable_signup: true` diperiksa ulang tepat sebelum migrasi dan deploy.** — lihat 2.4.
 - [x] `migration list` produksi bersih. — 27 entri, tidak ada yang pending.
 - [x] Dry-run setiap modul menampilkan daftar yang diharapkan. — 24 migrasi.
 - [x] Migrasi Persetujuan selesai dan diverifikasi.
