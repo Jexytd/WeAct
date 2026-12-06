@@ -55,12 +55,13 @@ values
     (select id from test_ids where key = 'admin'),
     'authenticated', 'authenticated', 'admin.notif@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Admin Notif',
-      'role', 'kepala_kantor',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'kepala_kantor',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Admin Notif'),
     now(), now()
   ),
   (
@@ -68,13 +69,14 @@ values
     (select id from test_ids where key = 'author'),
     'authenticated', 'authenticated', 'penulis.notif@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Penulis Notif',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a'),
-      'position_id', (select id from test_ids where key = 'position_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a'),
+      'weact_position_id', (select id from test_ids where key = 'position_a')
     ),
+    jsonb_build_object('full_name', 'Penulis Notif'),
     now(), now()
   ),
   (
@@ -82,12 +84,13 @@ values
     (select id from test_ids where key = 'peer'),
     'authenticated', 'authenticated', 'rekan.notif@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Rekan Notif',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Rekan Notif'),
     now(), now()
   ),
   (
@@ -95,22 +98,23 @@ values
     (select id from test_ids where key = 'outsider'),
     'authenticated', 'authenticated', 'luar.notif@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Orang Luar Notif',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_b')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_b')
     ),
+    jsonb_build_object('full_name', 'Orang Luar Notif'),
     now(), now()
   );
 
--- Setiap profil baru mendapat tujuh preferensi bawaan.
+-- Setiap profil baru mendapat lima belas preferensi bawaan.
 do $$
 begin
   if (
     select count(*) from public.notification_preferences
     where user_id in (select id from test_ids where key in ('admin', 'author', 'peer', 'outsider'))
-  ) <> 28 then
+  ) <> 60 then
     raise exception 'Preferensi bawaan tidak lengkap untuk profil uji.';
   end if;
 end $$;
@@ -214,7 +218,7 @@ begin
       and task_id = (select id from test_ids where key = 'task')
       and type = 'status_changed'
       and title = 'Rekan Notif mengubah status tugas'
-      and body = 'Tugas uji notifikasi (Belum mulai menjadi Dikerjakan)'
+      and body = 'Tugas uji notifikasi (Belum dikerjakan menjadi Sedang dikerjakan)'
   ) then
     raise exception 'Notifikasi perubahan status tidak sesuai.';
   end if;

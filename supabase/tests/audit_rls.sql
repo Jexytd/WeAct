@@ -71,12 +71,13 @@ values
     (select id from test_ids where key = 'admin'),
     'authenticated', 'authenticated', 'admin.audit@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Admin Audit',
-      'role', 'kepala_kantor',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'kepala_kantor',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Admin Audit'),
     now(), now()
   ),
   (
@@ -84,12 +85,13 @@ values
     (select id from test_ids where key = 'auditor_global'),
     'authenticated', 'authenticated', 'auditor.global@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Auditor Global',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Auditor Global'),
     now(), now()
   ),
   (
@@ -97,12 +99,13 @@ values
     (select id from test_ids where key = 'auditor_a'),
     'authenticated', 'authenticated', 'auditor.a@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Auditor Unit A',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Auditor Unit A'),
     now(), now()
   ),
   (
@@ -110,12 +113,13 @@ values
     (select id from test_ids where key = 'staff_a'),
     'authenticated', 'authenticated', 'staf.audit.a@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Staf Audit A',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Staf Audit A'),
     now(), now()
   ),
   (
@@ -123,12 +127,13 @@ values
     (select id from test_ids where key = 'staff_b'),
     'authenticated', 'authenticated', 'staf.audit.b@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Staf Audit B',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_b')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_b')
     ),
+    jsonb_build_object('full_name', 'Staf Audit B'),
     now(), now()
   );
 

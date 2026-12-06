@@ -80,12 +80,13 @@ values
     (select id from test_ids where key = 'admin'),
     'authenticated', 'authenticated', 'admin.dokumen@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Admin Dokumen',
-      'role', 'kepala_kantor',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'kepala_kantor',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Admin Dokumen'),
     now(), now()
   ),
   (
@@ -93,12 +94,13 @@ values
     (select id from test_ids where key = 'leader'),
     'authenticated', 'authenticated', 'pimpinan.dokumen@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Pimpinan A',
-      'role', 'kepala_bagian',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'kepala_bagian',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Pimpinan A'),
     now(), now()
   ),
   (
@@ -106,13 +108,14 @@ values
     (select id from test_ids where key = 'staff_a'),
     'authenticated', 'authenticated', 'staf.a.dokumen@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Staf A',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a'),
-      'position_id', (select id from test_ids where key = 'position_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a'),
+      'weact_position_id', (select id from test_ids where key = 'position_a')
     ),
+    jsonb_build_object('full_name', 'Staf A'),
     now(), now()
   ),
   (
@@ -120,12 +123,13 @@ values
     (select id from test_ids where key = 'peer_a'),
     'authenticated', 'authenticated', 'rekan.a.dokumen@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Rekan A',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Rekan A'),
     now(), now()
   ),
   (
@@ -133,12 +137,13 @@ values
     (select id from test_ids where key = 'staff_sub'),
     'authenticated', 'authenticated', 'staf.sub.dokumen@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Staf Sub',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a_sub')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a_sub')
     ),
+    jsonb_build_object('full_name', 'Staf Sub'),
     now(), now()
   ),
   (
@@ -146,12 +151,13 @@ values
     (select id from test_ids where key = 'staff_b'),
     'authenticated', 'authenticated', 'staf.b.dokumen@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Staf B',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_b')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_b')
     ),
+    jsonb_build_object('full_name', 'Staf B'),
     now(), now()
   ),
   (
@@ -159,16 +165,17 @@ values
     (select id from test_ids where key = 'pic'),
     'authenticated', 'authenticated', 'pelaksana.dokumen@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
     jsonb_build_object(
-      'full_name', 'Pelaksana Tugas',
-      'role', 'staf',
-      'unit_id', (select id from test_ids where key = 'unit_a')
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from test_ids where key = 'unit_a')
     ),
+    jsonb_build_object('full_name', 'Pelaksana Tugas'),
     now(), now()
   );
 
--- Tujuh profil uji mendapat delapan preferensi bawaan.
+-- Tujuh profil uji mendapat lima belas preferensi bawaan.
 do $$
 begin
   if (
@@ -177,7 +184,7 @@ begin
       select id from test_ids
       where key in ('admin', 'leader', 'staff_a', 'peer_a', 'staff_sub', 'staff_b', 'pic')
     )
-  ) <> 56 then
+  ) <> 105 then
     raise exception 'Preferensi bawaan dokumen tidak lengkap untuk profil uji.';
   end if;
 end $$;

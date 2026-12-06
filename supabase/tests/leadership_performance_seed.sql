@@ -95,12 +95,13 @@ select
   'perf' || lpad(g::text, 2, '0') || '@weact.test',
   '',
   now(),
-  '{"provider":"email","providers":["email"]}',
-  jsonb_build_object(
-    'full_name', 'Pegawai Performa ' || g,
-    'role', 'staf',
-    'unit_id', (select id from perf_units where n = ((g - 1) % 10) + 1)
-  ),
+    jsonb_build_object(
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'staf',
+      'weact_unit_id', (select id from perf_units where n = ((g - 1) % 10) + 1)
+    ),
+    jsonb_build_object('full_name', 'Pegawai Performa ' || g),
   now(),
   now()
 from generate_series(1, 12) as g;
