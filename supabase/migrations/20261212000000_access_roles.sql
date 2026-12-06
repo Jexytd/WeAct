@@ -254,7 +254,11 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Pengguna auth baru membawa role_id pada metadata bila tersedia
+-- Pengguna auth baru: peran/unit/jabatan hanya dari app_metadata.
+--
+-- raw_user_meta_data dapat diubah sendiri oleh pemilik akun, sehingga tidak
+-- boleh dipakai untuk otorisasi apa pun. Kunci weact_role_id hanya relevan
+-- untuk katalog peran; bila tidak ada, peran sistem dipilih dari weact_role.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.handle_new_user()
@@ -265,16 +269,32 @@ set search_path = ''
 as $$
 declare
   v_full_name text;
+  v_app jsonb := coalesce(new.raw_app_meta_data, '{}'::jsonb);
   v_role public.app_role := 'staf';
   v_role_id uuid;
   v_unit_id uuid;
   v_position_id uuid;
 begin
-  v_full_name := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'full_name', '')), '');
+  -- Nama tampilan: satu baris, tanpa spasi pinggir, maksimal 120 karakter.
+  v_full_name := nullif(
+    btrim(
+      regexp_replace(
+        coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+        '[\r\n\t]+',
+        ' ',
+        'g'
+      )
+    ),
+    ''
+  );
 
-  if new.raw_user_meta_data ? 'role' then
+  if v_full_name is not null then
+    v_full_name := left(v_full_name, 120);
+  end if;
+
+  if v_app ? 'weact_role' then
     begin
-      v_role := (new.raw_user_meta_data ->> 'role')::public.app_role;
+      v_role := (v_app ->> 'weact_role')::public.app_role;
     exception
       when invalid_text_representation then
         v_role := 'staf';
@@ -282,25 +302,43 @@ begin
   end if;
 
   begin
-    v_role_id := nullif(new.raw_user_meta_data ->> 'role_id', '')::uuid;
+    v_role_id := nullif(v_app ->> 'weact_role_id', '')::uuid;
   exception
     when invalid_text_representation then
       v_role_id := null;
   end;
 
+  if v_role_id is not null and not exists (
+    select 1 from public.roles r where r.id = v_role_id
+  ) then
+    v_role_id := null;
+  end if;
+
   begin
-    v_unit_id := nullif(new.raw_user_meta_data ->> 'unit_id', '')::uuid;
+    v_unit_id := nullif(v_app ->> 'weact_unit_id', '')::uuid;
   exception
     when invalid_text_representation then
       v_unit_id := null;
   end;
 
+  if v_unit_id is not null and not exists (
+    select 1 from public.units u where u.id = v_unit_id
+  ) then
+    v_unit_id := null;
+  end if;
+
   begin
-    v_position_id := nullif(new.raw_user_meta_data ->> 'position_id', '')::uuid;
+    v_position_id := nullif(v_app ->> 'weact_position_id', '')::uuid;
   exception
     when invalid_text_representation then
       v_position_id := null;
   end;
+
+  if v_position_id is not null and not exists (
+    select 1 from public.positions p where p.id = v_position_id
+  ) then
+    v_position_id := null;
+  end if;
 
   insert into public.profiles (
     id,
@@ -313,7 +351,7 @@ begin
   )
   values (
     new.id,
-    coalesce(v_full_name, split_part(new.email, '@', 1)),
+    left(coalesce(v_full_name, split_part(new.email, '@', 1)), 120),
     new.email,
     v_role,
     v_role_id,
@@ -364,6 +402,16 @@ create policy "roles_delete_admin"
   on public.roles for delete
   to authenticated
   using (public.is_admin() and not is_system);
+
+revoke all on public.roles from anon;
+
+-- Fungsi baru hanya dipakai sebagai trigger. Cabut EXECUTE PUBLIC/anon agar
+-- migrasi ini tidak membuka kembali jalur yang sudah ditutup hotfix.
+revoke execute on function public.sync_profile_role() from public, anon;
+revoke execute on function public.sync_role_base_profiles() from public, anon;
+revoke execute on function public.protect_system_roles() from public, anon;
+revoke execute on function public.protect_profile_fields() from public, anon;
+revoke execute on function public.handle_new_user() from public, anon;
 
 grant select on public.roles to authenticated, service_role;
 grant insert, update, delete on public.roles to authenticated;

@@ -15,7 +15,10 @@ import {
   type UserUpdateDraft,
 } from "@/lib/user";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
+import {
+  buildDisplayUserMetadata,
+  buildProvisioningAppMetadata,
+} from "@/lib/provisioning";
 
 type SupabaseError = { code?: string; message: string };
 
@@ -128,13 +131,13 @@ export async function createUser(
     email,
     password,
     email_confirm: true,
-    user_metadata: {
-      full_name,
+    user_metadata: buildDisplayUserMetadata(full_name),
+    app_metadata: buildProvisioningAppMetadata({
       role,
-      role_id: roleRow.id,
-      unit_id: unit_id ?? "",
-      position_id: position_id ?? "",
-    },
+      roleId: roleRow.id,
+      unitId: unit_id,
+      positionId: position_id,
+    }),
   });
 
   if (error || !created.user) {
@@ -205,15 +208,15 @@ export async function updateUser(
     return { ok: false, error: firstIssue(parsed.error) };
   }
 
-  const supabase = await createClient();
+  const admin = createAdminClient();
 
   const [roleResult, targetResult] = await Promise.all([
-    supabase
+    admin
       .from("roles")
       .select("id, base_role")
       .eq("id", parsed.data.role_id)
       .maybeSingle(),
-    supabase
+    admin
       .from("profiles")
       .select("id, role_id")
       .eq("id", userId)
@@ -247,7 +250,7 @@ export async function updateUser(
     return { ok: false, error: "Peran Anda sendiri tidak dapat diubah." };
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await admin
     .from("profiles")
     .update({
       full_name: parsed.data.full_name,
@@ -310,8 +313,7 @@ export async function setUserActive(
     }
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const { data, error } = await admin
     .from("profiles")
     .update({ is_active: active })
     .eq("id", userId)
