@@ -43,6 +43,7 @@ end;
 $$;
 
 drop trigger if exists tasks_log_status on public.tasks;
+drop trigger if exists tasks_set_completion on public.tasks;
 
 create trigger tasks_set_completion
   before insert or update of status on public.tasks
