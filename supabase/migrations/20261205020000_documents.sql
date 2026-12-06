@@ -636,9 +636,6 @@ grant execute on function public.can_view_document(uuid) to authenticated;
 grant execute on function public.can_upload_document(uuid) to authenticated;
 grant execute on function public.can_manage_document(uuid) to authenticated;
 grant execute on function public.can_user_view_document(uuid, uuid) to authenticated;
-grant execute on function public.can_view_doc_object(text) to authenticated;
-grant execute on function public.can_upload_doc_object(text) to authenticated;
-grant execute on function public.can_delete_doc_object(text) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Penyimpanan: bucket privat, unduhan hanya lewat signed URL
@@ -758,6 +755,10 @@ set search_path = ''
 as $$
   select public.is_admin() and public.can_view_doc_object(p_name);
 $$;
+
+grant execute on function public.can_view_doc_object(text) to authenticated;
+grant execute on function public.can_upload_doc_object(text) to authenticated;
+grant execute on function public.can_delete_doc_object(text) to authenticated;
 
 create policy "documents_storage_select_accessible"
   on storage.objects for select
