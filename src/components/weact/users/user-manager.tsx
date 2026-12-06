@@ -21,9 +21,9 @@ import {
   type OrgUnit,
 } from "@/lib/org";
 import {
-  ROLES,
   ROLE_LABELS,
   type AppRole,
+  type OrgRole,
 } from "@/lib/roles";
 import type { ManagedUser, TemporaryPassword } from "@/lib/user";
 import {
@@ -74,6 +74,7 @@ type UserManagerProps = {
   users: ManagedUser[];
   units: OrgUnit[];
   positions: OrgPosition[];
+  roles: OrgRole[];
   currentUserId: string;
 };
 
@@ -81,12 +82,13 @@ export function UserManager({
   users,
   units,
   positions,
+  roles,
   currentUserId,
 }: UserManagerProps) {
   const router = useRouter();
 
   const [query, setQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"all" | AppRole>("all");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
   const [unitFilterId, setUnitFilterId] = useState("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -114,7 +116,7 @@ export function UserManager({
     const needle = query.trim().toLowerCase();
 
     return users.filter((user) => {
-      if (roleFilter !== "all" && user.role !== roleFilter) return false;
+      if (roleFilter !== "all" && user.role_id !== roleFilter) return false;
 
       if (
         unitSubtree &&
@@ -263,9 +265,7 @@ export function UserManager({
 
           <Select
             value={roleFilter}
-            onValueChange={(value) =>
-              setRoleFilter(value as "all" | AppRole)
-            }
+            onValueChange={setRoleFilter}
           >
             <SelectTrigger
               aria-label="Saring peran"
@@ -275,9 +275,9 @@ export function UserManager({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Semua peran</SelectItem>
-              {ROLES.map((role) => (
-                <SelectItem key={role} value={role}>
-                  {ROLE_LABELS[role]}
+              {roles.map((role) => (
+                <SelectItem key={role.id} value={role.id}>
+                  {role.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -391,6 +391,7 @@ export function UserManager({
         onOpenChange={setCreateOpen}
         units={units}
         positions={positions}
+        roles={roles}
       />
 
       <UserEditDialog
@@ -399,6 +400,7 @@ export function UserManager({
         user={editTarget}
         units={units}
         positions={positions}
+        roles={roles}
         isSelf={editTarget?.id === currentUserId}
       />
 
@@ -589,7 +591,7 @@ function UserRow({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 md:hidden">
-        <RoleChip role={user.role} />
+        <RoleChip role={user.role} roleName={user.role_name} />
         <Meta user={user} />
         <ActiveChip active={user.is_active} />
       </div>
@@ -597,7 +599,7 @@ function UserRow({
       <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,0.65fr)_2.75rem] items-center gap-4 md:grid">
         <Identity user={user} />
         <div>
-          <RoleChip role={user.role} />
+          <RoleChip role={user.role} roleName={user.role_name} />
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm text-foreground">
@@ -651,10 +653,16 @@ function Meta({ user }: { user: ManagedUser }) {
   );
 }
 
-function RoleChip({ role }: { role: AppRole }) {
+function RoleChip({
+  role,
+  roleName,
+}: {
+  role: AppRole;
+  roleName: string | null;
+}) {
   return (
     <span className="inline-flex rounded-[3px] border border-border px-1.5 py-0.5 text-[11px] whitespace-nowrap text-muted-foreground">
-      {ROLE_LABELS[role]}
+      {roleName ?? ROLE_LABELS[role]}
     </span>
   );
 }

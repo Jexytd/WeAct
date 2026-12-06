@@ -22,6 +22,7 @@ export type OrgPerson = {
   id: string;
   full_name: string;
   role: AppRole;
+  role_id: string | null;
   unit_id: string | null;
   position_id: string | null;
 };

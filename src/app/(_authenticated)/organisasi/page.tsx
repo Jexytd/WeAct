@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Info, TriangleAlert } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
-import { canManageOrg } from "@/lib/roles";
+import {
+  canManageOrg,
+  canManageUsers,
+  type OrgRole,
+} from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgPerson, OrgPosition, OrgUnit } from "@/lib/org";
 import { PageHeader } from "@/components/weact/page-header";
@@ -36,7 +40,13 @@ export default async function OrganisasiPage({
     : params.tampilan;
   const view = requested === "bagan" ? "bagan" : "susunan";
 
-  const [unitsResult, positionsResult, peopleResult] = await Promise.all([
+  const [
+    unitsResult,
+    positionsResult,
+    peopleResult,
+    rolesResult,
+    roleUsageResult,
+  ] = await Promise.all([
     supabase
       .from("units")
       .select("id, name, short_name, parent_id, sort_order")
@@ -49,24 +59,40 @@ export default async function OrganisasiPage({
       .order("title"),
     supabase
       .from("profiles")
-      .select("id, full_name, role, unit_id, position_id")
+      .select("id, full_name, role, role_id, unit_id, position_id")
       .eq("is_active", true)
       .order("full_name"),
+    supabase
+      .from("roles")
+      .select("id, name, description, base_role, sort_order, is_system")
+      .order("sort_order")
+      .order("name"),
+    // Pemakaian peran mencakup akun nonaktif karena penghapusan peran juga
+    // menolak peran yang masih terpasang pada akun mana pun.
+    supabase.from("profiles").select("role_id"),
   ]);
 
-  if (unitsResult.error || positionsResult.error || peopleResult.error) {
+  if (
+    unitsResult.error ||
+    positionsResult.error ||
+    peopleResult.error ||
+    rolesResult.error ||
+    roleUsageResult.error
+  ) {
     console.error(
       "OrganisasiPage: failed to load organisation data",
       unitsResult.error?.message ??
         positionsResult.error?.message ??
-        peopleResult.error?.message,
+        peopleResult.error?.message ??
+        rolesResult.error?.message ??
+        roleUsageResult.error?.message,
     );
 
     return (
       <>
         <PageHeader
           title="Organisasi"
-          description="Susunan unit dan jabatan kantor."
+          description="Susunan unit, jabatan, dan peran kantor."
         />
         <EmptyState
           className="mt-6"
@@ -81,17 +107,24 @@ export default async function OrganisasiPage({
   const units: OrgUnit[] = unitsResult.data ?? [];
   const positions: OrgPosition[] = positionsResult.data ?? [];
   const people: OrgPerson[] = peopleResult.data ?? [];
+  const roles: OrgRole[] = rolesResult.data ?? [];
   const canEdit = canManageOrg(profile.role);
+  const canManageRoles = canManageUsers(profile.role);
+
+  const roleUsage = new Map<string, number>();
+  for (const row of roleUsageResult.data ?? []) {
+    roleUsage.set(row.role_id, (roleUsage.get(row.role_id) ?? 0) + 1);
+  }
 
   return (
     <>
       <PageHeader
         title="Organisasi"
-        description="Susunan unit dan jabatan kantor."
+        description="Susunan unit, jabatan, dan peran kantor."
         meta={
           <span>
-            {units.length} unit · {positions.length} jabatan · {people.length}{" "}
-            pegawai
+            {units.length} unit · {positions.length} jabatan · {roles.length}{" "}
+            peran · {people.length} pegawai
           </span>
         }
         actions={
@@ -126,19 +159,28 @@ export default async function OrganisasiPage({
       {!canEdit && view === "susunan" ? (
         <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
           <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-          Anda dapat melihat susunan organisasi. Perubahan hanya dapat dilakukan
-          oleh Kepala Kantor dan Wakil Kepala.
+          Anda dapat melihat susunan organisasi. Unit dan jabatan dapat diubah
+          oleh Kepala Kantor dan Wakil Kepala; peran akses hanya oleh Kepala
+          Kantor.
         </p>
       ) : null}
 
       {view === "bagan" ? (
-        <OrgChart units={units} positions={positions} people={people} />
+        <OrgChart
+          units={units}
+          positions={positions}
+          people={people}
+          roles={roles}
+        />
       ) : (
         <OrgManager
           units={units}
           positions={positions}
           people={people}
+          roles={roles}
+          roleUsage={roleUsage}
           canEdit={canEdit}
+          canManageRoles={canManageRoles}
         />
       )}
     </>

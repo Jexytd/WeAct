@@ -6,10 +6,6 @@ import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import { canManageUsers } from "@/lib/roles";
 import {
-  buildDisplayUserMetadata,
-  buildProvisioningAppMetadata,
-} from "@/lib/provisioning";
-import {
   userCreateSchema,
   userUpdateSchema,
   type UserCreateDraft,
@@ -19,6 +15,7 @@ import {
   type UserUpdateDraft,
 } from "@/lib/user";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 type SupabaseError = { code?: string; message: string };
 
@@ -58,7 +55,7 @@ function mappedAuthError(message: string) {
 
 function mappedProfileError(error: SupabaseError, fallback: string) {
   if (error.code === "23503") {
-    return "Unit atau jabatan tidak ditemukan.";
+    return "Unit, jabatan, atau peran tidak ditemukan.";
   }
 
   if (error.code === "23505") {
@@ -69,6 +66,10 @@ function mappedProfileError(error: SupabaseError, fallback: string) {
     error.message.includes("Minimal satu Kepala Kantor aktif harus tetap ada.")
   ) {
     return "Minimal satu Kepala Kantor aktif harus tetap ada.";
+  }
+
+  if (error.message.includes("Peran akses tidak ditemukan.")) {
+    return "Peran akses tidak ditemukan.";
   }
 
   return fallback;
@@ -104,18 +105,36 @@ export async function createUser(
 
   const admin = createAdminClient();
   const password = generatePassword();
-  const { full_name, email, role, unit_id, position_id } = parsed.data;
+  const { full_name, email, role_id, unit_id, position_id } = parsed.data;
+
+  const { data: roleRow, error: roleError } = await admin
+    .from("roles")
+    .select("id, base_role")
+    .eq("id", role_id)
+    .maybeSingle();
+
+  if (roleError) {
+    console.error("createUser role lookup failed", roleError.message);
+    return { ok: false, error: "Peran akses tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (!roleRow) {
+    return { ok: false, error: "Peran akses tidak ditemukan." };
+  }
+
+  const role = roleRow.base_role;
 
   const { data: created, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
-    user_metadata: buildDisplayUserMetadata(full_name),
-    app_metadata: buildProvisioningAppMetadata({
+    user_metadata: {
+      full_name,
       role,
-      unitId: unit_id,
-      positionId: position_id,
-    }),
+      role_id: roleRow.id,
+      unit_id: unit_id ?? "",
+      position_id: position_id ?? "",
+    },
   });
 
   if (error || !created.user) {
@@ -134,6 +153,7 @@ export async function createUser(
       full_name,
       email,
       role,
+      role_id: roleRow.id,
       unit_id,
       position_id,
       is_active: true,
@@ -185,19 +205,54 @@ export async function updateUser(
     return { ok: false, error: firstIssue(parsed.error) };
   }
 
+  const supabase = await createClient();
+
+  const [roleResult, targetResult] = await Promise.all([
+    supabase
+      .from("roles")
+      .select("id, base_role")
+      .eq("id", parsed.data.role_id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("id, role_id")
+      .eq("id", userId)
+      .maybeSingle(),
+  ]);
+
+  if (roleResult.error) {
+    console.error("updateUser role lookup failed", roleResult.error.message);
+    return { ok: false, error: "Peran akses tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (targetResult.error) {
+    console.error("updateUser target lookup failed", targetResult.error.message);
+    return { ok: false, error: "Pengguna tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (!roleResult.data) {
+    return { ok: false, error: "Peran akses tidak ditemukan." };
+  }
+
+  const target = targetResult.data;
+
+  if (!target) {
+    return { ok: false, error: "Pengguna tidak ditemukan." };
+  }
+
   if (
     userId === access.profile.id &&
-    parsed.data.role !== access.profile.role
+    parsed.data.role_id !== target.role_id
   ) {
     return { ok: false, error: "Peran Anda sendiri tidak dapat diubah." };
   }
 
-  const admin = createAdminClient();
-  const { data, error } = await admin
+  const { data, error } = await supabase
     .from("profiles")
     .update({
       full_name: parsed.data.full_name,
-      role: parsed.data.role,
+      role: roleResult.data.base_role,
+      role_id: roleResult.data.id,
       unit_id: parsed.data.unit_id,
       position_id: parsed.data.position_id,
     })
@@ -255,7 +310,8 @@ export async function setUserActive(
     }
   }
 
-  const { data, error } = await admin
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from("profiles")
     .update({ is_active: active })
     .eq("id", userId)

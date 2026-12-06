@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Database } from "@/lib/database.types";
 
 export type AppRole = Database["public"]["Enums"]["app_role"];
@@ -30,6 +31,51 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
   ketua_tim: "Memimpin tim kerja dan membagi tugas kepada anggotanya.",
   staf: "Mengerjakan tugas yang diberikan dan dapat menjadi kolaborator.",
 };
+
+/** Peran akses yang tampil di Organisasi dan Pengguna. */
+export type OrgRole = {
+  id: string;
+  name: string;
+  description: string | null;
+  base_role: AppRole;
+  sort_order: number;
+  is_system: boolean;
+};
+
+export const roleDraftSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Nama peran wajib diisi.")
+    .max(60, "Nama peran maksimal 60 karakter."),
+  description: z
+    .string()
+    .trim()
+    .max(200, "Deskripsi maksimal 200 karakter."),
+  base_role: z.enum(ROLES as [AppRole, ...AppRole[]]),
+  sort_order: z
+    .number({ error: "Urutan harus berupa angka." })
+    .int("Urutan harus bilangan bulat.")
+    .min(0, "Urutan tidak boleh negatif.")
+    .max(9999, "Urutan maksimal 9999."),
+});
+
+export type RoleDraft = z.infer<typeof roleDraftSchema>;
+
+export const EMPTY_ROLE_DRAFT: RoleDraft = {
+  name: "",
+  description: "",
+  base_role: "staf",
+  sort_order: 0,
+};
+
+/** Label peran buatan, dengan label sistem sebagai cadangan. */
+export function displayRoleName(
+  role: Pick<OrgRole, "name"> | null | undefined,
+  fallback: AppRole,
+) {
+  return role?.name ?? ROLE_LABELS[fallback];
+}
 
 export const STATUSES: TaskStatus[] = [
   "todo",

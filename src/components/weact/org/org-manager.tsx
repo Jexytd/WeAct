@@ -8,6 +8,7 @@ import {
   Network,
   Pencil,
   Plus,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,8 +19,10 @@ import {
   type OrgPosition,
   type OrgUnit,
 } from "@/lib/org";
+import { ROLE_LABELS, type OrgRole } from "@/lib/roles";
 import {
   deletePosition,
+  deleteRole,
   deleteUnit,
 } from "@/app/(_authenticated)/organisasi/actions";
 import { Button } from "@/components/ui/button";
@@ -43,12 +46,16 @@ import {
 import { EmptyState } from "@/components/weact/empty-state";
 import { UnitFormDialog } from "@/components/weact/org/unit-form-dialog";
 import { PositionFormDialog } from "@/components/weact/org/position-form-dialog";
+import { RoleFormDialog } from "@/components/weact/org/role-form-dialog";
 
 type OrgManagerProps = {
   units: OrgUnit[];
   positions: OrgPosition[];
   people: OrgPerson[];
+  roles: OrgRole[];
+  roleUsage: Map<string, number>;
   canEdit: boolean;
+  canManageRoles: boolean;
 };
 
 type UnitDialogState = { unit?: OrgUnit; parentId: string | null };
@@ -56,9 +63,10 @@ type PositionDialogState = {
   position?: OrgPosition;
   parentId: string | null;
 };
+type RoleDialogState = { role?: OrgRole };
 
 type DeleteTarget = {
-  kind: "unit" | "position";
+  kind: "unit" | "position" | "role";
   id: string;
   name: string;
 };
@@ -110,7 +118,10 @@ export function OrgManager({
   units,
   positions,
   people,
+  roles,
+  roleUsage,
   canEdit,
+  canManageRoles,
 }: OrgManagerProps) {
   const router = useRouter();
 
@@ -119,6 +130,8 @@ export function OrgManager({
   const [positionDialog, setPositionDialog] =
     useState<PositionDialogState | null>(null);
   const [positionDialogOpen, setPositionDialogOpen] = useState(false);
+  const [roleDialog, setRoleDialog] = useState<RoleDialogState | null>(null);
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -171,6 +184,11 @@ export function OrgManager({
     setPositionDialogOpen(true);
   }
 
+  function openRoleDialog(state: RoleDialogState) {
+    setRoleDialog(state);
+    setRoleDialogOpen(true);
+  }
+
   function askDelete(target: DeleteTarget) {
     setDeleteError(null);
     setDeleteTarget(target);
@@ -185,7 +203,9 @@ export function OrgManager({
     const result =
       deleteTarget.kind === "unit"
         ? await deleteUnit(deleteTarget.id)
-        : await deletePosition(deleteTarget.id);
+        : deleteTarget.kind === "position"
+          ? await deletePosition(deleteTarget.id)
+          : await deleteRole(deleteTarget.id);
 
     setDeleting(false);
 
@@ -195,14 +215,18 @@ export function OrgManager({
     }
 
     toast.success(
-      deleteTarget.kind === "unit" ? "Unit dihapus." : "Jabatan dihapus.",
+      deleteTarget.kind === "unit"
+        ? "Unit dihapus."
+        : deleteTarget.kind === "position"
+          ? "Jabatan dihapus."
+          : "Peran dihapus.",
     );
     setDeleteTarget(null);
     router.refresh();
   }
 
   return (
-    <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+    <div className="mt-6 grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_minmax(0,0.9fr)]">
       <section className="overflow-hidden rounded-lg border border-border bg-card">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5">
           <div>
@@ -350,6 +374,77 @@ export function OrgManager({
         )}
       </section>
 
+      <section className="overflow-hidden rounded-lg border border-border bg-card lg:col-span-2 xl:col-span-1">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5">
+          <div>
+            <h2 className="font-heading text-lg leading-snug font-semibold">
+              Peran akses
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Label peran dan level akses yang menyertainya.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground tnum">
+              {roles.length} peran
+            </span>
+            {canManageRoles ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 md:h-8"
+                onClick={() => openRoleDialog({})}
+              >
+                <Plus aria-hidden="true" />
+                Tambah
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
+        {!canManageRoles ? (
+          <p className="border-b border-border/70 px-4 py-2 text-xs text-muted-foreground">
+            Hanya Kepala Kantor yang dapat mengubah peran akses.
+          </p>
+        ) : null}
+
+        {roles.length > 0 ? (
+          <ul className="divide-y divide-border/70">
+            {roles.map((role) => (
+              <RoleRow
+                key={role.id}
+                role={role}
+                usage={roleUsage.get(role.id) ?? 0}
+                canEdit={canManageRoles}
+                onEdit={() => openRoleDialog({ role })}
+                onDelete={() =>
+                  askDelete({ kind: "role", id: role.id, name: role.name })
+                }
+              />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            className="rounded-none border-0 bg-transparent py-10"
+            icon={<ShieldCheck className="size-5" aria-hidden="true" />}
+            title="Belum ada peran"
+            description="Tambahkan peran akses pertama agar dapat dipilih pada akun pengguna."
+            action={
+              canManageRoles ? (
+                <Button
+                  type="button"
+                  className="h-11 md:h-9"
+                  onClick={() => openRoleDialog({})}
+                >
+                  <Plus aria-hidden="true" />
+                  Tambah peran
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
+      </section>
+
       <UnitFormDialog
         open={unitDialogOpen}
         onOpenChange={setUnitDialogOpen}
@@ -367,6 +462,12 @@ export function OrgManager({
         defaultParentId={positionDialog?.parentId ?? null}
       />
 
+      <RoleFormDialog
+        open={roleDialogOpen}
+        onOpenChange={setRoleDialogOpen}
+        role={roleDialog?.role}
+      />
+
       <AlertDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
@@ -378,13 +479,20 @@ export function OrgManager({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="font-heading text-lg">
-              Hapus {deleteTarget?.kind === "unit" ? "unit" : "jabatan"}{" "}
+              Hapus{" "}
+              {deleteTarget?.kind === "unit"
+                ? "unit"
+                : deleteTarget?.kind === "position"
+                  ? "jabatan"
+                  : "peran"}{" "}
               &ldquo;{deleteTarget?.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.kind === "unit"
                 ? "Unit hanya dapat dihapus bila tidak memiliki sub-unit, jabatan, tugas, atau pegawai."
-                : "Jabatan hanya dapat dihapus bila tidak memiliki bawahan atau pegawai."}
+                : deleteTarget?.kind === "position"
+                  ? "Jabatan hanya dapat dihapus bila tidak memiliki bawahan atau pegawai."
+                  : "Peran hanya dapat dihapus bila bukan peran sistem dan belum dipakai pengguna."}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -553,6 +661,74 @@ function PositionBranch({
             />
           ))}
         </ul>
+      ) : null}
+    </li>
+  );
+}
+
+function RoleRow({
+  role,
+  usage,
+  canEdit,
+  onEdit,
+  onDelete,
+}: {
+  role: OrgRole;
+  usage: number;
+  canEdit: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <li className="flex items-start justify-between gap-2 px-3 py-2.5 hover:bg-muted/40">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm font-medium break-words text-foreground">
+            {role.name}
+          </span>
+          <span className="rounded-[3px] border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+            {ROLE_LABELS[role.base_role]}
+          </span>
+          {role.is_system ? (
+            <span className="inline-flex items-center gap-1 rounded-[3px] bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+              <ShieldCheck className="size-3" aria-hidden="true" />
+              Sistem
+            </span>
+          ) : null}
+        </div>
+        <p className="mt-0.5 text-xs break-words text-muted-foreground">
+          {role.description ?? "Tanpa deskripsi"} · {usage} pengguna
+        </p>
+      </div>
+      {canEdit ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 text-muted-foreground md:size-8"
+              aria-label={`Aksi untuk ${role.name}`}
+            >
+              <MoreHorizontal aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem onSelect={onEdit}>
+              <Pencil aria-hidden="true" />
+              Ubah
+            </DropdownMenuItem>
+            {role.is_system ? null : (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                  <Trash2 aria-hidden="true" />
+                  Hapus
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
     </li>
   );

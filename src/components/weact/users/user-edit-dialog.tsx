@@ -17,7 +17,7 @@ import {
   type OrgPosition,
   type OrgUnit,
 } from "@/lib/org";
-import { ROLES, ROLE_LABELS } from "@/lib/roles";
+import { type OrgRole } from "@/lib/roles";
 import { updateUser } from "@/app/(_authenticated)/pengguna/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +44,7 @@ type UserEditDialogProps = {
   user: ManagedUser | null;
   units: OrgUnit[];
   positions: OrgPosition[];
+  roles: OrgRole[];
   isSelf: boolean;
 };
 
@@ -53,6 +54,7 @@ export function UserEditDialog({
   user,
   units,
   positions,
+  roles,
   isSelf,
 }: UserEditDialogProps) {
   const router = useRouter();
@@ -78,13 +80,18 @@ export function UserEditDialog({
       user
         ? {
             full_name: user.full_name,
-            role: user.role,
+            role_id:
+              user.role_id ??
+              roles.find(
+                (role) => role.is_system && role.base_role === user.role,
+              )?.id ??
+              "",
             unit_id: user.unit_id,
             position_id: user.position_id,
           }
         : EMPTY_USER_UPDATE,
     );
-  }, [open, user, reset]);
+  }, [open, user, roles, reset]);
 
   function closeDialog() {
     setServerError(null);
@@ -177,7 +184,7 @@ export function UserEditDialog({
               <Label htmlFor="edit-user-role">Peran</Label>
               <Controller
                 control={control}
-                name="role"
+                name="role_id"
                 render={({ field }) => (
                   <Select
                     value={field.value}
@@ -188,19 +195,23 @@ export function UserEditDialog({
                       id="edit-user-role"
                       className="h-11 w-full md:h-8"
                     >
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih peran" />
                     </SelectTrigger>
                     <SelectContent>
-                      {ROLES.map((role) => (
-                        <SelectItem key={role} value={role}>
-                          {ROLE_LABELS[role]}
+                      {roles.map((role) => (
+                        <SelectItem key={role.id} value={role.id}>
+                          {role.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 )}
               />
-              {isSelf ? (
+              {errors.role_id ? (
+                <p className="text-xs text-destructive">
+                  {errors.role_id.message}
+                </p>
+              ) : isSelf ? (
                 <p className="text-xs text-muted-foreground">
                   Peran sendiri tidak dapat diubah dari sini.
                 </p>

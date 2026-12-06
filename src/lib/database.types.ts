@@ -1388,6 +1388,7 @@ export type Database = {
           is_active: boolean
           position_id: string | null
           role: Database["public"]["Enums"]["app_role"]
+          role_id: string
           unit_id: string | null
           updated_at: string
         }
@@ -1400,6 +1401,7 @@ export type Database = {
           is_active?: boolean
           position_id?: string | null
           role?: Database["public"]["Enums"]["app_role"]
+          role_id?: string
           unit_id?: string | null
           updated_at?: string
         }
@@ -1411,6 +1413,7 @@ export type Database = {
           is_active?: boolean
           position_id?: string | null
           role?: Database["public"]["Enums"]["app_role"]
+          role_id?: string
           unit_id?: string | null
           updated_at?: string
         }
@@ -1420,6 +1423,13 @@ export type Database = {
             columns: ["position_id"]
             isOneToOne: false
             referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
             referencedColumns: ["id"]
           },
           {
@@ -1551,6 +1561,40 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      roles: {
+        Row: {
+          base_role: Database["public"]["Enums"]["app_role"]
+          created_at: string
+          description: string | null
+          id: string
+          is_system: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_role: Database["public"]["Enums"]["app_role"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          base_role?: Database["public"]["Enums"]["app_role"]
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_system?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       task_activity: {
         Row: {

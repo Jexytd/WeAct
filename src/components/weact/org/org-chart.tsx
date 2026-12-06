@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Briefcase } from "lucide-react";
-import { ROLE_LABELS } from "@/lib/roles";
+import { ROLE_LABELS, type OrgRole } from "@/lib/roles";
 import {
   buildPositionTree,
   type OrgPerson,
@@ -14,11 +14,13 @@ type OrgChartProps = {
   units: OrgUnit[];
   positions: OrgPosition[];
   people: OrgPerson[];
+  roles: OrgRole[];
 };
 
-export function OrgChart({ units, positions, people }: OrgChartProps) {
+export function OrgChart({ units, positions, people, roles }: OrgChartProps) {
   const tree = buildPositionTree(positions);
   const unitNames = new Map(units.map((unit) => [unit.id, unit.name]));
+  const roleNames = new Map(roles.map((role) => [role.id, role.name]));
   const holders = new Map<string, OrgPerson[]>();
 
   for (const person of people) {
@@ -53,6 +55,7 @@ export function OrgChart({ units, positions, people }: OrgChartProps) {
                 node={node}
                 depth={0}
                 unitNames={unitNames}
+                roleNames={roleNames}
                 holders={holders}
               />
             ))}
@@ -79,11 +82,13 @@ function ChartBranch({
   node,
   depth,
   unitNames,
+  roleNames,
   holders,
 }: {
   node: ReturnType<typeof buildPositionTree>[number];
   depth: number;
   unitNames: Map<string, string>;
+  roleNames: Map<string, string>;
   holders: Map<string, OrgPerson[]>;
 }) {
   const people = holders.get(node.id) ?? [];
@@ -117,7 +122,10 @@ function ChartBranch({
                 </span>
                 <span className="text-muted-foreground">
                   {" "}
-                  · {ROLE_LABELS[person.role]}
+                  ·{" "}
+                  {(person.role_id
+                    ? roleNames.get(person.role_id)
+                    : undefined) ?? ROLE_LABELS[person.role]}
                 </span>
               </li>
             ))}
@@ -135,6 +143,7 @@ function ChartBranch({
               node={child}
               depth={depth + 1}
               unitNames={unitNames}
+              roleNames={roleNames}
               holders={holders}
             />
           ))}

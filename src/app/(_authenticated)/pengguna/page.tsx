@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldX, TriangleAlert } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
-import { canManageUsers } from "@/lib/roles";
+import { canManageUsers, type OrgRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import type { ManagedUser } from "@/lib/user";
 import type { OrgPosition, OrgUnit } from "@/lib/org";
@@ -42,32 +42,44 @@ export default async function PenggunaPage() {
 
   const supabase = await createClient();
 
-  const [profilesResult, unitsResult, positionsResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select(
-        "id, full_name, email, role, unit_id, position_id, is_active",
-      )
-      .order("is_active", { ascending: false })
-      .order("full_name"),
-    supabase
-      .from("units")
-      .select("id, name, short_name, parent_id, sort_order")
-      .order("sort_order")
-      .order("name"),
-    supabase
-      .from("positions")
-      .select("id, title, unit_id, parent_id, sort_order")
-      .order("sort_order")
-      .order("title"),
-  ]);
+  const [profilesResult, unitsResult, positionsResult, rolesResult] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "id, full_name, email, role, role_id, unit_id, position_id, is_active",
+        )
+        .order("is_active", { ascending: false })
+        .order("full_name"),
+      supabase
+        .from("units")
+        .select("id, name, short_name, parent_id, sort_order")
+        .order("sort_order")
+        .order("name"),
+      supabase
+        .from("positions")
+        .select("id, title, unit_id, parent_id, sort_order")
+        .order("sort_order")
+        .order("title"),
+      supabase
+        .from("roles")
+        .select("id, name, description, base_role, sort_order, is_system")
+        .order("sort_order")
+        .order("name"),
+    ]);
 
-  if (profilesResult.error || unitsResult.error || positionsResult.error) {
+  if (
+    profilesResult.error ||
+    unitsResult.error ||
+    positionsResult.error ||
+    rolesResult.error
+  ) {
     console.error(
       "PenggunaPage: failed to load user data",
       profilesResult.error?.message ??
         unitsResult.error?.message ??
-        positionsResult.error?.message,
+        positionsResult.error?.message ??
+        rolesResult.error?.message,
     );
 
     return (
@@ -88,16 +100,20 @@ export default async function PenggunaPage() {
 
   const units: OrgUnit[] = unitsResult.data ?? [];
   const positions: OrgPosition[] = positionsResult.data ?? [];
+  const roles: OrgRole[] = rolesResult.data ?? [];
   const unitNames = new Map(units.map((unit) => [unit.id, unit.name]));
   const positionTitles = new Map(
     positions.map((position) => [position.id, position.title]),
   );
+  const roleNames = new Map(roles.map((role) => [role.id, role.name]));
 
   const users: ManagedUser[] = (profilesResult.data ?? []).map((row) => ({
     id: row.id,
     full_name: row.full_name,
     email: row.email,
     role: row.role,
+    role_id: row.role_id,
+    role_name: row.role_id ? (roleNames.get(row.role_id) ?? null) : null,
     unit_id: row.unit_id,
     position_id: row.position_id,
     is_active: row.is_active,
@@ -125,6 +141,7 @@ export default async function PenggunaPage() {
         users={users}
         units={units}
         positions={positions}
+        roles={roles}
         currentUserId={profile.id}
       />
     </>

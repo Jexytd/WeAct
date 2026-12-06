@@ -9,7 +9,12 @@ import {
   type PositionDraft,
   type UnitDraft,
 } from "@/lib/org";
-import { canManageOrg } from "@/lib/roles";
+import {
+  canManageOrg,
+  canManageUsers,
+  roleDraftSchema,
+  type RoleDraft,
+} from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 type SupabaseError = { code?: string; message: string };
@@ -20,17 +25,23 @@ function firstIssue(error: { issues: { message: string }[] }) {
 
 function mappedError(
   error: SupabaseError,
-  context: "unit" | "position",
+  context: "unit" | "position" | "role",
   fallback: string,
 ) {
   if (error.code === "23505") {
-    return context === "unit"
-      ? "Nama unit sudah dipakai pada induk yang sama."
-      : "Data jabatan sudah ada.";
+    if (context === "unit") {
+      return "Nama unit sudah dipakai pada induk yang sama.";
+    }
+    if (context === "role") {
+      return "Nama peran sudah dipakai.";
+    }
+    return "Data jabatan sudah ada.";
   }
 
   if (error.code === "23503") {
-    return "Data masih dipakai oleh bagian lain.";
+    return context === "role"
+      ? "Peran masih dipakai oleh pengguna."
+      : "Data masih dipakai oleh bagian lain.";
   }
 
   const known = [
@@ -38,6 +49,11 @@ function mappedError(
     "Induk unit tidak boleh berasal dari turunan unit ini.",
     "Jabatan tidak boleh menjadi atasan dirinya sendiri.",
     "Atasan jabatan tidak boleh berasal dari bawahan jabatan ini.",
+    "Peran sistem tidak dapat dihapus.",
+    "Nama dan level akses peran sistem tidak dapat diubah.",
+    "Peran buatan tidak dapat dijadikan peran sistem.",
+    "Peran akses tidak ditemukan.",
+    "Minimal satu Kepala Kantor aktif harus tetap ada.",
   ].find((message) => error.message.includes(message));
 
   return known ?? fallback;
@@ -50,6 +66,19 @@ async function guard() {
     return {
       profile: null,
       error: "Anda tidak berwenang mengubah struktur organisasi.",
+    } as const;
+  }
+
+  return { profile, error: null } as const;
+}
+
+async function roleGuard() {
+  const profile = await requireProfile();
+
+  if (!canManageUsers(profile.role)) {
+    return {
+      profile: null,
+      error: "Hanya Kepala Kantor yang dapat mengelola peran akses.",
     } as const;
   }
 
@@ -374,5 +403,160 @@ export async function deletePosition(id: string): Promise<OrgResult> {
   }
 
   revalidatePath("/organisasi");
+  return { ok: true };
+}
+
+export async function createRole(draft: RoleDraft): Promise<OrgResult> {
+  const access = await roleGuard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  const parsed = roleDraftSchema.safeParse(draft);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("roles").insert({
+    name: parsed.data.name,
+    description: parsed.data.description || null,
+    base_role: parsed.data.base_role,
+    sort_order: parsed.data.sort_order,
+    is_system: false,
+  });
+
+  if (error) {
+    console.error("createRole failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(error, "role", "Peran gagal disimpan. Coba lagi."),
+    };
+  }
+
+  revalidatePath("/organisasi");
+  revalidatePath("/pengguna");
+  return { ok: true };
+}
+
+export async function updateRole(
+  id: string,
+  draft: RoleDraft,
+): Promise<OrgResult> {
+  const access = await roleGuard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  const parsed = roleDraftSchema.safeParse(draft);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  const supabase = await createClient();
+  const { data: existing, error: readError } = await supabase
+    .from("roles")
+    .select("id, name, base_role, is_system")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (readError) {
+    console.error("updateRole read failed", readError.message);
+    return { ok: false, error: "Peran tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (!existing) {
+    return { ok: false, error: "Peran tidak ditemukan." };
+  }
+
+  if (
+    existing.is_system &&
+    (parsed.data.name !== existing.name ||
+      parsed.data.base_role !== existing.base_role)
+  ) {
+    return {
+      ok: false,
+      error: "Nama dan level akses peran sistem tidak dapat diubah.",
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("roles")
+    .update({
+      name: parsed.data.name,
+      description: parsed.data.description || null,
+      base_role: parsed.data.base_role,
+      sort_order: parsed.data.sort_order,
+    })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("updateRole failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(error, "role", "Peran gagal diperbarui. Coba lagi."),
+    };
+  }
+
+  if (!data) {
+    return { ok: false, error: "Peran tidak ditemukan." };
+  }
+
+  revalidatePath("/organisasi");
+  revalidatePath("/pengguna");
+  return { ok: true };
+}
+
+export async function deleteRole(id: string): Promise<OrgResult> {
+  const access = await roleGuard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  const supabase = await createClient();
+  const { data: existing, error: readError } = await supabase
+    .from("roles")
+    .select("id, name, is_system")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (readError) {
+    console.error("deleteRole read failed", readError.message);
+    return { ok: false, error: "Peran tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (!existing) {
+    return { ok: false, error: "Peran tidak ditemukan." };
+  }
+
+  if (existing.is_system) {
+    return { ok: false, error: "Peran sistem tidak dapat dihapus." };
+  }
+
+  const { count, error: usageError } = await supabase
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("role_id", id);
+
+  if (usageError) {
+    console.error("deleteRole precheck failed", usageError.message);
+    return { ok: false, error: "Peran tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if ((count ?? 0) > 0) {
+    return {
+      ok: false,
+      error: `Peran masih dipakai oleh ${count} pengguna.`,
+    };
+  }
+
+  const { error } = await supabase.from("roles").delete().eq("id", id);
+
+  if (error) {
+    console.error("deleteRole failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(error, "role", "Peran gagal dihapus. Coba lagi."),
+    };
+  }
+
+  revalidatePath("/organisasi");
+  revalidatePath("/pengguna");
   return { ok: true };
 }

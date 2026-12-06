@@ -18,7 +18,7 @@ import {
   type OrgPosition,
   type OrgUnit,
 } from "@/lib/org";
-import { ROLES, ROLE_LABELS } from "@/lib/roles";
+import { type OrgRole } from "@/lib/roles";
 import { createUser } from "@/app/(_authenticated)/pengguna/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +44,7 @@ type UserCreateDialogProps = {
   onOpenChange: (open: boolean) => void;
   units: OrgUnit[];
   positions: OrgPosition[];
+  roles: OrgRole[];
 };
 
 export function UserCreateDialog({
@@ -51,6 +52,7 @@ export function UserCreateDialog({
   onOpenChange,
   units,
   positions,
+  roles,
 }: UserCreateDialogProps) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -71,8 +73,14 @@ export function UserCreateDialog({
 
   useEffect(() => {
     if (!open) return;
-    reset(EMPTY_USER_CREATE);
-  }, [open, reset]);
+
+    const defaultRoleId =
+      roles.find((role) => role.is_system && role.base_role === "staf")?.id ??
+      roles[0]?.id ??
+      "";
+
+    reset({ ...EMPTY_USER_CREATE, role_id: defaultRoleId });
+  }, [open, roles, reset]);
 
   const unitOptions = flattenUnits(units);
   const positionOptions = flattenPositions(positions);
@@ -258,7 +266,7 @@ export function UserCreateDialog({
                 <Label htmlFor="new-user-role">Peran</Label>
                 <Controller
                   control={control}
-                  name="role"
+                  name="role_id"
                   render={({ field }) => (
                     <Select
                       value={field.value}
@@ -268,18 +276,27 @@ export function UserCreateDialog({
                         id="new-user-role"
                         className="h-11 w-full md:h-8"
                       >
-                        <SelectValue />
+                        <SelectValue placeholder="Pilih peran" />
                       </SelectTrigger>
                       <SelectContent>
-                        {ROLES.map((role) => (
-                          <SelectItem key={role} value={role}>
-                            {ROLE_LABELS[role]}
+                        {roles.map((role) => (
+                          <SelectItem key={role.id} value={role.id}>
+                            {role.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   )}
                 />
+                {errors.role_id ? (
+                  <p className="text-xs text-destructive">
+                    {errors.role_id.message}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Hak akses mengikuti level dasar peran yang dipilih.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
