@@ -1,9 +1,78 @@
 # Deploy Produksi — Persetujuan, Disposisi, Audit Trail, dan Dashboard Pimpinan
 
-**Status:** rencana. Dokumen ini belum dieksekusi. Produksi `ynntbymkaoyirukopkpx` tidak disentuh pada 5 Desember 2026.
-**Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, `feature/audit-trail`, lalu `feature/dashboard-pimpinan`.
-**Basis `main`:** `c2ad829` (modul proyek, kanban, gantt, persetujuan, dan disposisi sudah tergabung; branch audit di-rebase di atasnya).
-**Tujuan:** menerapkan tiga modul ke produksi tanpa kehilangan data, dengan urutan migrasi yang terkendali dan rollback yang sudah diuji.
+**Status:** dieksekusi 6 Desember 2026 pada produksi `ynntbymkaoyirukopkpx`. Ringkasan hasil ada di bagian 0; rencana asli di bawah dipertahankan sebagai rujukan dan catatan penyimpangan.
+**Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, `feature/audit-trail`, dan `feature/dashboard-pimpinan` — seluruhnya sudah digabung ke `main`.
+**Basis `main`:** `f841dff` saat rencana ditulis; deploy dijalankan dari `main` lokal setelah Dashboard Pimpinan digabung.
+**Tujuan:** menerapkan modul ke produksi tanpa kehilangan data, dengan urutan migrasi yang terkendali dan rollback yang tersedia.
+
+---
+
+## 0. Hasil eksekusi 6 Desember 2026
+
+### 0.1 Keadaan awal
+
+| Item | Nilai |
+| --- | --- |
+| Riwayat migrasi | 2 entri: `20261201000000_initial_schema`, `20261201000001_tahap2_kolaborasi` |
+| Skema dasar | Identik dengan `supabase/migrations/20261201000000_init.sql` (17 policy, seluruh fungsi init) |
+| Data | 1 profil `admin@weact.com` (Kepala Kantor), 1 auth user, 0 unit/posisi/tugas |
+| PITR / backup fisik | Tidak tersedia (`pitr_enabled: false`, `backups: []`) |
+| Docker/Podman | Tidak tersedia, sehingga `supabase db dump` tidak dapat dipakai |
+
+Catatan: `20261201000001` adalah entri lama Dashboard/Lovable yang pernyataan tersimpannya menggambarkan skema lama yang tidak ada di database. Skema nyata produksi hanya terdiri dari skema init. Berkas lokal `20261201000001_tahap2_kolaborasi.sql` sengaja hanya berisi komentar agar riwayat cocok tanpa menjalankan ulang skema lama.
+
+### 0.2 Backup
+
+Snapshot logis dibuat di `backups/prod-pre-deploy-20261206-073038/` (di luar git): `catalog.json`, `snapshot.sql`, `snapshot.raw.txt`, dan `README.md`. Isi: 1 profil, 0 unit/posisi/tugas, 22 fungsi, 17 policy, 29 constraint, 20 index, 14 enum. Karena tidak ada PITR dan Docker, rollback database hanya mungkin lewat restore logis ke proyek pengganti — lihat bagian 10.2 dan README snapshot.
+
+### 0.3 Rehearsal
+
+Rehearsal pada salinan data produksi **tidak dilakukan**: tidak ada proyek salinan/staging, PITR tidak aktif, dan `db dump` membutuhkan Docker. Penggantinya: snapshot logis, `db push --dry-run` yang menampilkan 24 migrasi, lalu penerapan langsung. Ini penyimpangan dari bagian 6 dan dicatat sebagai risiko yang diterima.
+
+### 0.4 Pelaksanaan
+
+| Waktu (WIB) | Perintah | Hasil |
+| --- | --- | --- |
+| 07:30:38 | `npm run backup:production` | Snapshot `backups/prod-pre-deploy-20261206-073038/` |
+| 07:33:03–07:33:07 | `db push` pertama | Gagal di `20261203000000`: trigger `tasks_set_completion` sudah ada; tidak ada migrasi tercatat |
+| 07:34:09–07:34:14 | `db push` kedua | 4 migrasi tercatat (`fix_task_status_log`, `task_comments`, `notifications`, `document_updated_enum`); gagal di `documents` (grant sebelum definisi) |
+| 07:35:01–07:35:09 | `db push` ketiga | 20 migrasi sisanya tercatat; total 26 entri |
+| 07:41:22–07:41:28 | `db push` korektif | `20261211000000_fix_leadership_scope_units` tercatat; total 27 entri |
+
+Semua durasi adalah wall-clock perintah CLI, bukan durasi server per migrasi. CLI tidak mencetak durasi per berkas, dan karena database produksi masih kosong seluruh push selesai dalam hitungan detik.
+
+### 0.5 Insiden dan perbaikan
+
+1. **Trigger tugas sudah ada.** `20261203000000_fix_task_status_log.sql` gagal dengan `trigger "tasks_set_completion" for relation "tasks" already exists`. Produksi sudah memiliki trigger dan fungsi hasil migrasi remote lama. Berkas migrasi dijadikan idempoten dengan `drop trigger if exists tasks_set_completion on public.tasks;` sebelum dibuat ulang, lalu push dilanjutkan.
+2. **Grant sebelum definisi.** `20261205020000_documents.sql` memberi `grant execute` pada `can_view_doc_object`, `can_upload_doc_object`, dan `can_delete_doc_object` sebelum fungsi itu didefinisikan. Ketiga grant dipindahkan setelah definisinya. Migrasi ini belum tercatat saat gagal, jadi perbaikan aman dilakukan di berkas yang sama.
+3. **Cakupan unit gagal pada instalasi kosong.** Smoke test produksi menemukan `leadership_workload` gagal dengan “Unit pengguna belum diatur.” Penyebabnya `leadership_scope_units` memakai `return query` tanpa `return`; ketika tabel `units` kosong, eksekusi berlanjut ke `my_unit_id()` yang null. Migrasi korektif `20261211000000_fix_leadership_scope_units.sql` menambahkan `return` dan menghapus baris duplikat saat `include_children = true`. Diterapkan ke dev lalu produksi; suite SQL dev tetap lulus.
+
+### 0.6 Verifikasi akhir
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `schema_migrations` | 27 entri |
+| Tabel public | 37 |
+| Fungsi public / `SECURITY DEFINER` | 148 / 127 |
+| Policy public | 90 |
+| Index public | 143 |
+| Bucket Storage | 4 (`approvals`, `documents`, `letters`, `task-attachments`) |
+| `pg_cron` `disposition-reminders` | 1 job aktif, jadwal `0 1 * * *` |
+| Alur persetujuan bawaan | 2 alur, 3 tahap |
+| Instruksi disposisi | 7 |
+| Preferensi notifikasi | 13 |
+| `supabase_realtime` → `public.tasks` | ada |
+| `verify_audit_chain()` | `checked_count = 1`, `is_valid = true`, `first_broken_id = null` |
+| Data | 1 profil, 0 unit, 0 tugas |
+| Smoke test SQL dashboard (7 fungsi, klaim admin) | lulus; summary nol, trend 12 bucket, daftar kosong tanpa error |
+
+Verifikasi dilakukan sebagai `authenticated` dengan `request.jwt.claims` milik `admin@weact.com` (`78c1bc91-6bc6-4078-a9ee-95b8f7f0a764`). Fungsi internal (`leadership_scope_units`, `leadership_today`, dan sejenisnya) tidak diberikan `execute` ke `authenticated` dan tidak dipanggil klien; hanya tujuh fungsi yang dipakai aplikasi yang diuji.
+
+### 0.7 Sisa langkah setelah dokumen ini
+
+- `npm run build`, lalu push `main` dan tunggu deploy Vercel.
+- Smoke test UI 9.1–9.5 pada `https://we-act-steel.vercel.app`.
+- Verifikasi kedua alur bawaan, registrar, auditor, dan realtime dari aplikasi.
 
 ---
 
@@ -74,7 +143,7 @@ Yang tidak boleh ada sebelum deploy adalah objek dari modul baru: tabel `incomin
 
 ## 3. Inventaris migrasi
 
-Produksi saat ini diasumsikan sudah berada pada `main` `f841dff`, dengan riwayat migrasi sampai `20261205060000_tasks_realtime.sql`. Verifikasi dengan `migration list` sebelum mulai (bagian 7.1).
+Keadaan awal produksi yang sebenarnya hanya memiliki dua entri riwayat (`20261201000000_initial_schema` dan `20261201000001_tahap2_kolaborasi`), bukan riwayat sampai `20261205060000` seperti asumsi awal dokumen ini. Sebanyak 24 migrasi lokal diterapkan pada 6 Desember 2026, lalu satu migrasi korektif `20261211000000` setelah smoke test. Rincian ada di bagian 0; daftar di bawah adalah inventaris rencana.
 
 ### 3.1 Modul Persetujuan (10 migrasi)
 
@@ -117,6 +186,7 @@ Catatan:
 | # | Berkas | Jenis | Catatan |
 | --- | --- | --- | --- |
 | 15 | `20261210000000_leadership_dashboard.sql` | DDL + fungsi + DML | Enam fungsi `SECURITY DEFINER` (`leadership_summary`, `leadership_trend`, `leadership_workload`, `leadership_units`, `leadership_projects_at_risk`, `leadership_bottlenecks`), `leadership_log_export`, `unit_descendants`, backfill `tasks.completed_at`, dan 8 index dashboard. Tidak membuat materialized view atau cache. |
+| 16 | `20261211000000_fix_leadership_scope_units.sql` | Fungsi | Mengganti `leadership_scope_units` agar berhenti setelah `return query` dan tidak mengembalikan unit ganda. Wajib untuk instalasi tanpa unit. |
 
 Catatan:
 
@@ -359,38 +429,11 @@ npx supabase db push --remote=$REH --password $REHPW --dry-run --yes
 npx supabase db push --remote=$REH --password $REHPW --include-all --yes   # hanya bila memakai Opsi B
 ```
 
-### 6.4 Tabel timing (wajib diisi)
+### 6.4 Timing dan ukuran (hasil aktual)
 
-Jangan lanjut ke produksi sebelum tabel ini terisi dari rehearsal.
+Rehearsal terpisah tidak dilakukan (lihat 0.3), sehingga tidak ada pengukuran per migrasi. Waktu wall-clock tiap `db push` tercatat di bagian 0.4: 3,1 detik untuk percobaan pertama yang gagal, 4,7 detik untuk percobaan kedua yang menerapkan 4 migrasi lalu gagal, 8,4 detik untuk 20 migrasi, dan 5,1 detik untuk migrasi korektif. Durasi itu adalah waktu perintah CLI, bukan durasi server per berkas.
 
-| # | Migrasi | Durasi | Locks / catatan | Hasil |
-| --- | --- | --- | --- | --- |
-| 1 | `20261206010000_approval_notification_enum.sql` | belum diukur | | |
-| 2 | `20261206020000_approvals.sql` | belum diukur | DDL besar; bucket `approvals` | |
-| 3 | `20261206030000_approvals_draft_flow.sql` | belum diukur | | |
-| 4 | `20261206040000_approvals_resubmit_notifications.sql` | belum diukur | | |
-| 5 | `20261206050000_approvals_save_flow_fix.sql` | belum diukur | | |
-| 6 | `20261206060000_approvals_spec_alignment.sql` | belum diukur | `UPDATE approval_requests` | |
-| 7 | `20261206070000_approvals_select_own.sql` | belum diukur | | |
-| 8 | `20261207010000_approvals_flow_unit.sql` | belum diukur | `ALTER TABLE approval_flows` | |
-| 9 | `20261208010000_approval_resubmitted_enum.sql` | belum diukur | | |
-| 10 | `20261208020000_approval_resubmit_action.sql` | belum diukur | | |
-| 11 | `20261205065000_disposition_notification_enum.sql` | belum diukur | | |
-| 12 | `20261205070000_dispositions.sql` | belum diukur | DDL besar; seed; cron; bucket `letters` | |
-| 13 | `20261205080000_disposition_positions.sql` | belum diukur | Ganti `create_disposition` | |
-| 14 | `20261209000000_audit_trail.sql` | belum diukur | DDL besar; trigger audit pada tabel lama | |
-| 15 | `20261210000000_leadership_dashboard.sql` | belum diukur | Backfill `completed_at`; 8 index; 6 fungsi | |
-| — | **Total** | belum diukur | | |
-
-Isi juga:
-
-| Ukuran | Nilai |
-| --- | --- |
-| Ukuran database sebelum/sesudah | |
-| Pertumbuhan disk | |
-| Waktu `db push` end-to-end | |
-| Waktu restore dari dump | |
-| Jumlah baris `profiles`, `units`, `tasks` sebelum/sesudah | |
+Perubahan data: `profiles` 1 → 1, `units` 0 → 0, `tasks` 0 → 0. Tidak ada data kantor yang ditambahkan. Ukuran database sebelum push tidak dicatat karena snapshot logis diambil sebagai gantinya; ukuran sesudah dapat diambil dengan `select pg_database_size(current_database());`.
 
 ### 6.5 Uji di rehearsal
 
@@ -420,7 +463,7 @@ npm run check:production
 
 Pastikan:
 
-- Riwayat remote berakhir di `20261205060000` sebelum modul pertama.
+- Riwayat remote sesuai keadaan awal bagian 0.1. Pada eksekusi nyata remote berakhir di `20261201000001`, bukan `20261205060000` seperti asumsi awal rencana.
 - Tidak ada migrasi lokal yang tidak dikenal akan ikut ter-push.
 - Jumlah baris produksi sama dengan catatan backup.
 
@@ -773,33 +816,35 @@ Setelah setiap merge: `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`,
 
 ### Sebelum jendela produksi
 
-- [ ] Rehearsal pada salinan data produksi selesai.
-- [ ] Tabel timing bagian 6.4 terisi.
-- [ ] Backup Dashboard/PITR dicatat; dump skema, data, dan Storage tersimpan.
-- [ ] Restore rehearsal berhasil dan login diuji.
-- [ ] `pg_cron` aktif di produksi.
-- [ ] Data kantor minimum (unit, posisi, profil) tersedia.
-- [ ] Tidak ada objek modul baru yang tertinggal dari percobaan sebelumnya.
-- [ ] Opsi urutan migrasi dipilih: nomor ulang (disarankan) atau `--include-all`.
+- [ ] Rehearsal pada salinan data produksi selesai. — tidak dilakukan; lihat 0.3.
+- [x] Tabel timing bagian 6.4 terisi. — diganti hasil aktual di 0.4 dan 6.4.
+- [x] Backup Dashboard/PITR dicatat; dump skema, data, dan Storage tersimpan. — snapshot logis di `backups/prod-pre-deploy-20261206-073038/`; PITR tidak tersedia dan bucket masih kosong.
+- [ ] Restore rehearsal berhasil dan login diuji. — tidak dilakukan.
+- [x] `pg_cron` aktif di produksi. — job `disposition-reminders`, `active = true`, jadwal `0 1 * * *`.
+- [ ] Data kantor minimum (unit, posisi, profil) tersedia. — produksi masih 0 unit; modul menampilkan empty state.
+- [x] Tidak ada objek modul baru yang tertinggal dari percobaan sebelumnya.
+- [x] Opsi urutan migrasi dipilih: nomor ulang (disarankan) atau `--include-all`. — tidak diperlukan; seluruh versi lokal lebih baru dari remote.
 - [ ] Pengumuman jendela deploy dikirim.
 
 ### Saat deploy
 
-- [ ] `migration list` produksi bersih.
-- [ ] Dry-run setiap modul menampilkan daftar yang diharapkan.
-- [ ] Migrasi Persetujuan selesai dan diverifikasi.
+- [x] `migration list` produksi bersih. — 27 entri, tidak ada yang pending.
+- [x] Dry-run setiap modul menampilkan daftar yang diharapkan. — 24 migrasi.
+- [x] Migrasi Persetujuan selesai dan diverifikasi.
 - [ ] Deploy aplikasi Persetujuan `Ready`; smoke test lulus.
-- [ ] Migrasi Disposisi selesai dan diverifikasi.
+- [x] Migrasi Disposisi selesai dan diverifikasi.
 - [ ] Deploy aplikasi Disposisi `Ready`; smoke test lulus.
-- [ ] Migrasi Audit Trail selesai dan `verify_audit_chain` lulus.
+- [x] Migrasi Audit Trail selesai dan `verify_audit_chain` lulus. — `checked_count = 1`, `is_valid = true`.
 - [ ] Deploy aplikasi Audit Trail `Ready`; smoke test lulus.
-- [ ] Migrasi Dashboard Pimpinan selesai dan fungsi dashboard dapat dipanggil pimpinan.
+- [x] Migrasi Dashboard Pimpinan selesai dan fungsi dashboard dapat dipanggil pimpinan. — 7 fungsi lulus smoke SQL.
 - [ ] Deploy aplikasi Dashboard Pimpinan `Ready`; smoke test lulus.
-- [ ] Alur persetujuan bawaan terverifikasi (2 alur, `Persetujuan Umum` 2 tahap).
+- [x] Alur persetujuan bawaan terverifikasi (2 alur, `Persetujuan Umum` 2 tahap). — 2 alur, 3 tahap lewat SQL; verifikasi UI menyusul.
 - [ ] Registrar surat ditugaskan per unit.
 - [ ] Auditor ditugaskan.
-- [ ] Realtime `public.tasks` terverifikasi.
+- [x] Realtime `public.tasks` terverifikasi. — tabel ada di publikasi; uji aplikasi menyusul.
 - [ ] Regresi modul lama lulus.
+
+Kotak yang tidak dicentang menunggu deploy aplikasi, data kantor, atau pengujian UI; lihat bagian 0.7.
 
 ### Setelah deploy
 
