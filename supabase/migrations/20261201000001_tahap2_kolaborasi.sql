@@ -1,0 +1,15 @@
+-- Catatan riwayat produksi.
+--
+-- Versi 20261201000001 tercatat di riwayat produksi sebagai migrasi lama dari
+-- Dashboard/Lovable. Pernyataan yang tersimpan di riwayatnya menggambarkan
+-- skema lama (projects, task_comments, notifications, documents) yang TIDAK
+-- ada di basis data produksi sebenarnya.
+--
+-- Skema dasar produksi yang nyata identik dengan 20261201000000_init.sql
+-- (termasuk task_collaborators dan trigger tugas yang sudah diperbaiki).
+-- Modul dari migrasi lama itu dibuat ulang oleh migrasi lokal berikutnya
+-- (20261203010000 ke atas) dengan skema yang berlaku sekarang.
+--
+-- Berkas ini sengaja tidak berisi DDL. Fungsinya hanya menyelaraskan riwayat
+-- agar `supabase db push` tidak berhenti karena versi remote yang tidak
+-- dikenal, tanpa menjalankan ulang skema lama.
