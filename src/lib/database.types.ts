@@ -2239,6 +2239,130 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_auditor: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_leader: { Args: Record<PropertyKey, never>; Returns: boolean }
+      leadership_bottlenecks: {
+        Args: {
+          p_include_children: boolean
+          p_period_end: string
+          p_period_start: string
+          p_unit_id: string | null
+        }
+        Returns: {
+          context: string
+          is_sensitive: boolean
+          item_count: number
+          kind: string
+          name: string
+          oldest_days: number
+          ref_id: string
+          subject: string | null
+        }[]
+      }
+      leadership_log_export: {
+        Args: {
+          p_include_children: boolean
+          p_period_end: string
+          p_period_start: string
+          p_section: string
+          p_unit_id: string | null
+        }
+        Returns: number
+      }
+      leadership_projects_at_risk: {
+        Args: {
+          p_include_children: boolean
+          p_period_end: string
+          p_period_start: string
+          p_unit_id: string | null
+        }
+        Returns: {
+          code: string
+          due_date: string
+          elapsed_percent: number
+          lead_name: string | null
+          name: string
+          progress_percent: number
+          project_id: string
+          reason: string
+          remaining_days: number
+          unit_id: string
+          unit_name: string | null
+        }[]
+      }
+      leadership_summary: {
+        Args: {
+          p_include_children: boolean
+          p_period_end: string
+          p_period_start: string
+          p_unit_id: string | null
+        }
+        Returns: {
+          active_tasks: number
+          completed_period: number
+          completion_data_since: string | null
+          done_missing_completion: number
+          on_time_period: number
+          on_time_rate: number | null
+          overdue_dispositions: number
+          overdue_tasks: number
+          pending_approvals: number
+          prev_completed: number
+          prev_on_time: number
+          prev_on_time_rate: number | null
+          projects_active: number
+          projects_at_risk: number
+        }[]
+      }
+      leadership_trend: {
+        Args: {
+          p_include_children: boolean
+          p_period_end: string
+          p_period_start: string
+          p_unit_id: string | null
+        }
+        Returns: {
+          bucket_start: string
+          completed: number
+          on_time: number
+        }[]
+      }
+      leadership_units: {
+        Args: {
+          p_include_children: boolean
+          p_period_end: string
+          p_period_start: string
+          p_unit_id: string | null
+        }
+        Returns: {
+          active_tasks: number
+          completed_period: number
+          on_time_period: number
+          on_time_rate: number | null
+          overdue_dispositions: number
+          overdue_tasks: number
+          pending_approvals: number
+          projects_at_risk: number
+          unit_id: string
+          unit_name: string
+        }[]
+      }
+      leadership_workload: {
+        Args: {
+          p_include_children: boolean
+          p_period_end: string
+          p_period_start: string
+          p_unit_id: string | null
+        }
+        Returns: {
+          active_tasks: number
+          due_7d: number
+          full_name: string
+          open_dispositions: number
+          overdue_tasks: number
+          position_name: string | null
+          profile_id: string
+          role: Database["public"]["Enums"]["app_role"]
+        }[]
+      }
       is_letter_participant: { Args: { p_letter: string }; Returns: boolean }
       is_letter_registrar: { Args: { p_unit: string }; Returns: boolean }
       is_project_member: {

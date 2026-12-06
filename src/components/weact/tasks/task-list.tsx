@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Eye,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/roles";
 import {
   PRIORITY_ORDER,
+  type TaskDrilldown,
   type TaskEditSource,
   type TaskListRow,
   type TaskPersonOption,
@@ -36,6 +37,7 @@ import {
   daysUntil,
   formatShortDate,
   isOverdue,
+  jakartaDate,
 } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +62,13 @@ import { StatusBadge } from "@/components/weact/status-badge";
 import { TaskDeleteDialog } from "@/components/weact/tasks/task-delete-dialog";
 import { TaskFormDialog } from "@/components/weact/tasks/task-form-dialog";
 
-type StatusFilter = "all" | TaskStatus | "overdue";
+type StatusFilter =
+  | "all"
+  | TaskStatus
+  | "active"
+  | "overdue"
+  | "completed-period"
+  | "on-time";
 type ScopeFilter = "all" | "mine" | "main";
 
 type TaskListProps = {
@@ -72,8 +80,14 @@ type TaskListProps = {
   assignablePeople: TaskPersonOption[];
   currentUserId: string;
   defaultUnitId: string | null;
+  initialFilters: TaskDrilldown;
   canCreate: boolean;
 };
+
+function initialStatusFilter(value: TaskDrilldown["status"]): StatusFilter {
+  if (value === "all") return "all";
+  return value;
+}
 
 const STATUS_CHIPS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "Semua status" },
@@ -123,25 +137,53 @@ export function TaskList({
   assignablePeople,
   currentUserId,
   defaultUnitId,
+  initialFilters,
   canCreate,
 }: TaskListProps) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<ScopeFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
+    initialStatusFilter(initialFilters.status),
+  );
   const [priorityFilter, setPriorityFilter] = useState<"all" | TaskPriority>(
     "all",
   );
-  const [unitFilterId, setUnitFilterId] = useState("all");
-  const [assigneeFilterId, setAssigneeFilterId] = useState("all");
+  const [unitFilterId, setUnitFilterId] = useState(
+    initialFilters.unitId &&
+      units.some((unit) => unit.id === initialFilters.unitId)
+      ? initialFilters.unitId
+      : "all",
+  );
+  const [assigneeFilterId, setAssigneeFilterId] = useState(
+    initialFilters.assigneeId &&
+      people.some((person) => person.id === initialFilters.assigneeId)
+      ? initialFilters.assigneeId
+      : "all",
+  );
   const [projectFilterId, setProjectFilterId] = useState("all");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TaskListRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TaskListRow | null>(null);
 
-  const unitSubtree = useMemo(
-    () => (unitFilterId === "all" ? null : subtreeIds(units, unitFilterId)),
-    [units, unitFilterId],
+  const unitSubtree = useMemo(() => {
+    if (unitFilterId === "all") return null;
+    if (!initialFilters.includeChildren) return new Set([unitFilterId]);
+    return subtreeIds(units, unitFilterId);
+  }, [units, unitFilterId, initialFilters.includeChildren]);
+
+  const periodFrom = initialFilters.from;
+  const periodTo = initialFilters.to;
+
+  const completedInPeriod = useCallback(
+    (task: TaskListRow) => {
+      if (task.status !== "done" || !task.completed_at) return false;
+      const day = jakartaDate(task.completed_at);
+      if (periodFrom && day < periodFrom) return false;
+      if (periodTo && day > periodTo) return false;
+      return true;
+    },
+    [periodFrom, periodTo],
   );
 
   const projectFilterOptions = useMemo(() => {
@@ -230,20 +272,53 @@ export function TaskList({
       cancelled: 0,
     };
     let overdue = 0;
+    let active = 0;
+    let completedPeriod = 0;
+    let onTime = 0;
 
     for (const task of scoped) {
       byStatus[task.status] += 1;
       if (isOverdue(task.due_date, task.status)) overdue += 1;
+      if (task.status === "todo" || task.status === "in_progress") active += 1;
+      if (completedInPeriod(task)) {
+        completedPeriod += 1;
+        if (
+          task.completed_at &&
+          jakartaDate(task.completed_at) <= task.due_date
+        ) {
+          onTime += 1;
+        }
+      }
     }
 
-    return { byStatus, overdue, all: scoped.length };
-  }, [scoped]);
+    return {
+      byStatus,
+      overdue,
+      active,
+      completedPeriod,
+      onTime,
+      all: scoped.length,
+    };
+  }, [scoped, completedInPeriod]);
 
   const filtered = useMemo(() => {
     const rows = scoped.filter((task) => {
       if (statusFilter === "all") return true;
       if (statusFilter === "overdue") {
         return isOverdue(task.due_date, task.status);
+      }
+      if (statusFilter === "active") {
+        return task.status === "todo" || task.status === "in_progress";
+      }
+      if (statusFilter === "completed-period") {
+        return completedInPeriod(task);
+      }
+      if (statusFilter === "on-time") {
+        return (
+          completedInPeriod(task) &&
+          task.completed_at !== null &&
+          jakartaDate(task.completed_at) <= task.due_date
+        );
       }
       return task.status === statusFilter;
     });
@@ -258,13 +333,32 @@ export function TaskList({
 
       return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
     });
-  }, [scoped, statusFilter]);
+  }, [scoped, statusFilter, completedInPeriod]);
 
   function statusCount(value: StatusFilter) {
     if (value === "all") return counts.all;
     if (value === "overdue") return counts.overdue;
+    if (value === "active") return counts.active;
+    if (value === "completed-period") return counts.completedPeriod;
+    if (value === "on-time") return counts.onTime;
     return counts.byStatus[value];
   }
+
+  const statusChips = useMemo(() => {
+    const chips = [...STATUS_CHIPS];
+
+    if (statusFilter === "active") {
+      chips.unshift({ value: "active", label: "Tugas aktif" });
+    }
+    if (statusFilter === "completed-period") {
+      chips.push({ value: "completed-period", label: "Selesai di periode" });
+    }
+    if (statusFilter === "on-time") {
+      chips.push({ value: "on-time", label: "Tepat waktu" });
+    }
+
+    return chips;
+  }, [statusFilter]);
 
   function resetFilters() {
     setQuery("");
@@ -299,6 +393,20 @@ export function TaskList({
             </Button>
           ) : null}
         </div>
+
+        {initialFilters.status !== "all" ||
+        initialFilters.unitId ||
+        initialFilters.assigneeId ? (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>Disaring dari Dashboard Pimpinan.</span>
+            <Link
+              href="/tugas"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Hapus saringan
+            </Link>
+          </p>
+        ) : null}
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,0.9fr))]">
           <div className="relative">
@@ -413,7 +521,7 @@ export function TaskList({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {STATUS_CHIPS.map((chip) => {
+          {statusChips.map((chip) => {
             const active = statusFilter === chip.value;
             const count = statusCount(chip.value);
 

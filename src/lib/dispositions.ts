@@ -174,6 +174,7 @@ export function parseDispositionFilters(
     from: datePattern.test(firstParam(params.from)) ? firstParam(params.from) : "",
     to: datePattern.test(firstParam(params.to)) ? firstParam(params.to) : "",
     showDone: firstParam(params.show) === "done",
+    overdue: firstParam(params.lewat) === "1",
   };
 }
 
@@ -415,6 +416,8 @@ export type DispositionListFilters = {
   from: string;
   to: string;
   showDone: boolean;
+  /** Hanya disposisi yang belum selesai dan sudah lewat tenggat. */
+  overdue: boolean;
 };
 
 // ---------------------------------------------------------------------------

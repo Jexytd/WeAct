@@ -387,6 +387,19 @@ html:root {
   margin: 14mm;
 }
 
+/* Dashboard Pimpinan memakai halaman bernama agar orientasi landscape hanya
+   berlaku untuk halaman itu, bukan seluruh aplikasi. */
+@page pimpinan {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  .print-pimpinan {
+    page: pimpinan;
+  }
+}
+
 @media print {
   html,
   body {

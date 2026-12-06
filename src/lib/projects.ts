@@ -633,3 +633,34 @@ export async function commitBoardMove<T extends BoardTask>(
 
   return { ok: true, tasks: placement.tasks, position: placement.position };
 }
+
+// ---------------------------------------------------------------------------
+// Drill-down dari Dashboard Pimpinan
+// ---------------------------------------------------------------------------
+
+export type ProjectDrilldown = {
+  unitId: string | null;
+  includeChildren: boolean;
+  atRisk: boolean;
+};
+
+const DRILLDOWN_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function drilldownValue(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ?? "";
+}
+
+/** Membaca saringan daftar proyek yang dipakai tautan drill-down dashboard. */
+export function parseProjectDrilldown(
+  params: Record<string, string | string[] | undefined>,
+): ProjectDrilldown {
+  const rawUnit = drilldownValue(params.unit);
+
+  return {
+    unitId: DRILLDOWN_UUID_PATTERN.test(rawUnit) ? rawUnit : null,
+    includeChildren: drilldownValue(params.sub) !== "0",
+    atRisk: drilldownValue(params.risiko) === "1",
+  };
+}

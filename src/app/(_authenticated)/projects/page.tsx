@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { loadProjectsPage } from "@/lib/projects.server";
+import { parseProjectDrilldown } from "@/lib/projects";
 import { PageHeader } from "@/components/weact/page-header";
 import { EmptyState } from "@/components/weact/empty-state";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,13 @@ export const metadata: Metadata = {
   title: "Proyek",
 };
 
-export default async function ProjectsPage() {
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function ProjectsPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const drilldown = parseProjectDrilldown(params);
   const data = await loadProjectsPage();
 
   if (!data) {
@@ -60,6 +67,7 @@ export default async function ProjectsPage() {
         canCreate={data.canCreate}
         currentUserId={data.currentUserId}
         defaultUnitId={data.defaultUnitId}
+        initialFilters={drilldown}
       />
     </>
   );

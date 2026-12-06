@@ -10,10 +10,13 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { subtreeIds } from "@/lib/tree";
+import { projectRiskState } from "@/lib/leadership";
 import {
   PROJECT_STATUSES,
   PROJECT_STATUS_LABELS,
   isProjectOverdue,
+  type ProjectDrilldown,
   type ProjectListItem,
   type ProjectPersonOption,
   type ProjectStatus,
@@ -44,6 +47,7 @@ type ProjectListProps = {
   canCreate: boolean;
   currentUserId: string;
   defaultUnitId: string | null;
+  initialFilters: ProjectDrilldown;
 };
 
 function periodLabel(project: ProjectListItem) {
@@ -57,15 +61,28 @@ export function ProjectList({
   canCreate,
   currentUserId,
   defaultUnitId,
+  initialFilters,
 }: ProjectListProps) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<ScopeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | ProjectStatus>(
     "all",
   );
-  const [unitFilterId, setUnitFilterId] = useState("all");
+  const [unitFilterId, setUnitFilterId] = useState(
+    initialFilters.unitId &&
+      units.some((unit) => unit.id === initialFilters.unitId)
+      ? initialFilters.unitId
+      : "all",
+  );
+  const [atRiskOnly, setAtRiskOnly] = useState(initialFilters.atRisk);
   const [showArchived, setShowArchived] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+
+  const unitScope = useMemo(() => {
+    if (unitFilterId === "all") return null;
+    if (!initialFilters.includeChildren) return new Set([unitFilterId]);
+    return subtreeIds(units, unitFilterId);
+  }, [units, unitFilterId, initialFilters.includeChildren]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -76,8 +93,17 @@ export function ProjectList({
       if (statusFilter !== "all" && project.status !== statusFilter) {
         return false;
       }
-      if (unitFilterId !== "all" && project.unit_id !== unitFilterId) {
+      if (unitScope && !unitScope.has(project.unit_id)) {
         return false;
+      }
+      if (atRiskOnly) {
+        const risk = projectRiskState({
+          status: project.status,
+          start_date: project.start_date,
+          due_date: project.due_date,
+          progress_percent: project.progress.percent,
+        });
+        if (!risk.atRisk) return false;
       }
 
       if (needle) {
@@ -95,7 +121,7 @@ export function ProjectList({
 
       return true;
     });
-  }, [projects, showArchived, scope, statusFilter, unitFilterId, query]);
+  }, [projects, showArchived, scope, statusFilter, unitScope, atRiskOnly, query]);
 
   const archivedCount = projects.filter(
     (project) => project.archived_at !== null,
@@ -110,6 +136,7 @@ export function ProjectList({
     setScope("all");
     setStatusFilter("all");
     setUnitFilterId("all");
+    setAtRiskOnly(false);
     setShowArchived(false);
   }
 
@@ -136,6 +163,21 @@ export function ProjectList({
             </Button>
           ) : null}
         </div>
+
+        {initialFilters.unitId || initialFilters.atRisk ? (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>
+              Disaring dari Dashboard Pimpinan
+              {atRiskOnly ? " (proyek berisiko)" : ""}.
+            </span>
+            <Link
+              href="/projects"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Hapus saringan
+            </Link>
+          </p>
+        ) : null}
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto]">
           <div className="relative">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
+  BarChart3,
   CalendarDays,
   ChevronDown,
   ClipboardCheck,
@@ -23,6 +24,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import {
   ROLE_LABELS,
   canManageUsers,
+  isLeader,
   type AppRole,
 } from "@/lib/roles";
 import { InitialAvatar } from "@/components/weact/initial-avatar";
@@ -62,6 +64,15 @@ type NavItem = {
 function navItems(role: AppRole, isAuditor: boolean): NavItem[] {
   const items: NavItem[] = [
     { href: "/kalender", label: "Kalender", icon: CalendarDays },
+    ...(isLeader(role)
+      ? [
+          {
+            href: "/pimpinan",
+            label: "Dashboard Pimpinan",
+            icon: BarChart3,
+          } satisfies NavItem,
+        ]
+      : []),
     { href: "/tugas", label: "Tugas", icon: ListChecks },
     { href: "/projects", label: "Proyek", icon: FolderKanban },
     { href: "/approvals", label: "Persetujuan", icon: ClipboardCheck },
@@ -217,7 +228,7 @@ export function AppShell({
 
   return (
     <div className="min-h-svh">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground lg:flex print:hidden">
         <div className="px-5 pt-6 pb-5">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -256,8 +267,8 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm lg:hidden">
+      <div className="lg:pl-60 print:pl-0">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-sm lg:hidden print:hidden">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button
@@ -315,7 +326,7 @@ export function AppShell({
           ) : null}
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:max-w-none print:px-0 print:py-0">
           {children}
         </main>
       </div>

@@ -20,7 +20,7 @@ import {
   type ApprovalPreviewStep,
   type ApprovalSubjectOption,
   type ApprovalSubjectType,
-  type ApprovalUnitOption,
+  type ApprovalUnitOption as BaseApprovalUnitOption,
 } from "@/lib/approvals";
 
 type Client = SupabaseClient<Database>;
@@ -64,8 +64,13 @@ function joined<T>(value: T | T[] | null): T | null {
   return value;
 }
 
+export type ApprovalUnitOption = BaseApprovalUnitOption & {
+  parent_id: string | null;
+};
+
 export type ApprovalsPageData = {
   rows: ApprovalListItem[];
+  units: ApprovalUnitOption[];
   visibleUnitIds: string[];
   canViewUnit: boolean;
   isAdmin: boolean;
@@ -83,7 +88,7 @@ export async function loadApprovalsPage(): Promise<ApprovalsPageData | null> {
       .select(REQUEST_LIST_SELECT)
       .order("created_at", { ascending: false })
       .limit(300),
-    supabase.from("units").select("id, parent_id"),
+    supabase.from("units").select("id, name, parent_id").order("name"),
   ]);
 
   if (requestsResult.error || unitsResult.error) {
@@ -146,6 +151,7 @@ export async function loadApprovalsPage(): Promise<ApprovalsPageData | null> {
 
   return {
     rows,
+    units: unitsResult.data ?? [],
     visibleUnitIds,
     canViewUnit: isLeader(profile.role),
     isAdmin: profile.role === "kepala_kantor",

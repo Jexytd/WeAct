@@ -60,19 +60,26 @@ export function todayInputValue() {
   return format(new Date(), "yyyy-MM-dd");
 }
 
+/** Tanggal kalender Asia/Jakarta dalam format yyyy-MM-dd. */
+export function jakartaDate(value: string | Date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(typeof value === "string" ? new Date(value) : value);
+}
+
 export function isOverdue(dueDate: string, status: string) {
   if (status === "done" || status === "cancelled") return false;
-  const due = toDate(dueDate);
-  if (!due) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return due < today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return false;
+  return dueDate < jakartaDate();
 }
 
 export function daysUntil(dueDate: string) {
   const due = toDate(dueDate);
   if (!due) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = toDate(jakartaDate());
+  if (!today) return null;
   return Math.round((due.getTime() - today.getTime()) / 86_400_000);
 }

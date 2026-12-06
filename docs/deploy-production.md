@@ -1,7 +1,7 @@
-# Deploy Produksi — Persetujuan, Disposisi, dan Audit Trail
+# Deploy Produksi — Persetujuan, Disposisi, Audit Trail, dan Dashboard Pimpinan
 
 **Status:** rencana. Dokumen ini belum dieksekusi. Produksi `ynntbymkaoyirukopkpx` tidak disentuh pada 5 Desember 2026.
-**Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, lalu `feature/audit-trail`.
+**Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, `feature/audit-trail`, lalu `feature/dashboard-pimpinan`.
 **Basis `main`:** `c2ad829` (modul proyek, kanban, gantt, persetujuan, dan disposisi sudah tergabung; branch audit di-rebase di atasnya).
 **Tujuan:** menerapkan tiga modul ke produksi tanpa kehilangan data, dengan urutan migrasi yang terkendali dan rollback yang sudah diuji.
 
@@ -12,7 +12,7 @@
 1. **Database lebih dulu, aplikasi kemudian.** Migrasi bersifat aditif. Aplikasi lama tetap berjalan di atas skema baru, sedangkan aplikasi baru tidak boleh berjalan sebelum tabelnya ada. Karena itu migrasi diterapkan sebelum `main` di-push.
 2. **Satu modul per jendela deploy.** Jangan menggabungkan ketiga branch lalu push sekaligus. Setiap modul diselesaikan, diuji asap, baru lanjut ke modul berikutnya.
 3. **Urutan merge wajib:**
-   `proyek-kanban-gantt` (sudah) → `persetujuan-berjenjang` → `disposisi-digital` → `audit-trail`.
+   `proyek-kanban-gantt` (sudah) → `persetujuan-berjenjang` → `disposisi-digital` → `audit-trail` → `dashboard-pimpinan`.
    Urutan ini ditentukan oleh ketergantungan migrasi dan oleh konflik antarmuka yang harus diselesaikan sekali.
 4. **Selalu tulis target eksplisit.** CLI di mesin ini ter-link ke produksi. Jangan pernah memakai `db push` tanpa `--remote` dan jangan memakai `--linked` secara tidak sengaja.
 5. **Tidak ada data uji di produksi.** Seed yang dijalankan hanya data master yang memang dibutuhkan modul (instruksi disposisi, alur persetujuan bawaan), bukan akun atau surat contoh.
@@ -112,6 +112,21 @@ Catatan:
 - `verify_audit_chain` memeriksa `is_admin()`; jalankan sebagai Kepala Kantor yang login, bukan `service_role`.
 - Peristiwa `login_failed` dari aplikasi ditulis lewat `service_role` dengan `actor_id` kosong. Lihat keterbatasan di bagian 8.3.
 
+### 3.4 Modul Dashboard Pimpinan (1 migrasi)
+
+| # | Berkas | Jenis | Catatan |
+| --- | --- | --- | --- |
+| 15 | `20261210000000_leadership_dashboard.sql` | DDL + fungsi + DML | Enam fungsi `SECURITY DEFINER` (`leadership_summary`, `leadership_trend`, `leadership_workload`, `leadership_units`, `leadership_projects_at_risk`, `leadership_bottlenecks`), `leadership_log_export`, `unit_descendants`, backfill `tasks.completed_at`, dan 8 index dashboard. Tidak membuat materialized view atau cache. |
+
+Catatan:
+
+- Migrasi ini wajib diterapkan **setelah** `20261209000000_audit_trail.sql`. Bila Audit Trail dinomori ulang pada Opsi A, nomor `20261210000000` tetap berada di atasnya.
+- Backfill `completed_at` hanya mengisi tugas berstatus `done` yang masih `NULL`, dengan sumber `audit_logs` lalu `task_status_history`. Tugas lama tanpa jejak penyelesaian tetap `NULL` dan dikecualikan dari metrik tepat waktu; UI menampilkan catatan “Sebagian data sebelum {tanggal} tidak tersedia”.
+- Fungsi dashboard memakai `is_leader()` dan `leadership_scope_units()`; staf biasa ditolak di server. `sees_all()` (Kepala Kantor dan Wakil Kepala) melihat seluruh instansi, pimpinan lain melihat subtree unitnya.
+- Surat Rahasia hanya dihitung sebagai angka; perihalnya tidak pernah dikembalikan oleh fungsi dashboard.
+- Ekspor CSV dicatat sebagai `audit_logs.action = 'export'`, `entity_type = 'dashboard'`. Tidak ada perubahan RLS pada modul lama.
+- Uji SQL: `supabase/tests/leadership_dashboard.sql`. Uji performa: `supabase/tests/leadership_performance_seed.sql` (hanya development; membuat penanda `public._leadership_perf_seed` dan selalu rollback).
+
 ---
 
 ## 4. Masalah urutan migrasi (out-of-order)
@@ -196,6 +211,8 @@ Versi audit di repository adalah `20261209000000`, yaitu tepat setelah `20261208
 
 - **Bila disposisi memakai Opsi B (`--include-all`, nama berkas lama):** urutan aman. `db push` audit hanya menampilkan `20261209000000`.
 - **Bila disposisi memakai Opsi A (nomor ulang):** migrasi disposisi akan menempati `2026120901...`–`2026120903...`. Dalam hal itu audit **harus dinomori ulang** menjadi di atas versi disposisi tertinggi (misalnya `20261210010000`) sebelum push. Jangan menyalin riwayat `schema_migrations` dev mentah-mentah ke produksi.
+
+Dashboard Pimpinan memakai versi `20261210000000`, sehingga tetap berada di atas Audit Trail (`20261209000000`) pada kedua opsi. Bila Audit Trail dinomori ulang melewati `20261210000000`, nomor Dashboard juga harus dinaikkan agar urutan `db push` benar.
 
 ---
 
@@ -321,7 +338,9 @@ $files = @(
   "supabase\migrations\20261208020000_approval_resubmit_action.sql",
   "supabase\migrations\20261205065000_disposition_notification_enum.sql",
   "supabase\migrations\20261205070000_dispositions.sql",
-  "supabase\migrations\20261205080000_disposition_positions.sql"
+  "supabase\migrations\20261205080000_disposition_positions.sql",
+  "supabase\migrations\20261209000000_audit_trail.sql",
+  "supabase\migrations\20261210000000_leadership_dashboard.sql"
 )
 
 foreach ($file in $files) {
@@ -359,6 +378,8 @@ Jangan lanjut ke produksi sebelum tabel ini terisi dari rehearsal.
 | 11 | `20261205065000_disposition_notification_enum.sql` | belum diukur | | |
 | 12 | `20261205070000_dispositions.sql` | belum diukur | DDL besar; seed; cron; bucket `letters` | |
 | 13 | `20261205080000_disposition_positions.sql` | belum diukur | Ganti `create_disposition` | |
+| 14 | `20261209000000_audit_trail.sql` | belum diukur | DDL besar; trigger audit pada tabel lama | |
+| 15 | `20261210000000_leadership_dashboard.sql` | belum diukur | Backfill `completed_at`; 8 index; 6 fungsi | |
 | — | **Total** | belum diukur | | |
 
 Isi juga:
@@ -640,7 +661,21 @@ Lakukan pada `https://we-act-steel.vercel.app` setelah deploy masing-masing modu
 | 6 | Buka detail surat rahasia yang memiliki berkas, lalu periksa audit sebagai auditor unit | Baris `file_access` surat rahasia tidak terlihat; auditor global/admin melihatnya dengan `is_sensitive = true`. |
 | 7 | Login dengan kata sandi salah, lalu periksa audit sebagai admin | Tercatat `login_failed` dengan email di `actor_name`; tidak terlihat oleh auditor unit. |
 
-### 9.4 Regresi modul lama
+### 9.4 Dashboard Pimpinan
+
+| # | Langkah | Hasil yang diharapkan |
+| --- | --- | --- |
+| 1 | Login Kepala Kantor, buka `/pimpinan` | Enam kartu, tren, perbandingan unit, beban kerja, proyek berisiko, dan hambatan tampil. Sidebar “Dashboard Pimpinan” hanya terlihat untuk pimpinan. |
+| 2 | Ganti periode ke Minggu ini, Triwulan ini, Tahun ini, dan Rentang kustom | Angka berubah; label “Saat ini” atau “Periode: …” benar; parameter tetap di URL. |
+| 3 | Pilih unit induk dan matikan “Termasuk sub-unit” | Angka mengecil sesuai cakupan; unit picker tetap menampilkan pohon. |
+| 4 | Klik angka “Tugas terlambat” | Halaman `/tugas` terbuka dengan saringan unit/periode/status yang sama dan banner “Disaring dari Dashboard Pimpinan”. Jumlah baris sama dengan kartu. |
+| 5 | Klik angka pengajuan tertunda dan disposisi lewat batas | Halaman Persetujuan/Disposisi terbuka dengan saringan yang sesuai. |
+| 6 | Ekspor ringkasan, perbandingan unit, beban kerja, dan proyek berisiko | Berkas `weact-pimpinan-{unit}-{periode}.csv` terunduh; angka sama dengan layar; baris `export` baru muncul di audit trail. |
+| 7 | Klik “Cetak” | Pratinjau A4 landscape tanpa sidebar/header aplikasi; unit, periode, waktu cetak, kartu, tabel, dan tren tercetak. |
+| 8 | Login staf biasa, buka `/pimpinan` | Pesan “Anda tidak memiliki akses ke Dashboard Pimpinan.”; tidak ada item sidebar. |
+| 9 | Buka “Cara menghitung” | Sheet berisi definisi metrik dalam bahasa Indonesia; fokus keyboard terjebak di sheet dan dapat ditutup dengan Esc. |
+
+### 9.5 Regresi modul lama
 
 | Modul | Cek singkat |
 | --- | --- |
@@ -758,6 +793,8 @@ Setelah setiap merge: `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`,
 - [ ] Deploy aplikasi Disposisi `Ready`; smoke test lulus.
 - [ ] Migrasi Audit Trail selesai dan `verify_audit_chain` lulus.
 - [ ] Deploy aplikasi Audit Trail `Ready`; smoke test lulus.
+- [ ] Migrasi Dashboard Pimpinan selesai dan fungsi dashboard dapat dipanggil pimpinan.
+- [ ] Deploy aplikasi Dashboard Pimpinan `Ready`; smoke test lulus.
 - [ ] Alur persetujuan bawaan terverifikasi (2 alur, `Persetujuan Umum` 2 tahap).
 - [ ] Registrar surat ditugaskan per unit.
 - [ ] Auditor ditugaskan.

@@ -75,6 +75,7 @@ function matchesFilters(row: LetterListItem, filters: {
   classification: LetterClassification | "all";
   date: DateFilter;
   showDone: boolean;
+  overdue: boolean;
 }) {
   if (filters.status !== "all" && row.status !== filters.status) return false;
 
@@ -86,6 +87,15 @@ function matchesFilters(row: LetterListItem, filters: {
   }
 
   if (!filters.showDone && row.done_for_me) return false;
+
+  if (
+    filters.overdue &&
+    (row.done_for_me ||
+      !row.due_date ||
+      dispositionDueTone(row.due_date, "active") !== "overdue")
+  ) {
+    return false;
+  }
 
   const cutoff = dateCutoff(filters.date);
   if (cutoff) {
@@ -352,14 +362,16 @@ export function DispositionList({
   >("all");
   const [date, setDate] = useState<DateFilter>("all");
   const [showDone, setShowDone] = useState(initialFilters.showDone);
+  const [overdue, setOverdue] = useState(initialFilters.overdue);
 
-  const filters = { query, status, classification, date, showDone };
+  const filters = { query, status, classification, date, showDone, overdue };
   const filtersActive =
     query.trim().length > 0 ||
     status !== "all" ||
     classification !== "all" ||
     date !== "all" ||
-    showDone;
+    showDone ||
+    overdue;
 
   function resetFilters() {
     setQuery("");
@@ -367,6 +379,7 @@ export function DispositionList({
     setClassification("all");
     setDate("all");
     setShowDone(false);
+    setOverdue(false);
   }
 
   const rowsByTab = useMemo(
@@ -376,7 +389,7 @@ export function DispositionList({
       letters: data.letters.filter((row) => matchesFilters(row, filters)),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, query, status, classification, date, showDone],
+    [data, query, status, classification, date, showDone, overdue],
   );
 
   const counts = {
@@ -504,6 +517,22 @@ export function DispositionList({
           Hapus filter
         </Button>
       </div>
+
+      {overdue ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
+          <span className="text-muted-foreground">
+            Disaring dari Dashboard Pimpinan: disposisi yang belum selesai dan
+            sudah lewat tenggat.
+          </span>
+          <button
+            type="button"
+            onClick={() => setOverdue(false)}
+            className="ml-auto font-medium text-foreground underline underline-offset-4"
+          >
+            Hapus saringan
+          </button>
+        </div>
+      ) : null}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <label className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground md:min-h-0">

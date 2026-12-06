@@ -10,16 +10,19 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { subtreeIds } from "@/lib/tree";
 import {
   APPROVAL_STATUSES,
   APPROVAL_STATUS_LABELS,
   APPROVAL_TAB_LABELS,
   isApprovalStepOverdue,
   parseApprovalTab,
+  type ApprovalDrilldown,
   type ApprovalListItem,
   type ApprovalStatus,
   type ApprovalTab,
 } from "@/lib/approvals";
+import type { ApprovalUnitOption } from "@/lib/approvals.server";
 import { formatShortDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,12 +46,14 @@ type DateFilter = "all" | "7" | "30" | "90";
 
 type ApprovalsListProps = {
   rows: ApprovalListItem[];
+  units: ApprovalUnitOption[];
   visibleUnitIds: string[];
   canViewUnit: boolean;
   isAdmin: boolean;
   canCreate: boolean;
   currentUserId: string;
   initialTab: ApprovalTab;
+  initialFilters: ApprovalDrilldown;
 };
 
 function matchesTab(
@@ -326,12 +331,14 @@ function ApprovalRow({
 
 export function ApprovalsList({
   rows,
+  units,
   visibleUnitIds,
   canViewUnit,
   isAdmin,
   canCreate,
   currentUserId,
   initialTab,
+  initialFilters,
 }: ApprovalsListProps) {
   const initial = parseApprovalTab(initialTab);
   const [tab, setTab] = useState<ApprovalTab>(
@@ -343,6 +350,27 @@ export function ApprovalsList({
   );
   const [flowFilter, setFlowFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  const [unitFilterId, setUnitFilterId] = useState(
+    initialFilters.unitId &&
+      units.some((unit) => unit.id === initialFilters.unitId)
+      ? initialFilters.unitId
+      : "all",
+  );
+  const [overdueOnly, setOverdueOnly] = useState(initialFilters.overdueOnly);
+
+  const unitScope = useMemo(() => {
+    if (unitFilterId === "all") return null;
+    if (!initialFilters.includeChildren) return new Set([unitFilterId]);
+    return subtreeIds(units, unitFilterId);
+  }, [units, unitFilterId, initialFilters.includeChildren]);
+
+  const unitOptions = useMemo(
+    () =>
+      units.filter(
+        (unit) => isAdmin || visibleUnitIds.includes(unit.id),
+      ),
+    [units, isAdmin, visibleUnitIds],
+  );
 
   const flows = useMemo(
     () =>
@@ -365,6 +393,17 @@ export function ApprovalsList({
     const cutoff = dateCutoff(dateFilter);
 
     return tabRows.filter((row) => {
+      if (overdueOnly) {
+        if (
+          row.status !== "pending" ||
+          !isApprovalStepOverdue(row.current_step_activated_at)
+        ) {
+          return false;
+        }
+      }
+
+      if (unitScope && !unitScope.has(row.unit_id)) return false;
+
       if (statusFilter !== "all" && row.status !== statusFilter) return false;
       if (flowFilter !== "all" && row.flow_name !== flowFilter) return false;
 
@@ -390,7 +429,15 @@ export function ApprovalsList({
 
       return true;
     });
-  }, [tabRows, query, statusFilter, flowFilter, dateFilter]);
+  }, [
+    tabRows,
+    query,
+    statusFilter,
+    flowFilter,
+    dateFilter,
+    overdueOnly,
+    unitScope,
+  ]);
 
   const sorted = useMemo(() => {
     return [...filtered].sort((left, right) => {
@@ -408,13 +455,17 @@ export function ApprovalsList({
     query.trim().length > 0 ||
     statusFilter !== "all" ||
     flowFilter !== "all" ||
-    dateFilter !== "all";
+    dateFilter !== "all" ||
+    unitFilterId !== "all" ||
+    overdueOnly;
 
   function resetFilters() {
     setQuery("");
     setStatusFilter("all");
     setFlowFilter("all");
     setDateFilter("all");
+    setUnitFilterId("all");
+    setOverdueOnly(false);
   }
 
   const counts = useMemo(
@@ -457,6 +508,43 @@ export function ApprovalsList({
           ))}
         </TabsList>
       </div>
+
+      {initialFilters.unitId || initialFilters.overdueOnly ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
+          <span className="text-muted-foreground">
+            Disaring dari Dashboard Pimpinan.
+          </span>
+          {initialFilters.unitId ? (
+            <Select value={unitFilterId} onValueChange={setUnitFilterId}>
+              <SelectTrigger
+                aria-label="Saring unit pengajuan"
+                className="h-8 w-52"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua unit</SelectItem>
+                {unitOptions.map((unit) => (
+                  <SelectItem key={unit.id} value={unit.id}>
+                    {unit.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          {overdueOnly ? (
+            <span className="rounded bg-status-overdue px-1.5 py-0.5 font-medium text-status-overdue-foreground">
+              Tertunda lebih dari 3 hari kerja
+            </span>
+          ) : null}
+          <Link
+            href="/approvals"
+            className="ml-auto font-medium text-foreground underline underline-offset-4"
+          >
+            Hapus saringan
+          </Link>
+        </div>
+      ) : null}
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.8fr)_auto]">
         <div className="relative">

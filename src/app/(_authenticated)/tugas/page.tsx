@@ -16,7 +16,7 @@ import type {
   TaskPersonOption,
   TaskUnitOption,
 } from "@/lib/task";
-import { getTaskAccess } from "@/lib/task";
+import { getTaskAccess, parseTaskDrilldown } from "@/lib/task";
 import { PageHeader } from "@/components/weact/page-header";
 import { EmptyState } from "@/components/weact/empty-state";
 import { TaskList } from "@/components/weact/tasks/task-list";
@@ -34,6 +34,7 @@ type TaskRow = {
   progress: number | null;
   start_date: string;
   due_date: string;
+  completed_at: string | null;
   assignee_id: string | null;
   creator_id: string;
   unit_id: string;
@@ -50,7 +51,13 @@ type CommentCountRow = {
   task_id: string;
 };
 
-export default async function TugasPage() {
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function TugasPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const drilldown = parseTaskDrilldown(params);
   const profile = await requireProfile();
   const supabase = await createClient();
 
@@ -65,7 +72,7 @@ export default async function TugasPage() {
       .from("tasks")
       .select(
         `id, title, description, status, priority, progress,
-         start_date, due_date, assignee_id, creator_id, unit_id,
+         start_date, due_date, completed_at, assignee_id, creator_id, unit_id,
          parent_task_id, project_id, milestone_id,
          assignee:profiles!tasks_assignee_id_fkey(id, full_name),
          creator:profiles!tasks_creator_id_fkey(id, full_name),
@@ -187,6 +194,7 @@ export default async function TugasPage() {
       progress: row.progress,
       start_date: row.start_date,
       due_date: row.due_date,
+      completed_at: row.completed_at,
       assignee_id: row.assignee_id,
       assignee_name: row.assignee?.full_name ?? null,
       unit_id: row.unit_id,
@@ -241,6 +249,7 @@ export default async function TugasPage() {
         assignablePeople={assignablePeople}
         currentUserId={profile.id}
         defaultUnitId={defaultUnitId}
+        initialFilters={drilldown}
         canCreate={
           (canCreateTasks(profile.role) && formUnits.length > 0) ||
           projects.length > 0

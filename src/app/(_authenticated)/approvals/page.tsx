@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardCheck, Plus, TriangleAlert } from "lucide-react";
 import { loadApprovalsPage } from "@/lib/approvals.server";
-import { parseApprovalTab } from "@/lib/approvals";
+import { parseApprovalDrilldown, parseApprovalTab } from "@/lib/approvals";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/weact/empty-state";
 import { PageHeader } from "@/components/weact/page-header";
@@ -13,11 +13,12 @@ export const metadata: Metadata = {
 };
 
 type PageProps = {
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 export default async function ApprovalsPage({ searchParams }: PageProps) {
   const params = await searchParams;
+  const drilldown = parseApprovalDrilldown(params);
   const data = await loadApprovalsPage();
 
   if (!data) {
@@ -90,12 +91,18 @@ export default async function ApprovalsPage({ searchParams }: PageProps) {
 
       <ApprovalsList
         rows={data.rows}
+        units={data.units}
         visibleUnitIds={data.visibleUnitIds}
         canViewUnit={data.canViewUnit}
         isAdmin={data.isAdmin}
         canCreate={data.canCreate}
         currentUserId={data.currentUserId}
-        initialTab={parseApprovalTab(params.tab)}
+        initialTab={
+          (drilldown.unitId || drilldown.overdueOnly) && data.canViewUnit
+            ? "unit"
+            : parseApprovalTab(params.tab)
+        }
+        initialFilters={drilldown}
       />
     </>
   );

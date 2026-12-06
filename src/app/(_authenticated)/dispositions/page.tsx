@@ -23,14 +23,7 @@ export default async function DispositionsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const initialTab = parseDispositionTab(params.tab);
   const initialFilters = parseDispositionFilters(params);
-  const data = await loadDispositionsPage({
-    q: "",
-    status: "all",
-    classification: "all",
-    from: "",
-    to: "",
-    showDone: true,
-  });
+  const data = await loadDispositionsPage(initialFilters);
 
   if (!data) {
     return (

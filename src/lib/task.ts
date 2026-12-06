@@ -120,6 +120,7 @@ export type TaskListRow = {
   progress: number | null;
   start_date: string;
   due_date: string;
+  completed_at: string | null;
   assignee_id: string | null;
   assignee_name: string | null;
   unit_id: string;
@@ -215,3 +216,71 @@ export type TaskResult = { ok: true } | { ok: false; error: string };
 export type TaskCreateResult =
   | { ok: true; id: string }
   | { ok: false; error: string };
+
+// ---------------------------------------------------------------------------
+// Drill-down dari Dashboard Pimpinan
+// ---------------------------------------------------------------------------
+
+export const TASK_DRILLDOWN_STATUSES = [
+  "all",
+  "active",
+  "overdue",
+  "completed-period",
+  "on-time",
+] as const;
+
+export type TaskDrilldownStatus = (typeof TASK_DRILLDOWN_STATUSES)[number];
+
+export type TaskDrilldown = {
+  status: TaskDrilldownStatus;
+  unitId: string | null;
+  includeChildren: boolean;
+  assigneeId: string | null;
+  from: string | null;
+  to: string | null;
+};
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function firstValue(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ?? "";
+}
+
+/**
+ * Membaca saringan daftar tugas yang dipakai tautan drill-down dashboard.
+ * Nilai yang tidak dikenal diabaikan agar halaman tetap berperilaku seperti
+ * daftar biasa.
+ */
+export function parseTaskDrilldown(
+  params: Record<string, string | string[] | undefined>,
+): TaskDrilldown {
+  const rawStatus = firstValue(params.status);
+  const status: TaskDrilldownStatus =
+    rawStatus === "aktif"
+      ? "active"
+      : rawStatus === "terlambat"
+        ? "overdue"
+        : rawStatus === "selesai-periode"
+          ? "completed-period"
+          : rawStatus === "tepat-waktu"
+            ? "on-time"
+            : "all";
+
+  const rawUnit = firstValue(params.unit);
+  const rawAssignee = firstValue(params.assignee);
+  const from = firstValue(params.dari);
+  const to = firstValue(params.sampai);
+
+  return {
+    status,
+    unitId: UUID_PATTERN.test(rawUnit) ? rawUnit : null,
+    includeChildren: firstValue(params.sub) !== "0",
+    assigneeId: UUID_PATTERN.test(rawAssignee) ? rawAssignee : null,
+    from: DATE_PATTERN.test(from) ? from : null,
+    to: DATE_PATTERN.test(to) ? to : null,
+  };
+}

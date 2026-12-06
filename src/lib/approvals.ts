@@ -592,3 +592,34 @@ export function approvalFlowSubjectLabel(subjectType: string) {
     APPROVAL_SUBJECT_LABELS[subjectType as ApprovalSubjectType] ?? subjectType
   );
 }
+
+// ---------------------------------------------------------------------------
+// Drill-down dari Dashboard Pimpinan
+// ---------------------------------------------------------------------------
+
+export type ApprovalDrilldown = {
+  unitId: string | null;
+  includeChildren: boolean;
+  overdueOnly: boolean;
+};
+
+const DRILLDOWN_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function drilldownValue(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ?? "";
+}
+
+/** Membaca saringan daftar persetujuan yang dipakai tautan drill-down. */
+export function parseApprovalDrilldown(
+  params: Record<string, string | string[] | undefined>,
+): ApprovalDrilldown {
+  const rawUnit = drilldownValue(params.unit);
+
+  return {
+    unitId: DRILLDOWN_UUID_PATTERN.test(rawUnit) ? rawUnit : null,
+    includeChildren: drilldownValue(params.sub) !== "0",
+    overdueOnly: drilldownValue(params.tertunda) === "1",
+  };
+}
