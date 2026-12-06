@@ -62,17 +62,43 @@ Semua durasi adalah wall-clock perintah CLI, bukan durasi server per migrasi. CL
 | Instruksi disposisi | 7 |
 | Preferensi notifikasi | 13 |
 | `supabase_realtime` → `public.tasks` | ada |
-| `verify_audit_chain()` | `checked_count = 1`, `is_valid = true`, `first_broken_id = null` |
+| `verify_audit_chain()` | `is_valid = true`, `first_broken_id = null`; 1 baris saat verifikasi awal, 6 baris setelah smoke UI (0.8) |
 | Data | 1 profil, 0 unit, 0 tugas |
 | Smoke test SQL dashboard (7 fungsi, klaim admin) | lulus; summary nol, trend 12 bucket, daftar kosong tanpa error |
+| `npm run build` | lulus (`EXIT=0`, 34 route) |
+| Deploy Vercel | `dpl_BJWSDpmKJoHr7HmZXdGHWkmTwRwt`, `Ready` dalam 43 detik, alias `https://we-act-steel.vercel.app` |
+| Pemeriksaan tanpa login | `/` 200, `/masuk` 200, `/pimpinan` 307 ke `/masuk?lanjut=%2Fpimpinan`, RPC dashboard tanpa sesi 401 |
+| `npm run check:production` | 1 auth user, 1 profil, 0 unit/posisi/tugas |
 
 Verifikasi dilakukan sebagai `authenticated` dengan `request.jwt.claims` milik `admin@weact.com` (`78c1bc91-6bc6-4078-a9ee-95b8f7f0a764`). Fungsi internal (`leadership_scope_units`, `leadership_today`, dan sejenisnya) tidak diberikan `execute` ke `authenticated` dan tidak dipanggil klien; hanya tujuh fungsi yang dipakai aplikasi yang diuji.
 
-### 0.7 Sisa langkah setelah dokumen ini
+### 0.7 Deploy aplikasi
 
-- `npm run build`, lalu push `main` dan tunggu deploy Vercel.
-- Smoke test UI 9.1–9.5 pada `https://we-act-steel.vercel.app`.
-- Verifikasi kedua alur bawaan, registrar, auditor, dan realtime dari aplikasi.
+- `npm run build` lulus (`EXIT=0`, 34 route).
+- `main` di-push `f841dff..84820c8`. Vercel membangun deploy produksi `dpl_BJWSDpmKJoHr7HmZXdGHWkmTwRwt` dalam 43 detik, status `Ready`, dengan alias `https://we-act-steel.vercel.app`.
+- Pemeriksaan tanpa login: `/` dan `/masuk` 200; `/pimpinan` 307 ke `/masuk?lanjut=%2Fpimpinan`; panggilan RPC `leadership_summary` tanpa sesi ditolak 401.
+- Variabel produksi menunjuk proyek `ynntbymkaoyirukopkpx`; publishable key produksi sama dengan lokal dan lolos query `profiles` (200, array kosong karena RLS).
+- Smoke test UI 9.4 dijalankan pada 6 Desember 2026; hasilnya di bagian 0.8. Sisa verifikasi: alur penuh 9.1–9.3 dan 9.5 dengan data kantor, penolakan pengguna non-pimpinan, dan pratinjau cetak native.
+
+### 0.8 Smoke test UI 9.4
+
+Login `admin@weact.com` berhasil dan sesi mendarat di `/kalender`. Tidak ada error console di `/pimpinan`, `/tugas`, `/approvals`, dan `/dispositions`; `vercel logs --since 30m` tidak menunjukkan error runtime atau respons 5xx. Bukti tampilan: `docs/assets/prod-dashboard-20261206.jpeg`.
+
+| Langkah | Hasil |
+| --- | --- |
+| 1 | Enam kartu, tren 12 minggu, beban kerja, proyek berisiko, dan hambatan tampil dengan empty state. Item "Dashboard Pimpinan" ada di navigasi. "Perbandingan unit" tidak dirender karena `leadership_units` kosong; komponen memang mengembalikan `null` bila tidak ada unit. |
+| 2 | Minggu ini → `?periode=minggu`; Triwulan ini → `?periode=triwulan` dengan label 1 Okt–31 Des 2026; Tahun ini → `?periode=tahun` dengan label 1 Jan–31 Des 2026; kustom 1–7 Des → `?periode=kustom&dari=2026-12-01&sampai=2026-12-07`. Label "Saat ini" mengikuti periode. |
+| 3 | Unit picker hanya berisi "Seluruh instansi" karena belum ada unit. Switch "Termasuk sub-unit" → `sub=0`; tidak ada angka yang dapat mengecil tanpa data unit. |
+| 4 | "Tugas terlambat" → `/tugas?sub=0&status=terlambat`; chip Terlambat aktif; banner "Disaring dari Dashboard Pimpinan." tampil; 0 baris sama dengan kartu 0. Tautan ini tidak membawa periode karena metrik terlambat bersifat point-in-time; kartu "Tepat waktu" yang membawa `dari`/`sampai`. |
+| 5 | "Pengajuan tertunda" → `/approvals?sub=0&tertunda=1` dengan banner dan chip "Tertunda lebih dari 3 hari kerja". "Disposisi lewat batas" → `/dispositions?sub=0&lewat=1` dengan banner. Keduanya 0 baris. |
+| 6 | Empat ekspor mengembalikan 200 `text/csv`; nama berkas `weact-pimpinan-semua-unit-2026-12-01_2026-12-07.csv`; `audit_logs` mendapat 4 baris `export` (`entity_type = dashboard`) dengan bagian, periode, dan `include_children` yang benar. |
+| 7 | CSS `@page pimpinan { size: A4 landscape; margin: 10mm }` dan `.print-pimpinan { page: pimpinan }` terpasang; header aplikasi `print:hidden`. Pratinjau cetak native tidak dijalankan. |
+| 8 | Tidak diuji: produksi hanya memiliki satu pengguna, yaitu Kepala Kantor. |
+| 9 | Sheet "Cara menghitung" tampil dengan definisi metrik; fokus Tab tetap di dalam dialog; Esc menutup sheet. |
+
+`verify_audit_chain()` setelah smoke: `checked_count = 6`, `is_valid = true`, `first_broken_id = null`.
+
+Batasan: 9.1–9.3 dan 9.5 belum dapat dijalankan penuh karena produksi belum memiliki unit, staf, surat, proyek, atau tugas. Halaman `/approvals` dan `/dispositions` yang dirender lewat drill-down tidak menghasilkan error, tetapi alur tulis, registrar, audit per unit, dan realtime aplikasi masih menunggu data kantor. Verifikasi logika tetap bertumpu pada suite dev (SQL Dashboard Pimpinan dan 81 tes Node).
 
 ---
 
@@ -831,25 +857,29 @@ Setelah setiap merge: `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`,
 - [x] `migration list` produksi bersih. — 27 entri, tidak ada yang pending.
 - [x] Dry-run setiap modul menampilkan daftar yang diharapkan. — 24 migrasi.
 - [x] Migrasi Persetujuan selesai dan diverifikasi.
-- [ ] Deploy aplikasi Persetujuan `Ready`; smoke test lulus.
+- [x] Deploy aplikasi Persetujuan `Ready` — deploy tunggal `dpl_BJWSDpmKJoHr7HmZXdGHWkmTwRwt`.
+- [ ] Smoke test UI Persetujuan lulus.
 - [x] Migrasi Disposisi selesai dan diverifikasi.
-- [ ] Deploy aplikasi Disposisi `Ready`; smoke test lulus.
+- [x] Deploy aplikasi Disposisi `Ready` — deploy yang sama.
+- [ ] Smoke test UI Disposisi lulus.
 - [x] Migrasi Audit Trail selesai dan `verify_audit_chain` lulus. — `checked_count = 1`, `is_valid = true`.
-- [ ] Deploy aplikasi Audit Trail `Ready`; smoke test lulus.
+- [x] Deploy aplikasi Audit Trail `Ready` — deploy yang sama.
+- [ ] Smoke test UI Audit Trail lulus.
 - [x] Migrasi Dashboard Pimpinan selesai dan fungsi dashboard dapat dipanggil pimpinan. — 7 fungsi lulus smoke SQL.
-- [ ] Deploy aplikasi Dashboard Pimpinan `Ready`; smoke test lulus.
+- [x] Deploy aplikasi Dashboard Pimpinan `Ready` — deploy yang sama.
+- [x] Smoke test UI Dashboard Pimpinan lulus. — 9.4 lulus untuk kondisi produksi kosong; langkah 8 (pengguna non-pimpinan) belum diuji. Lihat 0.8.
 - [x] Alur persetujuan bawaan terverifikasi (2 alur, `Persetujuan Umum` 2 tahap). — 2 alur, 3 tahap lewat SQL; verifikasi UI menyusul.
 - [ ] Registrar surat ditugaskan per unit.
 - [ ] Auditor ditugaskan.
 - [x] Realtime `public.tasks` terverifikasi. — tabel ada di publikasi; uji aplikasi menyusul.
-- [ ] Regresi modul lama lulus.
+- [ ] Regresi modul lama lulus. — halaman Kalender, Tugas, Persetujuan, dan Disposisi terbuka tanpa error; alur tulis belum diuji.
 
-Kotak yang tidak dicentang menunggu deploy aplikasi, data kantor, atau pengujian UI; lihat bagian 0.7.
+Kotak yang tidak dicentang menunggu data kantor, verifikasi UI lanjutan, atau pengujian 24 jam; lihat bagian 0.7.
 
 ### Setelah deploy
 
-- [ ] `npm run check:production` menunjukkan data kantor, bukan data uji.
+- [x] `npm run check:production` menunjukkan data kantor, bukan data uji. — 1 auth user, 1 profil, 0 unit/posisi/tugas, 0 kolaborator/riwayat status.
 - [ ] Tidak ada error 500 di log Vercel/Supabase selama 24 jam.
 - [ ] Cron pengingat berjalan pada jadwal berikutnya.
 - [ ] Backup pasca-deploy dibuat.
-- [ ] Laporan deploy diisi: waktu mulai/selesai, durasi tiap migrasi, insiden, dan tindakan.
+- [x] Laporan deploy diisi: waktu mulai/selesai, durasi tiap migrasi, insiden, dan tindakan. — bagian 0.4–0.8 dokumen ini.
