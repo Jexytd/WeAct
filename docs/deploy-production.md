@@ -1,6 +1,6 @@
 # Deploy Produksi — Persetujuan, Disposisi, Audit Trail, dan Dashboard Pimpinan
 
-**Status:** dieksekusi 6 Desember 2026 pada produksi `ynntbymkaoyirukopkpx`. Ringkasan hasil ada di bagian 0; rencana asli di bawah dipertahankan sebagai rujukan dan catatan penyimpangan.
+**Status:** dieksekusi 6 Desember 2026 pada produksi `ynntbymkaoyirukopkpx`; deploy lanjutan Peran & Akses + Struktur Organisasi dieksekusi 7 Desember 2026 (ringkasan di 0.9). Ringkasan hasil ada di bagian 0; rencana asli di bawah dipertahankan sebagai rujukan dan catatan penyimpangan.
 **Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, `feature/audit-trail`, dan `feature/dashboard-pimpinan` — seluruhnya sudah digabung ke `main`.
 **Basis `main`:** `f841dff` saat rencana ditulis; deploy dijalankan dari `main` lokal setelah Dashboard Pimpinan digabung.
 **Tujuan:** menerapkan modul ke produksi tanpa kehilangan data, dengan urutan migrasi yang terkendali dan rollback yang tersedia.
@@ -100,6 +100,27 @@ Login `admin@weact.com` berhasil dan sesi mendarat di `/kalender`. Tidak ada err
 
 Batasan: 9.1–9.3 dan 9.5 belum dapat dijalankan penuh karena produksi belum memiliki unit, staf, surat, proyek, atau tugas. Halaman `/approvals` dan `/dispositions` yang dirender lewat drill-down tidak menghasilkan error, tetapi alur tulis, registrar, audit per unit, dan realtime aplikasi masih menunggu data kantor. Verifikasi logika tetap bertumpu pada suite dev (SQL Dashboard Pimpinan dan 81 tes Node).
 
+### 0.9 Deploy 7 Desember 2026 — Peran & Akses + Struktur Organisasi
+
+| Item | Nilai |
+| --- | --- |
+| Commit | `9f8531e` (`feat: restrukturisasi unit, tim, jabatan, dan keanggotaan organisasi`) |
+| `main` | `f823b90..9f8531e` (fast-forward) |
+| Backup | `C:\Users\naufa\Backups\weact\prod-20261207-1150\` — `prod-public-auth-storage.dump` (custom, pg_dump 17.12), `prod-data.json`, `pg_restore.list`, `restore-row-counts.json`. Dump asal `prod-20261207-0815` dibuat 08:15 WIB dan telah lolos uji restore; data produksi saat backup: 1 auth user, 1 profil, 0 unit/jabatan/tugas |
+| Migrasi diterapkan | `20261212000000_access_roles`, `20261213000000_org_structure_schema`, `20261213010000_org_structure_seed`, `20261213020000_org_structure_access`, `20261213030000_org_structure_approvals`, `20261213040000_leadership_teams` |
+| Riwayat migrasi | 28 → 34 |
+| Data setelah migrasi | 4 unit aktif, 10 tim (semua di `TEKNIS`), 7 jabatan aktif, 0 baris `LEGACY-*`, 0 keanggotaan, 1 profil, 0 registrar |
+| Deploy Vercel | `dpl_6LHrjuo7kxZEmbrzDzjTBVxqtNbZ`, `Ready` (build 39 detik), alias `https://we-act-steel.vercel.app` |
+| Smoke tanpa login | `/masuk` 200; `/`, `/pimpinan`, `/organisasi` 307 ke `/masuk?lanjut=...` |
+| Verifikasi DB | Trigger audit ada pada `teams`, `positions`, dan `org_memberships`; grant helper (`org_leader_id`, `is_org_leader`, `active_memberships`, `led_unit_ids`, `led_team_ids`, `leadership_scope_user_ids`) hanya untuk `postgres`, `authenticated`, dan `service_role` |
+
+Catatan:
+
+- Tidak ada data uji atau akun baru di produksi. `org_leader_id()` masih `null` dan dashboard pimpinan belum menampilkan kepemimpinan sampai Kepala/Plt. serta keanggotaan ditetapkan lewat UI Organisasi.
+- Registrar surat belum otomatis dibuat; tetapkan eksplisit setelah anggota `UMUM` ada.
+- Smoke test dengan sesi login belum dijalankan pada deploy ini karena kredensial produksi tidak tersedia di mesin deploy; verifikasi terbatas pada build `Ready`, halaman tanpa login, dan query database.
+- Rehearsal penuh tidak dilakukan; penggantinya backup custom yang sudah lolos restore, `db push --dry-run` yang menampilkan tepat 6 migrasi, dan suite dev. Ini penyimpangan dari bagian 6 dengan risiko yang diterima.
+
 ---
 
 ## 1. Prinsip deploy
@@ -109,7 +130,7 @@ Batasan: 9.1–9.3 dan 9.5 belum dapat dijalankan penuh karena produksi belum me
 3. **Urutan merge wajib:**
    `proyek-kanban-gantt` (sudah) → `persetujuan-berjenjang` → `disposisi-digital` → `audit-trail` → `dashboard-pimpinan`.
    Urutan ini ditentukan oleh ketergantungan migrasi dan oleh konflik antarmuka yang harus diselesaikan sekali.
-4. **Selalu tulis target eksplisit.** CLI di mesin ini ter-link ke produksi. Jangan pernah memakai `db push` tanpa `--remote` dan jangan memakai `--linked` secara tidak sengaja.
+4. **Selalu tulis target eksplisit.** CLI di mesin ini ter-link ke `WeAct Dev` (`jcwzzbhnnogniygqcapn`). Untuk produksi selalu pakai `--remote=ynntbymkaoyirukopkpx`; jangan memakai `--remote` tanpa ref.
 5. **Tidak ada data uji di produksi.** Seed yang dijalankan hanya data master yang memang dibutuhkan modul (instruksi disposisi, alur persetujuan bawaan), bukan akun atau surat contoh.
 6. **Rollback aplikasi dan rollback database dipisahkan.** Mengembalikan kode tidak otomatis mengembalikan skema. Keduanya punya prosedur sendiri di bagian 10.
 
@@ -381,6 +402,8 @@ Catatan penting tentang dump logis:
 ---
 
 ## 6. Rehearsal pada salinan data produksi
+
+> Rencana di bagian ini dieksekusi 7 Desember 2026; hasil dan penyimpangannya ada di 0.9.
 
 Rehearsal wajib dilakukan sebelum jendela produksi. Tujuannya mengukur durasi, menemukan konflik data, dan membuktikan rollback.
 
