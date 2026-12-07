@@ -35,10 +35,10 @@ values
     (select id from test_ids where key = 'admin'),
     'authenticated', 'authenticated', 'admin.peran@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
+    '{"provider":"email","providers":["email"]}'::jsonb
+      || jsonb_build_object('weact_role', 'kepala_kantor'),
     jsonb_build_object(
-      'full_name', 'Admin Peran Uji',
-      'role', 'kepala_kantor'
+      'full_name', 'Admin Peran Uji'
     ),
     now(), now()
   ),
@@ -47,10 +47,10 @@ values
     (select id from test_ids where key = 'wakil'),
     'authenticated', 'authenticated', 'wakil.peran@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
+    '{"provider":"email","providers":["email"]}'::jsonb
+      || jsonb_build_object('weact_role', 'wakil_kepala'),
     jsonb_build_object(
-      'full_name', 'Wakil Peran Uji',
-      'role', 'wakil_kepala'
+      'full_name', 'Wakil Peran Uji'
     ),
     now(), now()
   ),
@@ -59,10 +59,10 @@ values
     (select id from test_ids where key = 'staff'),
     'authenticated', 'authenticated', 'staf.peran@weact.test', '',
     now(),
-    '{"provider":"email","providers":["email"]}',
+    '{"provider":"email","providers":["email"]}'::jsonb
+      || jsonb_build_object('weact_role', 'staf'),
     jsonb_build_object(
-      'full_name', 'Staf Peran Uji',
-      'role', 'staf'
+      'full_name', 'Staf Peran Uji'
     ),
     now(), now()
   );
@@ -221,15 +221,10 @@ end $$;
 -- Peran buatan tersambung ke profil dan level aksesnya mengikuti base_role
 -- ---------------------------------------------------------------------------
 
-select set_config(
-  'request.jwt.claims',
-  jsonb_build_object(
-    'sub', (select id from test_ids where key = 'admin'),
-    'role', 'authenticated'
-  )::text,
-  true
-);
-set local role authenticated;
+-- Penulisan profil oleh administrator kini dilakukan server action dengan
+-- service role setelah guard, sehingga penyiapan data uji berjalan sebagai
+-- pemilik sesi (bukan `authenticated` yang hanya memiliki SELECT).
+reset role;
 
 update public.profiles
 set role_id = (select id from test_ids where key = 'custom_staff')
@@ -307,10 +302,9 @@ begin
     )
     where id = (select id from test_ids where key = 'staff');
   exception
-    when others then
-      if sqlerrm not like '%Hanya administrator yang dapat mengubah peran%' then
-        raise exception 'TEST_GAGAL: pesan proteksi profil tidak sesuai: %', sqlerrm;
-      end if;
+    when insufficient_privilege then
+      -- Hotfix mencabut UPDATE profiles dari authenticated; penulisan hanya
+      -- lewat service role di server action setelah guard.
       v_blocked := true;
   end;
 
@@ -412,6 +406,10 @@ begin
   end if;
 end $$;
 
+-- Penyiapan data uji: lepaskan peran buatan dari profil staf sebagai pemilik
+-- sesi, karena authenticated tidak lagi memiliki UPDATE pada profiles.
+reset role;
+
 update public.profiles
 set role_id = (
   select id
@@ -454,15 +452,9 @@ end $$;
 -- harus ditolak oleh trigger protect_last_admin.
 -- ---------------------------------------------------------------------------
 
-select set_config(
-  'request.jwt.claims',
-  jsonb_build_object(
-    'sub', (select id from test_ids where key = 'admin'),
-    'role', 'authenticated'
-  )::text,
-  true
-);
-set local role authenticated;
+-- Penyiapan data uji: ubah role_id Wakil sebagai pemilik sesi. Perubahan ini
+-- dijalankan server action dengan service role setelah guard.
+reset role;
 
 update public.profiles
 set role_id = (select id from test_ids where key = 'custom_admin')
@@ -544,5 +536,7 @@ begin
     raise exception 'TEST_GAGAL: profil Kepala Kantor terakhir ikut berubah.';
   end if;
 end $$;
+
+select 'access_roles: lulus' as result;
 
 rollback;
