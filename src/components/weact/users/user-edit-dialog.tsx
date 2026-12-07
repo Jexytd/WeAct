@@ -11,12 +11,6 @@ import {
   type ManagedUser,
   type UserUpdateDraft,
 } from "@/lib/user";
-import {
-  flattenPositions,
-  flattenUnits,
-  type OrgPosition,
-  type OrgUnit,
-} from "@/lib/org";
 import { type OrgRole } from "@/lib/roles";
 import { updateUser } from "@/app/(_authenticated)/pengguna/actions";
 import { Button } from "@/components/ui/button";
@@ -42,8 +36,6 @@ type UserEditDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   user: ManagedUser | null;
-  units: OrgUnit[];
-  positions: OrgPosition[];
   roles: OrgRole[];
   isSelf: boolean;
 };
@@ -52,8 +44,6 @@ export function UserEditDialog({
   open,
   onOpenChange,
   user,
-  units,
-  positions,
   roles,
   isSelf,
 }: UserEditDialogProps) {
@@ -86,8 +76,6 @@ export function UserEditDialog({
                 (role) => role.is_system && role.base_role === user.role,
               )?.id ??
               "",
-            unit_id: user.unit_id,
-            position_id: user.position_id,
           }
         : EMPTY_USER_UPDATE,
     );
@@ -97,10 +85,6 @@ export function UserEditDialog({
     setServerError(null);
     onOpenChange(false);
   }
-
-  const unitOptions = flattenUnits(units);
-  const positionOptions = flattenPositions(positions);
-  const unitNames = new Map(units.map((unit) => [unit.id, unit.name]));
 
   async function onSubmit(values: UserUpdateDraft) {
     if (!user) return;
@@ -133,7 +117,8 @@ export function UserEditDialog({
             Ubah pengguna
           </DialogTitle>
           <DialogDescription>
-            Perbarui nama, peran, unit, atau jabatan akun.
+            Perbarui nama atau peran akses akun. Unit dan jabatan diatur lewat
+            keanggotaan di halaman Organisasi.
           </DialogDescription>
         </DialogHeader>
 
@@ -179,125 +164,73 @@ export function UserEditDialog({
             ) : null}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-user-role">Peran</Label>
-              <Controller
-                control={control}
-                name="role_id"
-                render={({ field }) => (
-                  <Select
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    disabled={isSelf}
-                  >
-                    <SelectTrigger
-                      id="edit-user-role"
-                      className="h-11 w-full md:h-8"
-                    >
-                      <SelectValue placeholder="Pilih peran" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {roles.map((role) => (
-                        <SelectItem key={role.id} value={role.id}>
-                          {role.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.role_id ? (
-                <p className="text-xs text-destructive">
-                  {errors.role_id.message}
-                </p>
-              ) : isSelf ? (
-                <p className="text-xs text-muted-foreground">
-                  Peran sendiri tidak dapat diubah dari sini.
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-user-unit">Unit</Label>
-              <Controller
-                control={control}
-                name="unit_id"
-                render={({ field }) => (
-                  <Select
-                    value={field.value ?? "none"}
-                    onValueChange={(value) =>
-                      field.onChange(value === "none" ? null : value)
-                    }
-                  >
-                    <SelectTrigger
-                      id="edit-user-unit"
-                      className="h-11 w-full md:h-8"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Tanpa unit</SelectItem>
-                      {unitOptions.map(({ unit, depth }) => (
-                        <SelectItem
-                          key={unit.id}
-                          value={unit.id}
-                          style={{
-                            paddingLeft: `${0.375 + depth * 0.75}rem`,
-                          }}
-                        >
-                          {unit.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-          </div>
-
           <div className="space-y-1.5">
-            <Label htmlFor="edit-user-position">Jabatan</Label>
+            <Label htmlFor="edit-user-role">Peran</Label>
             <Controller
               control={control}
-              name="position_id"
+              name="role_id"
               render={({ field }) => (
                 <Select
-                  value={field.value ?? "none"}
-                  onValueChange={(value) =>
-                    field.onChange(value === "none" ? null : value)
-                  }
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={isSelf}
                 >
                   <SelectTrigger
-                    id="edit-user-position"
+                    id="edit-user-role"
                     className="h-11 w-full md:h-8"
                   >
-                    <SelectValue />
+                    <SelectValue placeholder="Pilih peran" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Tanpa jabatan</SelectItem>
-                    {positionOptions.map(({ position, depth }) => {
-                      const unitName = position.unit_id
-                        ? unitNames.get(position.unit_id)
-                        : null;
-
-                      return (
-                        <SelectItem
-                          key={position.id}
-                          value={position.id}
-                          style={{
-                            paddingLeft: `${0.375 + depth * 0.75}rem`,
-                          }}
-                        >
-                          {position.title}
-                          {unitName ? ` · ${unitName}` : ""}
-                        </SelectItem>
-                      );
-                    })}
+                    {roles.map((role) => (
+                      <SelectItem key={role.id} value={role.id}>
+                        {role.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
             />
+            {errors.role_id ? (
+              <p className="text-xs text-destructive">
+                {errors.role_id.message}
+              </p>
+            ) : isSelf ? (
+              <p className="text-xs text-muted-foreground">
+                Peran sendiri tidak dapat diubah dari sini.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Keanggotaan aktif</p>
+            {user && user.memberships.length > 0 ? (
+              <ul className="space-y-1.5">
+                {user.memberships.map((membership) => (
+                  <li
+                    key={membership.id}
+                    className="rounded-md border border-border bg-muted/20 px-3 py-2 text-sm"
+                  >
+                    <p className="font-medium">{membership.position_title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {membership.team_name
+                        ? `${membership.unit_name ?? "-"} · ${membership.team_name}`
+                        : (membership.unit_name ?? "Tingkat organisasi")}
+                      {membership.is_leader ? " · Pimpinan" : ""}
+                      {membership.is_primary ? " · Utama" : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Belum ada keanggotaan aktif. Tambahkan lewat halaman Organisasi.
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Unit, tim, dan jabatan diatur lewat keanggotaan di halaman
+              Organisasi.
+            </p>
           </div>
 
           <DialogFooter>

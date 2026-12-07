@@ -38,16 +38,18 @@ insert into test_ids (key, id) values
 -- Persiapan data
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name, parent_id)
+insert into public.units (id, code, name, short_name, parent_id)
 values
   (
     (select id from test_ids where key = 'unit_a'),
+    'TEST-PROYEK-UNIT-A',
     'Unit Proyek A',
     'Prj A',
     null
   ),
   (
     (select id from test_ids where key = 'unit_b'),
+    'TEST-PROYEK-UNIT-B',
     'Unit Proyek B',
     'Prj B',
     null

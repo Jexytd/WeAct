@@ -1,62 +1,104 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import {
+  membershipDraftSchema,
   positionDraftSchema,
+  teamDraftSchema,
   unitDraftSchema,
+  type MembershipDraft,
   type OrgResult,
   type PositionDraft,
+  type TeamDraft,
   type UnitDraft,
 } from "@/lib/org";
 import {
   canManageOrg,
   canManageUsers,
   roleDraftSchema,
+  type AppRole,
   type RoleDraft,
 } from "@/lib/roles";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 type SupabaseError = { code?: string; message: string };
+
+export type MembershipSaveResult =
+  | { ok: true; id: string; suggestedRole: AppRole | null }
+  | { ok: false; error: string };
 
 function firstIssue(error: { issues: { message: string }[] }) {
   return error.issues[0]?.message ?? "Data yang dikirim tidak valid.";
 }
 
+const MEMBERSHIP_ERRORS = [
+  "Tim ini sudah memiliki ketua aktif.",
+  "Unit ini sudah memiliki pemimpin aktif.",
+  "Sudah ada pimpinan organisasi aktif (Kepala atau Plt.).",
+  "Jabatan pelaksana tugas (Plt.) wajib memiliki tanggal selesai.",
+  "Keanggotaan mahasiswa magang wajib memiliki tanggal selesai.",
+  "Pegawai sudah memiliki keanggotaan utama aktif.",
+  "Pegawai sudah memiliki keanggotaan aktif yang sama.",
+  "Jabatan pemimpin pada node ini sudah terisi. Konfirmasi pengakhiran pemimpin saat ini.",
+  "Tanggal mulai harus setelah tanggal mulai pemimpin saat ini.",
+  "Jabatan sudah nonaktif dan tidak dapat dipakai.",
+  "Pegawai tidak ditemukan atau tidak aktif.",
+  "Tim sudah nonaktif.",
+  "Unit tidak ditemukan atau sudah nonaktif.",
+  "Unit keanggotaan harus sama dengan unit tim.",
+  "Jabatan pimpinan organisasi tidak boleh terikat unit atau tim.",
+  "Jabatan unit wajib memiliki unit.",
+  "Jabatan unit tidak boleh memiliki tim.",
+  "Jabatan tim wajib memiliki tim.",
+  "Jabatan tidak ditemukan.",
+  "Tim tidak ditemukan.",
+  "Jabatan wajib dipilih.",
+  "Anda tidak berwenang mengubah keanggotaan organisasi.",
+  "Keanggotaan tidak ditemukan atau sudah berakhir.",
+  "Anda tidak berwenang mengakhiri keanggotaan organisasi.",
+];
+
 function mappedError(
   error: SupabaseError,
-  context: "unit" | "position" | "role",
+  context: "unit" | "team" | "position" | "role" | "membership",
   fallback: string,
 ) {
   if (error.code === "23505") {
     if (context === "unit") {
-      return "Nama unit sudah dipakai pada induk yang sama.";
+      return "Kode unit sudah dipakai, atau nama unit sama pada induk yang sama.";
+    }
+    if (context === "team") {
+      return "Kode tim sudah dipakai, atau nama tim sama pada unit yang sama.";
+    }
+    if (context === "position") {
+      return "Kode jabatan sudah dipakai.";
     }
     if (context === "role") {
       return "Nama peran sudah dipakai.";
     }
-    return "Data jabatan sudah ada.";
+    return "Keanggotaan yang sama sudah tercatat.";
   }
 
   if (error.code === "23503") {
     return context === "role"
       ? "Peran masih dipakai oleh pengguna."
-      : "Data masih dipakai oleh bagian lain.";
+      : "Data masih dipakai oleh bagian lain. Nonaktifkan data ini bila perlu.";
   }
 
-  const known = [
-    "Unit tidak boleh menjadi induk dirinya sendiri.",
-    "Induk unit tidak boleh berasal dari turunan unit ini.",
-    "Jabatan tidak boleh menjadi atasan dirinya sendiri.",
-    "Atasan jabatan tidak boleh berasal dari bawahan jabatan ini.",
-    "Peran sistem tidak dapat dihapus.",
-    "Nama dan level akses peran sistem tidak dapat diubah.",
-    "Peran buatan tidak dapat dijadikan peran sistem.",
-    "Peran akses tidak ditemukan.",
-    "Minimal satu Kepala Kantor aktif harus tetap ada.",
-  ].find((message) => error.message.includes(message));
+  const known = MEMBERSHIP_ERRORS.find((message) =>
+    error.message.includes(message),
+  );
 
-  return known ?? fallback;
+  if (known) return known;
+
+  if (context === "membership" && error.message.includes("org_memberships_dates_check")) {
+    return "Tanggal selesai tidak boleh sebelum tanggal mulai.";
+  }
+
+  return fallback;
 }
 
 async function guard() {
@@ -85,8 +127,7 @@ async function roleGuard() {
   return { profile, error: null } as const;
 }
 
-async function hasAncestor(
-  table: "units" | "positions",
+async function unitHasAncestor(
   parentId: string | null,
   candidateId: string,
 ) {
@@ -95,12 +136,11 @@ async function hasAncestor(
 
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from(table)
+    .from("units")
     .select("id, parent_id");
 
   if (error) {
-    console.error(`hasAncestor(${table}): failed to read tree`, error.message);
-    // Let the database trigger make the final call.
+    console.error("unitHasAncestor: failed to read tree", error.message);
     return false;
   }
 
@@ -121,6 +161,15 @@ async function hasAncestor(
   return false;
 }
 
+function revalidateOrg() {
+  revalidatePath("/organisasi");
+  revalidatePath("/pengguna");
+  revalidatePath("/pimpinan");
+  revalidatePath("/tugas");
+}
+
+// Unit -----------------------------------------------------------------------
+
 export async function createUnit(draft: UnitDraft): Promise<OrgResult> {
   const access = await guard();
   if (!access.profile) return { ok: false, error: access.error };
@@ -132,10 +181,12 @@ export async function createUnit(draft: UnitDraft): Promise<OrgResult> {
 
   const supabase = await createClient();
   const { error } = await supabase.from("units").insert({
+    code: parsed.data.code,
     name: parsed.data.name,
     short_name: parsed.data.short_name || null,
     parent_id: parsed.data.parent_id,
     sort_order: parsed.data.sort_order,
+    is_active: parsed.data.is_active,
   });
 
   if (error) {
@@ -146,7 +197,7 @@ export async function createUnit(draft: UnitDraft): Promise<OrgResult> {
     };
   }
 
-  revalidatePath("/organisasi");
+  revalidateOrg();
   return { ok: true };
 }
 
@@ -157,14 +208,16 @@ export async function updateUnit(
   const access = await guard();
   if (!access.profile) return { ok: false, error: access.error };
 
+  if (!z.uuid().safeParse(id).success) {
+    return { ok: false, error: "Unit tidak ditemukan." };
+  }
+
   const parsed = unitDraftSchema.safeParse(draft);
   if (!parsed.success) {
     return { ok: false, error: firstIssue(parsed.error) };
   }
 
-  if (
-    await hasAncestor("units", parsed.data.parent_id, id)
-  ) {
+  if (await unitHasAncestor(parsed.data.parent_id, id)) {
     return {
       ok: false,
       error: "Induk unit tidak boleh berasal dari turunan unit ini.",
@@ -175,10 +228,12 @@ export async function updateUnit(
   const { data, error } = await supabase
     .from("units")
     .update({
+      code: parsed.data.code,
       name: parsed.data.name,
       short_name: parsed.data.short_name || null,
       parent_id: parsed.data.parent_id,
       sort_order: parsed.data.sort_order,
+      is_active: parsed.data.is_active,
     })
     .eq("id", id)
     .select("id")
@@ -196,7 +251,7 @@ export async function updateUnit(
     return { ok: false, error: "Unit tidak ditemukan." };
   }
 
-  revalidatePath("/organisasi");
+  revalidateOrg();
   return { ok: true };
 }
 
@@ -205,51 +260,53 @@ export async function deleteUnit(id: string): Promise<OrgResult> {
   if (!access.profile) return { ok: false, error: access.error };
 
   const supabase = await createClient();
+  const count = (table: "units" | "teams" | "org_memberships" | "tasks" | "profiles" | "positions", column: string) =>
+    supabase
+      .from(table)
+      .select("id", { count: "exact", head: true })
+      .eq(column, id);
 
-  const [children, tasks, people, positions] = await Promise.all([
-    supabase
-      .from("units")
-      .select("id", { count: "exact", head: true })
-      .eq("parent_id", id),
-    supabase
-      .from("tasks")
-      .select("id", { count: "exact", head: true })
-      .eq("unit_id", id),
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("unit_id", id),
-    supabase
-      .from("positions")
-      .select("id", { count: "exact", head: true })
-      .eq("unit_id", id),
-  ]);
+  const [children, teams, memberships, tasks, people, positions] =
+    await Promise.all([
+      count("units", "parent_id"),
+      count("teams", "unit_id"),
+      count("org_memberships", "unit_id"),
+      count("tasks", "unit_id"),
+      count("profiles", "unit_id"),
+      count("positions", "unit_id"),
+    ]);
 
-  if (children.error || tasks.error || people.error || positions.error) {
-    console.error(
-      "deleteUnit precheck failed",
-      children.error?.message ??
-        tasks.error?.message ??
-        people.error?.message ??
-        positions.error?.message,
-    );
-    return {
-      ok: false,
-      error: "Unit tidak dapat diperiksa. Coba lagi.",
-    };
+  const failed = [
+    children,
+    teams,
+    memberships,
+    tasks,
+    people,
+    positions,
+  ].find((result) => result.error);
+
+  if (failed?.error) {
+    console.error("deleteUnit precheck failed", failed.error.message);
+    return { ok: false, error: "Unit tidak dapat diperiksa. Coba lagi." };
   }
 
   if ((children.count ?? 0) > 0) {
     return { ok: false, error: "Unit masih memiliki sub-unit." };
   }
+  if ((teams.count ?? 0) > 0) {
+    return { ok: false, error: "Unit masih memiliki tim." };
+  }
+  if ((memberships.count ?? 0) > 0) {
+    return { ok: false, error: "Unit masih memiliki keanggotaan." };
+  }
   if ((tasks.count ?? 0) > 0) {
     return { ok: false, error: "Unit masih dipakai oleh tugas." };
   }
   if ((people.count ?? 0) > 0) {
-    return { ok: false, error: "Unit masih dipakai oleh pegawai." };
+    return { ok: false, error: "Unit masih dipakai oleh profil pegawai." };
   }
   if ((positions.count ?? 0) > 0) {
-    return { ok: false, error: "Unit masih dipakai oleh jabatan." };
+    return { ok: false, error: "Unit masih dipakai oleh jabatan lama." };
   }
 
   const { error } = await supabase.from("units").delete().eq("id", id);
@@ -258,13 +315,170 @@ export async function deleteUnit(id: string): Promise<OrgResult> {
     console.error("deleteUnit failed", error.message);
     return {
       ok: false,
-      error: mappedError(error, "unit", "Unit gagal dihapus. Coba lagi."),
+      error: mappedError(
+        error,
+        "unit",
+        "Unit masih dipakai data lain. Nonaktifkan unit ini.",
+      ),
     };
   }
 
-  revalidatePath("/organisasi");
+  revalidateOrg();
   return { ok: true };
 }
+
+// Tim ------------------------------------------------------------------------
+
+export async function createTeam(draft: TeamDraft): Promise<OrgResult> {
+  const access = await guard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  const parsed = teamDraftSchema.safeParse(draft);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  const supabase = await createClient();
+  const { data: unit, error: unitError } = await supabase
+    .from("units")
+    .select("id, is_active")
+    .eq("id", parsed.data.unit_id)
+    .maybeSingle();
+
+  if (unitError) {
+    console.error("createTeam unit lookup failed", unitError.message);
+    return { ok: false, error: "Unit tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (!unit) {
+    return { ok: false, error: "Unit tidak ditemukan." };
+  }
+
+  if (!unit.is_active) {
+    return { ok: false, error: "Unit sudah nonaktif." };
+  }
+
+  const { error } = await supabase.from("teams").insert({
+    unit_id: parsed.data.unit_id,
+    code: parsed.data.code,
+    name: parsed.data.name,
+    short_name: parsed.data.short_name || null,
+    sort_order: parsed.data.sort_order,
+    is_active: parsed.data.is_active,
+  });
+
+  if (error) {
+    console.error("createTeam failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(error, "team", "Tim gagal disimpan. Coba lagi."),
+    };
+  }
+
+  revalidateOrg();
+  return { ok: true };
+}
+
+export async function updateTeam(
+  id: string,
+  draft: TeamDraft,
+): Promise<OrgResult> {
+  const access = await guard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  if (!z.uuid().safeParse(id).success) {
+    return { ok: false, error: "Tim tidak ditemukan." };
+  }
+
+  const parsed = teamDraftSchema.safeParse(draft);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("teams")
+    .update({
+      unit_id: parsed.data.unit_id,
+      code: parsed.data.code,
+      name: parsed.data.name,
+      short_name: parsed.data.short_name || null,
+      sort_order: parsed.data.sort_order,
+      is_active: parsed.data.is_active,
+    })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("updateTeam failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(error, "team", "Tim gagal diperbarui. Coba lagi."),
+    };
+  }
+
+  if (!data) {
+    return { ok: false, error: "Tim tidak ditemukan." };
+  }
+
+  revalidateOrg();
+  return { ok: true };
+}
+
+export async function deleteTeam(id: string): Promise<OrgResult> {
+  const access = await guard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  const supabase = await createClient();
+  const [memberships, tasks] = await Promise.all([
+    supabase
+      .from("org_memberships")
+      .select("id", { count: "exact", head: true })
+      .eq("team_id", id),
+    supabase
+      .from("tasks")
+      .select("id", { count: "exact", head: true })
+      .eq("team_id", id),
+  ]);
+
+  if (memberships.error || tasks.error) {
+    console.error(
+      "deleteTeam precheck failed",
+      memberships.error?.message ?? tasks.error?.message,
+    );
+    return { ok: false, error: "Tim tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if ((memberships.count ?? 0) > 0) {
+    return {
+      ok: false,
+      error: "Tim masih memiliki keanggotaan. Akhiri keanggotaan atau nonaktifkan tim.",
+    };
+  }
+
+  if ((tasks.count ?? 0) > 0) {
+    return {
+      ok: false,
+      error: "Tim masih dipakai oleh tugas. Nonaktifkan tim ini.",
+    };
+  }
+
+  const { error } = await supabase.from("teams").delete().eq("id", id);
+
+  if (error) {
+    console.error("deleteTeam failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(error, "team", "Tim gagal dihapus. Coba lagi."),
+    };
+  }
+
+  revalidateOrg();
+  return { ok: true };
+}
+
+// Jabatan --------------------------------------------------------------------
 
 export async function createPosition(
   draft: PositionDraft,
@@ -277,12 +491,25 @@ export async function createPosition(
     return { ok: false, error: firstIssue(parsed.error) };
   }
 
+  if (parsed.data.is_acting && parsed.data.scope !== "organization") {
+    return {
+      ok: false,
+      error: "Pelaksana tugas (Plt.) hanya berlaku untuk jabatan pimpinan.",
+    };
+  }
+
   const supabase = await createClient();
   const { error } = await supabase.from("positions").insert({
+    code: parsed.data.code,
     title: parsed.data.title,
-    unit_id: parsed.data.unit_id,
-    parent_id: parsed.data.parent_id,
+    scope: parsed.data.scope,
+    is_leader: parsed.data.is_leader,
+    is_acting: parsed.data.is_acting,
+    default_role: parsed.data.default_role,
     sort_order: parsed.data.sort_order,
+    is_active: parsed.data.is_active,
+    parent_id: null,
+    unit_id: null,
   });
 
   if (error) {
@@ -297,7 +524,7 @@ export async function createPosition(
     };
   }
 
-  revalidatePath("/organisasi");
+  revalidateOrg();
   return { ok: true };
 }
 
@@ -308,15 +535,19 @@ export async function updatePosition(
   const access = await guard();
   if (!access.profile) return { ok: false, error: access.error };
 
+  if (!z.uuid().safeParse(id).success) {
+    return { ok: false, error: "Jabatan tidak ditemukan." };
+  }
+
   const parsed = positionDraftSchema.safeParse(draft);
   if (!parsed.success) {
     return { ok: false, error: firstIssue(parsed.error) };
   }
 
-  if (await hasAncestor("positions", parsed.data.parent_id, id)) {
+  if (parsed.data.is_acting && parsed.data.scope !== "organization") {
     return {
       ok: false,
-      error: "Atasan jabatan tidak boleh berasal dari bawahan jabatan ini.",
+      error: "Pelaksana tugas (Plt.) hanya berlaku untuk jabatan pimpinan.",
     };
   }
 
@@ -324,10 +555,14 @@ export async function updatePosition(
   const { data, error } = await supabase
     .from("positions")
     .update({
+      code: parsed.data.code,
       title: parsed.data.title,
-      unit_id: parsed.data.unit_id,
-      parent_id: parsed.data.parent_id,
+      scope: parsed.data.scope,
+      is_leader: parsed.data.is_leader,
+      is_acting: parsed.data.is_acting,
+      default_role: parsed.data.default_role,
       sort_order: parsed.data.sort_order,
+      is_active: parsed.data.is_active,
     })
     .eq("id", id)
     .select("id")
@@ -349,7 +584,7 @@ export async function updatePosition(
     return { ok: false, error: "Jabatan tidak ditemukan." };
   }
 
-  revalidatePath("/organisasi");
+  revalidateOrg();
   return { ok: true };
 }
 
@@ -358,34 +593,38 @@ export async function deletePosition(id: string): Promise<OrgResult> {
   if (!access.profile) return { ok: false, error: access.error };
 
   const supabase = await createClient();
-
-  const [children, people] = await Promise.all([
+  const [memberships, profiles] = await Promise.all([
     supabase
-      .from("positions")
+      .from("org_memberships")
       .select("id", { count: "exact", head: true })
-      .eq("parent_id", id),
+      .eq("position_id", id),
     supabase
       .from("profiles")
       .select("id", { count: "exact", head: true })
       .eq("position_id", id),
   ]);
 
-  if (children.error || people.error) {
+  if (memberships.error || profiles.error) {
     console.error(
       "deletePosition precheck failed",
-      children.error?.message ?? people.error?.message,
+      memberships.error?.message ?? profiles.error?.message,
     );
+    return { ok: false, error: "Jabatan tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if ((memberships.count ?? 0) > 0) {
     return {
       ok: false,
-      error: "Jabatan tidak dapat diperiksa. Coba lagi.",
+      error:
+        "Jabatan masih dipakai riwayat keanggotaan. Nonaktifkan jabatan ini.",
     };
   }
 
-  if ((children.count ?? 0) > 0) {
-    return { ok: false, error: "Jabatan masih memiliki bawahan." };
-  }
-  if ((people.count ?? 0) > 0) {
-    return { ok: false, error: "Jabatan masih dipegang pegawai." };
+  if ((profiles.count ?? 0) > 0) {
+    return {
+      ok: false,
+      error: "Jabatan masih dipakai profil pegawai. Nonaktifkan jabatan ini.",
+    };
   }
 
   const { error } = await supabase.from("positions").delete().eq("id", id);
@@ -397,14 +636,216 @@ export async function deletePosition(id: string): Promise<OrgResult> {
       error: mappedError(
         error,
         "position",
-        "Jabatan gagal dihapus. Coba lagi.",
+        "Jabatan masih dipakai data lain. Nonaktifkan jabatan ini.",
       ),
     };
   }
 
-  revalidatePath("/organisasi");
+  revalidateOrg();
   return { ok: true };
 }
+
+// Keanggotaan ----------------------------------------------------------------
+
+export async function saveMembership(
+  draft: MembershipDraft,
+  replaceCurrentLeader = false,
+): Promise<MembershipSaveResult> {
+  const access = await guard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  const parsed = membershipDraftSchema.safeParse(draft);
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  const supabase = await createClient();
+  const { data: position, error: positionError } = await supabase
+    .from("positions")
+    .select("id, code, scope, is_leader, is_acting, default_role, is_active")
+    .eq("id", parsed.data.position_id)
+    .maybeSingle();
+
+  if (positionError) {
+    console.error("saveMembership position lookup failed", positionError.message);
+    return { ok: false, error: "Jabatan tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (!position) {
+    return { ok: false, error: "Jabatan tidak ditemukan." };
+  }
+
+  let unitId = parsed.data.unit_id;
+  let teamId = parsed.data.team_id;
+
+  if (position.scope === "organization") {
+    unitId = null;
+    teamId = null;
+  } else if (position.scope === "unit") {
+    if (!unitId) {
+      return { ok: false, error: "Pilih unit untuk jabatan ini." };
+    }
+    teamId = null;
+  } else {
+    if (!teamId) {
+      return { ok: false, error: "Pilih tim untuk jabatan ini." };
+    }
+    unitId = null;
+  }
+
+  const { data, error } = await supabase.rpc("save_org_membership", {
+    p_user_id: parsed.data.user_id,
+    p_unit_id: unitId as unknown as string,
+    p_team_id: teamId as unknown as string,
+    p_position_id: parsed.data.position_id,
+    p_is_primary: parsed.data.is_primary,
+    p_start_date: parsed.data.start_date,
+    p_end_date: (parsed.data.end_date ?? null) as unknown as string,
+    p_note: parsed.data.note,
+    p_replace_current_leader: replaceCurrentLeader,
+  });
+
+  if (error) {
+    console.error("saveMembership failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(
+        error,
+        "membership",
+        "Keanggotaan gagal disimpan. Coba lagi.",
+      ),
+    };
+  }
+
+  const [personResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", parsed.data.user_id)
+      .maybeSingle(),
+  ]);
+
+  const currentRole = personResult.data?.role ?? null;
+  const suggestedRole =
+    position.default_role && position.default_role !== currentRole
+      ? position.default_role
+      : null;
+
+  revalidateOrg();
+  return { ok: true, id: data, suggestedRole };
+}
+
+export async function endMembership(
+  membershipId: string,
+  endDate: string,
+): Promise<OrgResult> {
+  const access = await guard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  const parsedId = z.uuid().safeParse(membershipId);
+  const parsedDate = z.iso.date().safeParse(endDate);
+
+  if (!parsedId.success) {
+    return { ok: false, error: "Keanggotaan tidak ditemukan." };
+  }
+
+  if (!parsedDate.success) {
+    return { ok: false, error: "Tanggal selesai tidak valid." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("end_org_membership", {
+    p_membership_id: parsedId.data,
+    p_end_date: parsedDate.data,
+  });
+
+  if (error) {
+    console.error("endMembership failed", error.message);
+    return {
+      ok: false,
+      error: mappedError(
+        error,
+        "membership",
+        "Keanggotaan gagal diakhiri. Coba lagi.",
+      ),
+    };
+  }
+
+  revalidateOrg();
+  return { ok: true };
+}
+
+export async function applyMembershipRoleSuggestion(
+  userId: string,
+  role: AppRole,
+): Promise<OrgResult> {
+  const access = await roleGuard();
+  if (!access.profile) return { ok: false, error: access.error };
+
+  if (!z.uuid().safeParse(userId).success) {
+    return { ok: false, error: "Pengguna tidak ditemukan." };
+  }
+
+  if (userId === access.profile.id) {
+    return { ok: false, error: "Peran Anda sendiri tidak dapat diubah." };
+  }
+
+  const parsedRole = z
+    .enum([
+      "kepala_kantor",
+      "wakil_kepala",
+      "kepala_bagian",
+      "kepala_subbagian",
+      "ketua_tim",
+      "staf",
+    ] as [AppRole, ...AppRole[]])
+    .safeParse(role);
+
+  if (!parsedRole.success) {
+    return { ok: false, error: "Peran akses tidak valid." };
+  }
+
+  const admin = createAdminClient();
+  const { data: roleRow, error: roleError } = await admin
+    .from("roles")
+    .select("id, base_role")
+    .eq("base_role", parsedRole.data)
+    .eq("is_system", true)
+    .maybeSingle();
+
+  if (roleError) {
+    console.error("applyMembershipRoleSuggestion role lookup failed", roleError.message);
+    return { ok: false, error: "Peran akses tidak dapat diperiksa. Coba lagi." };
+  }
+
+  if (!roleRow) {
+    return { ok: false, error: "Peran akses sistem tidak ditemukan." };
+  }
+
+  const { data, error } = await admin
+    .from("profiles")
+    .update({ role: roleRow.base_role, role_id: roleRow.id })
+    .eq("id", userId)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("applyMembershipRoleSuggestion failed", error.message);
+    return {
+      ok: false,
+      error: "Peran pengguna gagal diubah. Coba lagi.",
+    };
+  }
+
+  if (!data) {
+    return { ok: false, error: "Pengguna tidak ditemukan." };
+  }
+
+  revalidateOrg();
+  return { ok: true };
+}
+
+// Peran akses -----------------------------------------------------------------
 
 export async function createRole(draft: RoleDraft): Promise<OrgResult> {
   const access = await roleGuard();
@@ -432,8 +873,7 @@ export async function createRole(draft: RoleDraft): Promise<OrgResult> {
     };
   }
 
-  revalidatePath("/organisasi");
-  revalidatePath("/pengguna");
+  revalidateOrg();
   return { ok: true };
 }
 
@@ -500,8 +940,7 @@ export async function updateRole(
     return { ok: false, error: "Peran tidak ditemukan." };
   }
 
-  revalidatePath("/organisasi");
-  revalidatePath("/pengguna");
+  revalidateOrg();
   return { ok: true };
 }
 
@@ -556,7 +995,6 @@ export async function deleteRole(id: string): Promise<OrgResult> {
     };
   }
 
-  revalidatePath("/organisasi");
-  revalidatePath("/pengguna");
+  revalidateOrg();
   return { ok: true };
 }

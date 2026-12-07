@@ -1333,11 +1333,99 @@ export type Database = {
           },
         ]
       }
-      positions: {
+      org_memberships: {
         Row: {
           created_at: string
+          created_by: string | null
+          end_date: string | null
           id: string
+          is_primary: boolean
+          note: string | null
+          position_id: string
+          start_date: string
+          team_id: string | null
+          unit_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          is_primary?: boolean
+          note?: string | null
+          position_id: string
+          start_date?: string
+          team_id?: string | null
+          unit_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          is_primary?: boolean
+          note?: string | null
+          position_id?: string
+          start_date?: string
+          team_id?: string | null
+          unit_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_memberships_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_memberships_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_memberships_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_memberships_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_memberships_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      positions: {
+        Row: {
+          code: string
+          created_at: string
+          default_role: Database["public"]["Enums"]["app_role"] | null
+          id: string
+          is_acting: boolean
+          is_active: boolean
+          is_leader: boolean
           parent_id: string | null
+          scope: Database["public"]["Enums"]["position_scope"]
           sort_order: number
           title: string
           unit_id: string | null
@@ -1345,18 +1433,30 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          code: string
           created_at?: string
+          default_role?: Database["public"]["Enums"]["app_role"] | null
           id?: string
+          is_acting?: boolean
+          is_active?: boolean
+          is_leader?: boolean
           parent_id?: string | null
+          scope?: Database["public"]["Enums"]["position_scope"]
           sort_order?: number
           title: string
           unit_id?: string | null
           updated_at?: string
         }
         Update: {
+          code?: string
           created_at?: string
+          default_role?: Database["public"]["Enums"]["app_role"] | null
           id?: string
+          is_acting?: boolean
+          is_active?: boolean
+          is_leader?: boolean
           parent_id?: string | null
+          scope?: Database["public"]["Enums"]["position_scope"]
           sort_order?: number
           title?: string
           unit_id?: string | null
@@ -1401,7 +1501,7 @@ export type Database = {
           is_active?: boolean
           position_id?: string | null
           role?: Database["public"]["Enums"]["app_role"]
-          role_id?: string
+          role_id: string
           unit_id?: string | null
           updated_at?: string
         }
@@ -1896,6 +1996,7 @@ export type Database = {
           project_id: string | null
           start_date: string
           status: Database["public"]["Enums"]["task_status"]
+          team_id: string | null
           title: string
           unit_id: string
           updated_at: string
@@ -1917,6 +2018,7 @@ export type Database = {
           project_id?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["task_status"]
+          team_id?: string | null
           title: string
           unit_id: string
           updated_at?: string
@@ -1937,6 +2039,7 @@ export type Database = {
           project_id?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["task_status"]
+          team_id?: string | null
           title?: string
           unit_id?: string
           updated_at?: string
@@ -1978,7 +2081,59 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tasks_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tasks_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teams: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          short_name: string | null
+          sort_order: number
+          unit_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          short_name?: string | null
+          sort_order?: number
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          short_name?: string | null
+          sort_order?: number
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teams_unit_id_fkey"
             columns: ["unit_id"]
             isOneToOne: false
             referencedRelation: "units"
@@ -1988,8 +2143,10 @@ export type Database = {
       }
       units: {
         Row: {
+          code: string
           created_at: string
           id: string
+          is_active: boolean
           name: string
           parent_id: string | null
           short_name: string | null
@@ -1998,8 +2155,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          code: string
           created_at?: string
           id?: string
+          is_active?: boolean
           name: string
           parent_id?: string | null
           short_name?: string | null
@@ -2007,8 +2166,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          code?: string
           created_at?: string
           id?: string
+          is_active?: boolean
           name?: string
           parent_id?: string | null
           short_name?: string | null
@@ -2030,6 +2191,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      active_memberships: {
+        Args: { p_user: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          end_date: string | null
+          id: string
+          is_primary: boolean
+          note: string | null
+          position_id: string
+          start_date: string
+          team_id: string | null
+          unit_id: string | null
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "org_memberships"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       approval_direct_manager: { Args: { p_profile: string }; Returns: string }
       approval_object_request_id: { Args: { p_name: string }; Returns: string }
       approval_parent_unit_manager: {
@@ -2247,6 +2431,10 @@ export type Database = {
           unit_id: string
         }[]
       }
+      end_org_membership: {
+        Args: { p_end_date?: string; p_membership_id: string }
+        Returns: undefined
+      }
       entity_history: {
         Args: {
           p_entity_id: string
@@ -2283,12 +2471,37 @@ export type Database = {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_auditor: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_leader: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_letter_participant: { Args: { p_letter: string }; Returns: boolean }
+      is_letter_registrar: { Args: { p_unit: string }; Returns: boolean }
+      is_org_leader: { Args: { p_user: string }; Returns: boolean }
+      is_project_member: {
+        Args: {
+          include_viewer?: boolean
+          target_project: string
+          target_user: string
+        }
+        Returns: boolean
+      }
+      is_project_viewer: { Args: { target_project: string }; Returns: boolean }
+      is_team_member: {
+        Args: { p_team: string; p_user: string }
+        Returns: boolean
+      }
+      leadership_assert_team: {
+        Args: {
+          p_include_children: boolean
+          p_team_id: string
+          p_unit_id: string
+        }
+        Returns: undefined
+      }
       leadership_bottlenecks: {
         Args: {
           p_include_children: boolean
           p_period_end: string
           p_period_start: string
-          p_unit_id: string | null
+          p_team_id?: string
+          p_unit_id: string
         }
         Returns: {
           context: string
@@ -2298,8 +2511,12 @@ export type Database = {
           name: string
           oldest_days: number
           ref_id: string
-          subject: string | null
+          subject: string
         }[]
+      }
+      leadership_business_days: {
+        Args: { from_date: string; to_date: string }
+        Returns: number
       }
       leadership_log_export: {
         Args: {
@@ -2307,61 +2524,108 @@ export type Database = {
           p_period_end: string
           p_period_start: string
           p_section: string
-          p_unit_id: string | null
+          p_team_id?: string
+          p_unit_id: string
         }
         Returns: number
+      }
+      leadership_overdue_dispositions: {
+        Args: {
+          p_include_children: boolean
+          p_team_id?: string
+          p_unit_id: string
+        }
+        Returns: {
+          agenda_number: string
+          classification: Database["public"]["Enums"]["letter_classification"]
+          days_overdue: number
+          disposition_id: string
+          due_date: string
+          letter_id: string
+          recipient_id: string
+          recipient_name: string
+          subject: string
+        }[]
+      }
+      leadership_pending_approvals: {
+        Args: {
+          p_include_children: boolean
+          p_team_id?: string
+          p_unit_id: string
+        }
+        Returns: {
+          activated_at: string
+          approver_id: string
+          approver_name: string
+          request_id: string
+          unit_id: string
+          waiting_days: number
+        }[]
       }
       leadership_projects_at_risk: {
         Args: {
           p_include_children: boolean
           p_period_end: string
           p_period_start: string
-          p_unit_id: string | null
+          p_team_id?: string
+          p_unit_id: string
         }
         Returns: {
           code: string
           due_date: string
           elapsed_percent: number
-          lead_name: string | null
+          lead_name: string
           name: string
           progress_percent: number
           project_id: string
           reason: string
           remaining_days: number
           unit_id: string
-          unit_name: string | null
+          unit_name: string
         }[]
       }
+      leadership_scope_units: {
+        Args: { p_include_children: boolean; p_unit_id: string }
+        Returns: string[]
+      }
+      leadership_scope_user_ids: { Args: { p_user: string }; Returns: string[] }
       leadership_summary: {
         Args: {
           p_include_children: boolean
           p_period_end: string
           p_period_start: string
-          p_unit_id: string | null
+          p_team_id?: string
+          p_unit_id: string
         }
         Returns: {
           active_tasks: number
           completed_period: number
-          completion_data_since: string | null
+          completion_data_since: string
           done_missing_completion: number
           on_time_period: number
-          on_time_rate: number | null
+          on_time_rate: number
           overdue_dispositions: number
           overdue_tasks: number
           pending_approvals: number
           prev_completed: number
           prev_on_time: number
-          prev_on_time_rate: number | null
+          prev_on_time_rate: number
           projects_active: number
           projects_at_risk: number
         }[]
       }
+      leadership_team_members: {
+        Args: { p_team_id: string }
+        Returns: string[]
+      }
+      leadership_today: { Args: Record<PropertyKey, never>; Returns: string }
       leadership_trend: {
         Args: {
           p_include_children: boolean
           p_period_end: string
           p_period_start: string
-          p_unit_id: string | null
+          p_team_id?: string
+          p_unit_id: string
         }
         Returns: {
           bucket_start: string
@@ -2374,17 +2638,19 @@ export type Database = {
           p_include_children: boolean
           p_period_end: string
           p_period_start: string
-          p_unit_id: string | null
+          p_team_id?: string
+          p_unit_id: string
         }
         Returns: {
           active_tasks: number
           completed_period: number
           on_time_period: number
-          on_time_rate: number | null
+          on_time_rate: number
           overdue_dispositions: number
           overdue_tasks: number
           pending_approvals: number
           projects_at_risk: number
+          team_id: string
           unit_id: string
           unit_name: string
         }[]
@@ -2394,7 +2660,8 @@ export type Database = {
           p_include_children: boolean
           p_period_end: string
           p_period_start: string
-          p_unit_id: string | null
+          p_team_id?: string
+          p_unit_id: string
         }
         Returns: {
           active_tasks: number
@@ -2402,22 +2669,13 @@ export type Database = {
           full_name: string
           open_dispositions: number
           overdue_tasks: number
-          position_name: string | null
+          position_name: string
           profile_id: string
           role: Database["public"]["Enums"]["app_role"]
         }[]
       }
-      is_letter_participant: { Args: { p_letter: string }; Returns: boolean }
-      is_letter_registrar: { Args: { p_unit: string }; Returns: boolean }
-      is_project_member: {
-        Args: {
-          include_viewer?: boolean
-          target_project: string
-          target_user: string
-        }
-        Returns: boolean
-      }
-      is_project_viewer: { Args: { target_project: string }; Returns: boolean }
+      led_team_ids: { Args: { p_user: string }; Returns: string[] }
+      led_unit_ids: { Args: { p_user: string }; Returns: string[] }
       letter_object_letter: { Args: { p_name: string }; Returns: string }
       letter_object_unit: { Args: { p_name: string }; Returns: string }
       log_event: {
@@ -2446,6 +2704,7 @@ export type Database = {
       next_letter_agenda: { Args: Record<PropertyKey, never>; Returns: string }
       notification_actor_name: { Args: { p_actor: string }; Returns: string }
       notification_excerpt: { Args: { p_body: string }; Returns: string }
+      org_leader_id: { Args: Record<PropertyKey, never>; Returns: string }
       preview_approval_flow: {
         Args: {
           p_flow_id: string
@@ -2460,6 +2719,29 @@ export type Database = {
           step_name: string
           step_order: number
         }[]
+      }
+      primary_membership: {
+        Args: { p_user: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          end_date: string | null
+          id: string
+          is_primary: boolean
+          note: string | null
+          position_id: string
+          start_date: string
+          team_id: string | null
+          unit_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "org_memberships"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       register_letter: {
         Args: {
@@ -2541,6 +2823,20 @@ export type Database = {
           saved_flow_id: string
         }[]
       }
+      save_org_membership: {
+        Args: {
+          p_end_date: string
+          p_is_primary: boolean
+          p_note: string
+          p_position_id: string
+          p_replace_current_leader?: boolean
+          p_start_date: string
+          p_team_id: string
+          p_unit_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       seed_default_approval_flows: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -2559,7 +2855,10 @@ export type Database = {
           position_title: string
         }[]
       }
+      team_leader_id: { Args: { p_team: string }; Returns: string }
       unit_chain: { Args: { target: string }; Returns: string[] }
+      unit_descendants: { Args: { target: string }; Returns: string[] }
+      unit_leader_id: { Args: { p_unit: string }; Returns: string }
       verify_audit_chain: {
         Args: { p_from_id?: number; p_to_id?: number }
         Returns: {
@@ -2591,6 +2890,8 @@ export type Database = {
         | "specific_user"
         | "position_in_unit"
         | "project_lead"
+        | "team_leader"
+        | "org_leader"
       approval_status:
         | "draft"
         | "pending"
@@ -2640,6 +2941,7 @@ export type Database = {
         | "letter_completed"
         | "disposition_due"
         | "disposition_overdue"
+      position_scope: "organization" | "unit" | "team"
       project_role: "lead" | "member" | "viewer"
       project_status:
         | "planning"
@@ -2799,6 +3101,8 @@ export const Constants = {
         "specific_user",
         "position_in_unit",
         "project_lead",
+        "team_leader",
+        "org_leader",
       ],
       approval_status: [
         "draft",
@@ -2854,6 +3158,7 @@ export const Constants = {
         "disposition_due",
         "disposition_overdue",
       ],
+      position_scope: ["organization", "unit", "team"],
       project_role: ["lead", "member", "viewer"],
       project_status: [
         "planning",

@@ -53,18 +53,20 @@ alter table public.incoming_letter_contents disable trigger user;
 -- Unit: satu induk dengan sepuluh sub-unit
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name, parent_id, sort_order)
+insert into public.units (id, code, name, short_name, parent_id, sort_order)
 values (
   '99999999-0000-4000-8000-000000000001',
+  'TEST-PERF-ROOT',
   'Unit Performa',
   'Performa',
   null,
   90
 );
 
-insert into public.units (id, name, short_name, parent_id, sort_order)
+insert into public.units (id, code, name, short_name, parent_id, sort_order)
 select
   ('99999999-0000-4000-8000-0000000001' || lpad(g::text, 2, '0'))::uuid,
+  'TEST-PERF-' || lpad(g::text, 2, '0'),
   'Sub Unit Performa ' || g,
   'Performa ' || g,
   '99999999-0000-4000-8000-000000000001',

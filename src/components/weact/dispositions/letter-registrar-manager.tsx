@@ -46,6 +46,7 @@ type RegistrarAdminData = {
     role: AppRole;
     unit_id: string | null;
     unit_name: string | null;
+    umum_member: boolean;
   }[];
   registrars: { unit_id: string; profile_id: string; created_at: string }[];
 };
@@ -95,10 +96,27 @@ export function LetterRegistrarManager({
   const availablePeople = data.people.filter(
     (person) => !assignedIds.has(person.id),
   );
+  const availableUmum = availablePeople.filter((person) => person.umum_member);
+  const availableOthers = availablePeople.filter(
+    (person) => !person.umum_member,
+  );
+
+  function defaultRegistrarId(unitId: string) {
+    const assigned = new Set(
+      data.registrars
+        .filter((assignment) => assignment.unit_id === unitId)
+        .map((assignment) => assignment.profile_id),
+    );
+    return (
+      data.people.find(
+        (person) => person.umum_member && !assigned.has(person.id),
+      )?.id ?? ""
+    );
+  }
 
   function openAdd(unitId: string) {
     setOpenUnitId(unitId);
-    setSelectedPerson("");
+    setSelectedPerson(defaultRegistrarId(unitId));
     setError(null);
     setBusy(false);
   }
@@ -275,6 +293,9 @@ export function LetterRegistrarManager({
 
           <div className="space-y-2">
             <Label htmlFor="registrar-person">Pegawai</Label>
+            <p className="text-xs text-muted-foreground">
+              Default anggota aktif Umum/TU. Pegawai lain tetap dapat dipilih.
+            </p>
             {availablePeople.length === 0 ? (
               <p className="rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
                 Semua pegawai aktif sudah menjadi registrar unit ini.
@@ -291,10 +312,14 @@ export function LetterRegistrarManager({
                   <SelectValue placeholder="Pilih pegawai" />
                 </SelectTrigger>
                 <SelectContent>
-                  {availablePeople.map((person) => (
+                  {[...availableUmum, ...availableOthers].map((person) => (
                     <SelectItem key={person.id} value={person.id}>
                       {person.full_name}
-                      {person.unit_name ? ` — ${person.unit_name}` : ""}
+                      {person.umum_member
+                        ? " — Umum/TU"
+                        : person.unit_name
+                          ? ` — ${person.unit_name}`
+                          : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>

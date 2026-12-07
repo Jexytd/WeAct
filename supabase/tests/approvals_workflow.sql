@@ -77,28 +77,32 @@ grant execute on function public._test_expect_error(text, text) to authenticated
 -- Persiapan data
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name, parent_id)
+insert into public.units (id, code, name, short_name, parent_id)
 values
   (
     (select id from test_ids where key = 'unit_a'),
+    'TEST-APPROVAL-UNIT-A',
     'Unit Uji Utama',
     'Uji A',
     null
   ),
   (
     (select id from test_ids where key = 'unit_b'),
+    'TEST-APPROVAL-UNIT-B',
     'Unit Uji Cabang',
     'Uji B',
     (select id from test_ids where key = 'unit_a')
   ),
   (
     (select id from test_ids where key = 'unit_c'),
+    'TEST-APPROVAL-UNIT-C',
     'Unit Uji Mandiri',
     'Uji C',
     null
   ),
   (
     (select id from test_ids where key = 'unit_d'),
+    'TEST-APPROVAL-UNIT-D',
     'Unit Uji Beku',
     'Uji D',
     null

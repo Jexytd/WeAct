@@ -10,12 +10,14 @@ import {
   buildCsv,
   formatPeriodSlug,
   leadershipQuery,
+  todayJakarta,
   unitFileCode,
   type LeadershipBottleneckRow,
   type LeadershipParams,
   type LeadershipProjectRiskRow,
   type LeadershipSection,
   type LeadershipSummaryRow,
+  type LeadershipTeam,
   type LeadershipTrendRow,
   type LeadershipUnit,
   type LeadershipUnitRow,
@@ -32,11 +34,16 @@ export class LeadershipAccessError extends Error {
 export type LeadershipHeaderData = {
   profile: Profile;
   units: LeadershipUnit[];
+  teams: LeadershipTeam[];
   allowedUnitIds: Set<string>;
+  allowedTeamIds: Set<string>;
   selectedUnitId: string | null;
   selectedUnitName: string | null;
+  selectedTeamId: string | null;
+  selectedTeam: LeadershipTeam | null;
   scopeLabel: string;
   seesAll: boolean;
+  orgLeader: boolean;
   updatedAt: Date;
 };
 
@@ -58,55 +65,172 @@ export async function loadLeadershipHeader(
   if (!isLeader(profile.role)) return null;
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("units")
-    .select("id, name, short_name, parent_id, sort_order")
-    .order("sort_order", { ascending: true })
-    .order("name", { ascending: true });
+  const today = todayJakarta();
 
-  if (error) {
-    throw new Error(`loadLeadershipHeader: ${error.message}`);
+  const [unitsResult, teamsResult, membershipsResult, positionsResult] =
+    await Promise.all([
+      supabase
+        .from("units")
+        .select("id, name, short_name, parent_id, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      supabase
+        .from("teams")
+        .select("id, unit_id, code, name, short_name, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      supabase
+        .from("org_memberships")
+        .select("unit_id, team_id, position_id")
+        .eq("user_id", profile.id)
+        .lte("start_date", today)
+        .or(`end_date.is.null,end_date.gte.${today}`),
+      supabase
+        .from("positions")
+        .select("id, scope, is_leader")
+        .eq("is_active", true),
+    ]);
+
+  if (unitsResult.error) {
+    throw new Error(`loadLeadershipHeader: ${unitsResult.error.message}`);
   }
 
-  const units = (data ?? []) as LeadershipUnit[];
-  const seesAll = seesAllTasks(profile.role);
-  const allowedUnitIds = seesAll
-    ? new Set(units.map((unit) => unit.id))
-    : subtreeIds(units, profile.unit_id);
+  if (teamsResult.error) {
+    throw new Error(`loadLeadershipHeader: ${teamsResult.error.message}`);
+  }
 
-  const selectedUnitId =
-    params.unitId && allowedUnitIds.has(params.unitId) ? params.unitId : null;
-  const selected = selectedUnitId
+  if (membershipsResult.error) {
+    throw new Error(`loadLeadershipHeader: ${membershipsResult.error.message}`);
+  }
+
+  if (positionsResult.error) {
+    throw new Error(`loadLeadershipHeader: ${positionsResult.error.message}`);
+  }
+
+  const units = (unitsResult.data ?? []) as LeadershipUnit[];
+  const teams = (teamsResult.data ?? []) as LeadershipTeam[];
+  const positions = new Map(
+    (positionsResult.data ?? []).map((position) => [position.id, position]),
+  );
+
+  const ledUnitIds = new Set<string>();
+  const ledTeamIds = new Set<string>();
+  let orgLeader = false;
+
+  for (const membership of membershipsResult.data ?? []) {
+    const position = positions.get(membership.position_id);
+    if (!position?.is_leader) continue;
+
+    if (position.scope === "organization") {
+      orgLeader = true;
+    } else if (position.scope === "unit" && membership.unit_id) {
+      ledUnitIds.add(membership.unit_id);
+    } else if (position.scope === "team" && membership.team_id) {
+      ledTeamIds.add(membership.team_id);
+    }
+  }
+
+  const seesAll = seesAllTasks(profile.role) || orgLeader;
+  const allowedUnitIds = new Set<string>();
+
+  if (seesAll) {
+    for (const unit of units) allowedUnitIds.add(unit.id);
+  } else if (ledUnitIds.size > 0) {
+    for (const unitId of ledUnitIds) {
+      for (const id of subtreeIds(units, unitId)) allowedUnitIds.add(id);
+    }
+  } else if (ledTeamIds.size > 0) {
+    for (const team of teams) {
+      if (ledTeamIds.has(team.id)) allowedUnitIds.add(team.unit_id);
+    }
+  } else {
+    for (const id of subtreeIds(units, profile.unit_id)) {
+      allowedUnitIds.add(id);
+    }
+  }
+
+  const allowedTeamIds = new Set<string>();
+
+  for (const team of teams) {
+    if (!allowedUnitIds.has(team.unit_id)) continue;
+
+    // Ketua tim murni hanya melihat tim yang dipimpinnya.
+    if (!seesAll && ledTeamIds.size > 0 && ledUnitIds.size === 0) {
+      if (!ledTeamIds.has(team.id)) continue;
+    }
+
+    allowedTeamIds.add(team.id);
+  }
+
+  let selectedTeam =
+    params.teamId && allowedTeamIds.has(params.teamId)
+      ? (teams.find((team) => team.id === params.teamId) ?? null)
+      : null;
+
+  if (
+    !selectedTeam &&
+    !seesAll &&
+    ledTeamIds.size > 0 &&
+    ledUnitIds.size === 0
+  ) {
+    selectedTeam =
+      teams.find(
+        (team) =>
+          ledTeamIds.has(team.id) && allowedTeamIds.has(team.id),
+      ) ?? null;
+  }
+
+  let selectedUnitId = selectedTeam
+    ? selectedTeam.unit_id
+    : params.unitId && allowedUnitIds.has(params.unitId)
+      ? params.unitId
+      : null;
+
+  const selectedUnit = selectedUnitId
     ? (units.find((unit) => unit.id === selectedUnitId) ?? null)
     : null;
+
+  if (!selectedUnit) selectedUnitId = null;
 
   const ownUnit = profile.unit_id
     ? (units.find((unit) => unit.id === profile.unit_id) ?? null)
     : null;
 
-  const scopeLabel = selected
-    ? selected.name
-    : seesAll
-      ? "Seluruh instansi"
-      : ownUnit
-        ? `Unit saya · ${ownUnit.name}`
-        : "Unit belum diatur";
+  const scopeLabel = selectedTeam
+    ? `Tim · ${selectedTeam.name}`
+    : selectedUnit
+      ? selectedUnit.name
+      : seesAll
+        ? "Seluruh instansi"
+        : ownUnit
+          ? `Unit saya · ${ownUnit.name}`
+          : "Unit belum diatur";
 
   return {
     profile,
     units,
+    teams,
     allowedUnitIds,
+    allowedTeamIds,
     selectedUnitId,
-    selectedUnitName: selected?.name ?? null,
+    selectedUnitName: selectedUnit?.name ?? null,
+    selectedTeamId: selectedTeam?.id ?? null,
+    selectedTeam,
     scopeLabel,
     seesAll,
+    orgLeader,
     updatedAt: new Date(),
   };
 }
 
 function rpcArgs(params: LeadershipParams) {
   return {
-    p_unit_id: params.unitId,
+    // Tipe generasi menulis p_unit_id wajib string, tetapi SQL menerima NULL
+    // untuk "semua unit". p_team_id opsional sehingga null dikirim undefined.
+    p_unit_id: params.unitId as string,
+    p_team_id: params.teamId ?? undefined,
     p_include_children: params.includeChildren,
     p_period_start: params.periodStart,
     p_period_end: params.periodEnd,
@@ -261,6 +385,8 @@ export async function loadLeadershipExport(
   const effective: LeadershipParams = {
     ...params,
     unitId: header.selectedUnitId,
+    teamId: header.selectedTeamId,
+    includeChildren: header.selectedTeamId ? false : params.includeChildren,
   };
 
   let headers: string[];
@@ -399,7 +525,9 @@ export async function loadLeadershipExport(
   const supabase = await createClient();
   const { error } = await supabase.rpc("leadership_log_export", {
     p_section: section,
-    p_unit_id: effective.unitId,
+    // Sama seperti rpcArgs: SQL menerima NULL, tipe generasi menulis string.
+    p_unit_id: effective.unitId as string,
+    p_team_id: effective.teamId ?? undefined,
     p_include_children: effective.includeChildren,
     p_period_start: effective.periodStart,
     p_period_end: effective.periodEnd,
@@ -412,6 +540,7 @@ export async function loadLeadershipExport(
   const filename = `weact-pimpinan-${unitFileCode(
     header.units,
     effective.unitId,
+    header.selectedTeam,
   )}-${formatPeriodSlug(effective)}.csv`;
 
   return {

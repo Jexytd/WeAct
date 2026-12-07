@@ -526,6 +526,7 @@ export function ProjectKanban({ project }: { project: ProjectDetailData }) {
         onOpenChange={setAddOpen}
         task={null}
         units={project.units}
+        teams={project.teams}
         people={projectOption.members}
         defaultUnitId={project.unit_id}
         projects={[projectOption]}

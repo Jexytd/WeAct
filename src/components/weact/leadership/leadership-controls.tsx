@@ -13,10 +13,11 @@ import {
   LEADERSHIP_PERIOD_LABELS,
   LEADERSHIP_SECTION_LABELS,
   LEADERSHIP_SECTIONS,
-  flattenUnitTree,
+  flattenScopeTree,
   leadershipQuery,
   type LeadershipParams,
   type LeadershipPeriod,
+  type LeadershipTeam,
   type LeadershipUnit,
 } from "@/lib/leadership";
 import { Button } from "@/components/ui/button";
@@ -40,18 +41,24 @@ import { Switch } from "@/components/ui/switch";
 
 type LeadershipControlsProps = {
   units: LeadershipUnit[];
+  teams: LeadershipTeam[];
   allowedUnitIds: string[];
+  allowedTeamIds: string[];
   params: LeadershipParams;
   selectedUnitId: string | null;
+  selectedTeamId: string | null;
   seesAll: boolean;
   updatedAt: string;
 };
 
 export function LeadershipControls({
   units,
+  teams,
   allowedUnitIds,
+  allowedTeamIds,
   params,
   selectedUnitId,
+  selectedTeamId,
   seesAll,
   updatedAt,
 }: LeadershipControlsProps) {
@@ -72,7 +79,12 @@ export function LeadershipControls({
     setCustomTo(params.periodEnd);
   }
 
-  const tree = flattenUnitTree(units, new Set(allowedUnitIds));
+  const scopeNodes = flattenScopeTree(
+    units,
+    teams,
+    new Set(allowedUnitIds),
+    new Set(allowedTeamIds),
+  );
 
   function go(
     overrides: Partial<{
@@ -80,6 +92,7 @@ export function LeadershipControls({
       periodStart: string;
       periodEnd: string;
       unitId: string | null;
+      teamId: string | null;
       includeChildren: boolean;
     }>,
   ) {
@@ -88,6 +101,35 @@ export function LeadershipControls({
       router.push(`${pathname}?${query}`);
     });
   }
+
+  function changeScope(value: string) {
+    if (value === "all") {
+      go({ unitId: null, teamId: null });
+      return;
+    }
+
+    const [kind, id] = value.split(":");
+
+    if (kind === "team") {
+      const team = teams.find((entry) => entry.id === id);
+      if (!team) return;
+
+      go({
+        unitId: team.unit_id,
+        teamId: team.id,
+        includeChildren: false,
+      });
+      return;
+    }
+
+    go({ unitId: id ?? null, teamId: null });
+  }
+
+  const scopeValue = selectedTeamId
+    ? `team:${selectedTeamId}`
+    : selectedUnitId
+      ? `unit:${selectedUnitId}`
+      : "all";
 
   function changePeriod(value: string) {
     const period = value as LeadershipPeriod;
@@ -112,29 +154,24 @@ export function LeadershipControls({
 
   return (
     <div className="flex w-full flex-wrap items-center justify-end gap-2">
-      <Select
-        value={selectedUnitId ?? "all"}
-        onValueChange={(value) =>
-          go({ unitId: value === "all" ? null : value })
-        }
-      >
+      <Select value={scopeValue} onValueChange={changeScope}>
         <SelectTrigger
-          aria-label="Pilih unit"
-          className="h-11 w-full sm:w-56 md:h-8"
+          aria-label="Pilih unit atau tim"
+          className="h-11 w-full sm:w-64 md:h-8"
         >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">
-            {seesAll ? "Seluruh instansi" : "Unit saya"}
+            {seesAll ? "Seluruh instansi" : "Semua cakupan saya"}
           </SelectItem>
-          {tree.map((unit) => (
+          {scopeNodes.map((node) => (
             <SelectItem
-              key={unit.id}
-              value={unit.id}
-              style={{ paddingLeft: `${0.5 + unit.depth * 0.75}rem` }}
+              key={`${node.kind}:${node.id}`}
+              value={`${node.kind}:${node.id}`}
+              style={{ paddingLeft: `${0.5 + node.depth * 0.75}rem` }}
             >
-              {unit.name}
+              {node.kind === "team" ? `Tim · ${node.name}` : node.name}
             </SelectItem>
           ))}
         </SelectContent>
@@ -190,8 +227,9 @@ export function LeadershipControls({
 
       <label className="flex min-h-11 items-center gap-2 text-xs text-muted-foreground md:min-h-0">
         <Switch
-          checked={params.includeChildren}
+          checked={params.includeChildren && !selectedTeamId}
           onCheckedChange={(checked) => go({ includeChildren: checked })}
+          disabled={Boolean(selectedTeamId)}
           aria-label="Termasuk sub-unit"
         />
         Termasuk sub-unit

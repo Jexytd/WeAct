@@ -12,12 +12,6 @@ import {
   type TemporaryPassword,
   type UserCreateDraft,
 } from "@/lib/user";
-import {
-  flattenPositions,
-  flattenUnits,
-  type OrgPosition,
-  type OrgUnit,
-} from "@/lib/org";
 import { type OrgRole } from "@/lib/roles";
 import { createUser } from "@/app/(_authenticated)/pengguna/actions";
 import { Button } from "@/components/ui/button";
@@ -42,16 +36,12 @@ import {
 type UserCreateDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  units: OrgUnit[];
-  positions: OrgPosition[];
   roles: OrgRole[];
 };
 
 export function UserCreateDialog({
   open,
   onOpenChange,
-  units,
-  positions,
   roles,
 }: UserCreateDialogProps) {
   const router = useRouter();
@@ -81,10 +71,6 @@ export function UserCreateDialog({
 
     reset({ ...EMPTY_USER_CREATE, role_id: defaultRoleId });
   }, [open, roles, reset]);
-
-  const unitOptions = flattenUnits(units);
-  const positionOptions = flattenPositions(positions);
-  const unitNames = new Map(units.map((unit) => [unit.id, unit.name]));
 
   async function onSubmit(values: UserCreateDraft) {
     setServerError(null);
@@ -261,124 +247,42 @@ export function UserCreateDialog({
               ) : null}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-user-role">Peran</Label>
-                <Controller
-                  control={control}
-                  name="role_id"
-                  render={({ field }) => (
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    >
-                      <SelectTrigger
-                        id="new-user-role"
-                        className="h-11 w-full md:h-8"
-                      >
-                        <SelectValue placeholder="Pilih peran" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {roles.map((role) => (
-                          <SelectItem key={role.id} value={role.id}>
-                            {role.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.role_id ? (
-                  <p className="text-xs text-destructive">
-                    {errors.role_id.message}
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Hak akses mengikuti level dasar peran yang dipilih.
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="new-user-unit">Unit</Label>
-                <Controller
-                  control={control}
-                  name="unit_id"
-                  render={({ field }) => (
-                    <Select
-                      value={field.value ?? "none"}
-                      onValueChange={(value) =>
-                        field.onChange(value === "none" ? null : value)
-                      }
-                    >
-                      <SelectTrigger
-                        id="new-user-unit"
-                        className="h-11 w-full md:h-8"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Tanpa unit</SelectItem>
-                        {unitOptions.map(({ unit, depth }) => (
-                          <SelectItem
-                            key={unit.id}
-                            value={unit.id}
-                            style={{
-                              paddingLeft: `${0.375 + depth * 0.75}rem`,
-                            }}
-                          >
-                            {unit.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-            </div>
-
             <div className="space-y-1.5">
-              <Label htmlFor="new-user-position">Jabatan</Label>
+              <Label htmlFor="new-user-role">Peran</Label>
               <Controller
                 control={control}
-                name="position_id"
+                name="role_id"
                 render={({ field }) => (
                   <Select
-                    value={field.value ?? "none"}
-                    onValueChange={(value) =>
-                      field.onChange(value === "none" ? null : value)
-                    }
+                    value={field.value}
+                    onValueChange={field.onChange}
                   >
                     <SelectTrigger
-                      id="new-user-position"
+                      id="new-user-role"
                       className="h-11 w-full md:h-8"
                     >
-                      <SelectValue />
+                      <SelectValue placeholder="Pilih peran" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Tanpa jabatan</SelectItem>
-                      {positionOptions.map(({ position, depth }) => {
-                        const unitName = position.unit_id
-                          ? unitNames.get(position.unit_id)
-                          : null;
-
-                        return (
-                          <SelectItem
-                            key={position.id}
-                            value={position.id}
-                            style={{
-                              paddingLeft: `${0.375 + depth * 0.75}rem`,
-                            }}
-                          >
-                            {position.title}
-                            {unitName ? ` · ${unitName}` : ""}
-                          </SelectItem>
-                        );
-                      })}
+                      {roles.map((role) => (
+                        <SelectItem key={role.id} value={role.id}>
+                          {role.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 )}
               />
+              {errors.role_id ? (
+                <p className="text-xs text-destructive">
+                  {errors.role_id.message}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Hak akses mengikuti level dasar peran yang dipilih. Unit dan
+                  jabatan ditetapkan lewat keanggotaan di halaman Organisasi.
+                </p>
+              )}
             </div>
 
             <p className="text-xs text-muted-foreground">

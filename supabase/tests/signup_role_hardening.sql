@@ -37,14 +37,15 @@ insert into public.signup_role_hardening_ids (key, id) values
   ('signup_invalid', '66666666-6666-4666-8666-666666666666'),
   ('signup_long', '77777777-7777-4777-8777-777777777777');
 
-insert into public.units (id, name, short_name)
+insert into public.units (id, code, name, short_name)
 values
-  ((select id from public.signup_role_hardening_ids where key = 'unit_a'), 'Unit Uji A', 'Uji A'),
-  ((select id from public.signup_role_hardening_ids where key = 'unit_b'), 'Unit Uji B', 'Uji B');
+  ((select id from public.signup_role_hardening_ids where key = 'unit_a'), 'TEST-UNIT-A', 'Unit Uji A', 'Uji A'),
+  ((select id from public.signup_role_hardening_ids where key = 'unit_b'), 'TEST-UNIT-B', 'Unit Uji B', 'Uji B');
 
-insert into public.positions (id, title, unit_id)
+insert into public.positions (id, code, title, unit_id)
 values (
   (select id from public.signup_role_hardening_ids where key = 'position_a'),
+  'TEST-POSITION-A',
   'Staf Uji',
   (select id from public.signup_role_hardening_ids where key = 'unit_a')
 );

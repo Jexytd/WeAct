@@ -2,37 +2,24 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Briefcase,
-  MoreHorizontal,
-  Network,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
+import { Network, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
-  buildPositionTree,
-  buildUnitTree,
+  buildOrgTree,
+  isMemberActive,
+  type MembershipNode,
+  type OrgMember,
   type OrgPerson,
   type OrgPosition,
+  type OrgTeam,
   type OrgUnit,
 } from "@/lib/org";
-import { ROLE_LABELS, type OrgRole } from "@/lib/roles";
+import type { OrgRole } from "@/lib/roles";
 import {
-  deletePosition,
-  deleteRole,
+  deleteTeam,
   deleteUnit,
 } from "@/app/(_authenticated)/organisasi/actions";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,13 +31,21 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/weact/empty-state";
+import { OrgTreeView, type OrgSelection } from "@/components/weact/org/org-tree";
+import { OrgDetail } from "@/components/weact/org/org-detail";
+import { OrgPositionManager } from "@/components/weact/org/org-position-manager";
+import { OrgRoleManager } from "@/components/weact/org/org-role-manager";
 import { UnitFormDialog } from "@/components/weact/org/unit-form-dialog";
-import { PositionFormDialog } from "@/components/weact/org/position-form-dialog";
-import { RoleFormDialog } from "@/components/weact/org/role-form-dialog";
+import { TeamFormDialog } from "@/components/weact/org/team-form-dialog";
+import { MembershipFormDialog } from "@/components/weact/org/membership-form-dialog";
+import { EndMembershipDialog } from "@/components/weact/org/end-membership-dialog";
+import { cn } from "@/lib/utils";
 
 type OrgManagerProps = {
   units: OrgUnit[];
+  teams: OrgTeam[];
   positions: OrgPosition[];
+  members: OrgMember[];
   people: OrgPerson[];
   roles: OrgRole[];
   roleUsage: Map<string, number>;
@@ -59,64 +54,22 @@ type OrgManagerProps = {
 };
 
 type UnitDialogState = { unit?: OrgUnit; parentId: string | null };
-type PositionDialogState = {
-  position?: OrgPosition;
-  parentId: string | null;
-};
-type RoleDialogState = { role?: OrgRole };
-
-type DeleteTarget = {
-  kind: "unit" | "position" | "role";
-  id: string;
-  name: string;
+type TeamDialogState = { team?: OrgTeam; unitId: string | null };
+type MembershipDialogState = {
+  node: MembershipNode;
+  nodeLabel: string;
+  defaultPositionId?: string;
 };
 
-function RowMenu({
-  label,
-  onEdit,
-  onAddChild,
-  onDelete,
-}: {
-  label: string;
-  onEdit: () => void;
-  onAddChild: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11 shrink-0 text-muted-foreground md:size-8"
-          aria-label={`Aksi untuk ${label}`}
-        >
-          <MoreHorizontal aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem onSelect={onEdit}>
-          <Pencil aria-hidden="true" />
-          Ubah
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onAddChild}>
-          <Plus aria-hidden="true" />
-          Tambah turunan
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-          <Trash2 aria-hidden="true" />
-          Hapus
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+type DeleteTarget =
+  | { kind: "unit"; id: string; name: string }
+  | { kind: "team"; id: string; name: string };
 
 export function OrgManager({
   units,
+  teams,
   positions,
+  members,
   people,
   roles,
   roleUsage,
@@ -125,73 +78,73 @@ export function OrgManager({
 }: OrgManagerProps) {
   const router = useRouter();
 
+  const [selection, setSelection] = useState<OrgSelection>({ kind: "root" });
+  const [mobileDetail, setMobileDetail] = useState(false);
+
   const [unitDialog, setUnitDialog] = useState<UnitDialogState | null>(null);
-  const [unitDialogOpen, setUnitDialogOpen] = useState(false);
-  const [positionDialog, setPositionDialog] =
-    useState<PositionDialogState | null>(null);
-  const [positionDialogOpen, setPositionDialogOpen] = useState(false);
-  const [roleDialog, setRoleDialog] = useState<RoleDialogState | null>(null);
-  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [teamDialog, setTeamDialog] = useState<TeamDialogState | null>(null);
+  const [membershipDialog, setMembershipDialog] =
+    useState<MembershipDialogState | null>(null);
+  const [endTarget, setEndTarget] = useState<OrgMember | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const unitTree = useMemo(() => buildUnitTree(units), [units]);
-  const positionTree = useMemo(() => buildPositionTree(positions), [positions]);
-
-  const peopleByUnit = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const person of people) {
-      if (!person.unit_id) continue;
-      map.set(person.unit_id, (map.get(person.unit_id) ?? 0) + 1);
-    }
-    return map;
-  }, [people]);
-
-  const positionsByUnit = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const position of positions) {
-      if (!position.unit_id) continue;
-      map.set(position.unit_id, (map.get(position.unit_id) ?? 0) + 1);
-    }
-    return map;
-  }, [positions]);
-
-  const peopleByPosition = useMemo(() => {
-    const map = new Map<string, OrgPerson[]>();
-    for (const person of people) {
-      if (!person.position_id) continue;
-      const list = map.get(person.position_id) ?? [];
-      list.push(person);
-      map.set(person.position_id, list);
-    }
-    return map;
-  }, [people]);
-
-  const unitNames = useMemo(
-    () => new Map(units.map((unit) => [unit.id, unit.name])),
+  const activeUnits = useMemo(
+    () => units.filter((unit) => unit.is_active),
     [units],
   );
+  const activeTeams = useMemo(
+    () => teams.filter((team) => team.is_active),
+    [teams],
+  );
 
-  function openUnitDialog(state: UnitDialogState) {
-    setUnitDialog(state);
-    setUnitDialogOpen(true);
+  const tree = useMemo(
+    () =>
+      buildOrgTree(
+        activeUnits,
+        activeTeams,
+        members.filter((member) => isMemberActive(member)).map((member) => ({
+          ...member.membership,
+          position: member.position,
+        })),
+      ),
+    [activeUnits, activeTeams, members],
+  );
+
+  function selectNode(next: OrgSelection) {
+    setSelection(next);
+    setMobileDetail(true);
   }
 
-  function openPositionDialog(state: PositionDialogState) {
-    setPositionDialog(state);
-    setPositionDialogOpen(true);
+  function nodeLabel(node: MembershipNode) {
+    if (node.kind === "organization") return "pimpinan organisasi";
+    if (node.kind === "unit") {
+      return `unit ${units.find((unit) => unit.id === node.unitId)?.name ?? "ini"}`;
+    }
+    return `tim ${teams.find((team) => team.id === node.teamId)?.name ?? "ini"}`;
   }
 
-  function openRoleDialog(state: RoleDialogState) {
-    setRoleDialog(state);
-    setRoleDialogOpen(true);
+  function openMemberDialog(
+    node: MembershipNode,
+    defaultPositionId?: string,
+  ) {
+    setMembershipDialog({
+      node,
+      nodeLabel: nodeLabel(node),
+      defaultPositionId,
+    });
   }
 
-  function askDelete(target: DeleteTarget) {
+  function askDeleteUnit(unit: OrgUnit) {
     setDeleteError(null);
-    setDeleteTarget(target);
+    setDeleteTarget({ kind: "unit", id: unit.id, name: unit.name });
+  }
+
+  function askDeleteTeam(team: OrgTeam) {
+    setDeleteError(null);
+    setDeleteTarget({ kind: "team", id: team.id, name: team.name });
   }
 
   async function confirmDelete() {
@@ -203,9 +156,7 @@ export function OrgManager({
     const result =
       deleteTarget.kind === "unit"
         ? await deleteUnit(deleteTarget.id)
-        : deleteTarget.kind === "position"
-          ? await deletePosition(deleteTarget.id)
-          : await deleteRole(deleteTarget.id);
+        : await deleteTeam(deleteTarget.id);
 
     setDeleting(false);
 
@@ -215,68 +166,45 @@ export function OrgManager({
     }
 
     toast.success(
-      deleteTarget.kind === "unit"
-        ? "Unit dihapus."
-        : deleteTarget.kind === "position"
-          ? "Jabatan dihapus."
-          : "Peran dihapus.",
+      deleteTarget.kind === "unit" ? "Unit dihapus." : "Tim dihapus.",
     );
     setDeleteTarget(null);
+    setSelection({ kind: "root" });
     router.refresh();
   }
 
   return (
-    <div className="mt-6 grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_minmax(0,0.9fr)]">
-      <section className="overflow-hidden rounded-lg border border-border bg-card">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5">
-          <div>
-            <h2 className="font-heading text-lg leading-snug font-semibold">
-              Unit kerja
+    <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+      <section
+        aria-label="Pohon organisasi"
+        className={cn(
+          "min-w-0 overflow-hidden rounded-lg border border-border bg-card",
+          mobileDetail && "hidden lg:block",
+        )}
+      >
+        <header className="border-b border-border px-3 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading text-base leading-snug font-semibold">
+              Struktur
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Tempat tugas dan pegawai bernaung.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground tnum">
-              {units.length} unit
+            <span className="text-[11px] text-muted-foreground tnum">
+              {tree.units.length} unit · {tree.teams.length} tim
             </span>
-            {canEdit ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 md:h-8"
-                onClick={() => openUnitDialog({ parentId: null })}
-              >
-                <Plus aria-hidden="true" />
-                Tambah
-              </Button>
-            ) : null}
           </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Pilih unit atau tim untuk melihat rincian.
+          </p>
         </header>
 
-        {unitTree.length > 0 ? (
-          <ul className="divide-y divide-border/70">
-            {unitTree.map((node) => (
-              <UnitBranch
-                key={node.id}
-                node={node}
-                peopleByUnit={peopleByUnit}
-                positionsByUnit={positionsByUnit}
-                canEdit={canEdit}
-                onEdit={(unit) =>
-                  openUnitDialog({ unit, parentId: unit.parent_id })
-                }
-                onAddChild={(parentId) => openUnitDialog({ parentId })}
-                onDelete={(unit) =>
-                  askDelete({ kind: "unit", id: unit.id, name: unit.name })
-                }
-              />
-            ))}
-          </ul>
+        {tree.units.length > 0 ? (
+          <OrgTreeView
+            tree={tree}
+            selection={selection}
+            onSelect={selectNode}
+          />
         ) : (
           <EmptyState
-            className="rounded-none border-0 bg-transparent py-10"
+            className="rounded-none border-0 bg-transparent px-4 py-10"
             icon={<Network className="size-5" aria-hidden="true" />}
             title="Belum ada unit"
             description="Mulai dari unit teratas, lalu tambahkan sub-unit di bawahnya."
@@ -285,7 +213,7 @@ export function OrgManager({
                 <Button
                   type="button"
                   className="h-11 md:h-9"
-                  onClick={() => openUnitDialog({ parentId: null })}
+                  onClick={() => setUnitDialog({ parentId: null })}
                 >
                   <Plus aria-hidden="true" />
                   Tambah unit
@@ -296,176 +224,84 @@ export function OrgManager({
         )}
       </section>
 
-      <section className="overflow-hidden rounded-lg border border-border bg-card">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5">
-          <div>
-            <h2 className="font-heading text-lg leading-snug font-semibold">
-              Jabatan
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Susunan atasan langsung dan pegawai yang mengisinya.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground tnum">
-              {positions.length} jabatan
-            </span>
-            {canEdit ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 md:h-8"
-                onClick={() => openPositionDialog({ parentId: null })}
-              >
-                <Plus aria-hidden="true" />
-                Tambah
-              </Button>
-            ) : null}
-          </div>
-        </header>
-
-        {positionTree.length > 0 ? (
-          <ul className="divide-y divide-border/70">
-            {positionTree.map((node) => (
-              <PositionBranch
-                key={node.id}
-                node={node}
-                unitNames={unitNames}
-                peopleByPosition={peopleByPosition}
-                canEdit={canEdit}
-                onEdit={(position) =>
-                  openPositionDialog({
-                    position,
-                    parentId: position.parent_id,
-                  })
-                }
-                onAddChild={(parentId) =>
-                  openPositionDialog({ parentId })
-                }
-                onDelete={(position) =>
-                  askDelete({
-                    kind: "position",
-                    id: position.id,
-                    name: position.title,
-                  })
-                }
-              />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            className="rounded-none border-0 bg-transparent py-10"
-            icon={<Briefcase className="size-5" aria-hidden="true" />}
-            title="Belum ada jabatan"
-            description="Tambahkan jabatan teratas, lalu susun bawahannya."
-            action={
-              canEdit ? (
-                <Button
-                  type="button"
-                  className="h-11 md:h-9"
-                  onClick={() => openPositionDialog({ parentId: null })}
-                >
-                  <Plus aria-hidden="true" />
-                  Tambah jabatan
-                </Button>
-              ) : undefined
-            }
-          />
+      <div
+        className={cn(
+          "min-w-0 space-y-4",
+          !mobileDetail && "hidden lg:block",
         )}
-      </section>
+      >
+        <OrgDetail
+          selection={selection}
+          tree={tree}
+          positions={positions}
+          members={members}
+          canEdit={canEdit}
+          onBack={() => setMobileDetail(false)}
+          onAddUnit={(parentId) => setUnitDialog({ parentId })}
+          onEditUnit={(unit) => setUnitDialog({ unit, parentId: unit.parent_id })}
+          onDeleteUnit={askDeleteUnit}
+          onAddTeam={(unit) => setTeamDialog({ unitId: unit.id })}
+          onEditTeam={(team) => setTeamDialog({ team, unitId: team.unit_id })}
+          onDeleteTeam={askDeleteTeam}
+          onAddMember={openMemberDialog}
+          onEndMember={setEndTarget}
+        />
 
-      <section className="overflow-hidden rounded-lg border border-border bg-card lg:col-span-2 xl:col-span-1">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5">
-          <div>
-            <h2 className="font-heading text-lg leading-snug font-semibold">
-              Peran akses
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Label peran dan level akses yang menyertainya.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground tnum">
-              {roles.length} peran
-            </span>
-            {canManageRoles ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 md:h-8"
-                onClick={() => openRoleDialog({})}
-              >
-                <Plus aria-hidden="true" />
-                Tambah
-              </Button>
-            ) : null}
-          </div>
-        </header>
-
-        {!canManageRoles ? (
-          <p className="border-b border-border/70 px-4 py-2 text-xs text-muted-foreground">
-            Hanya Kepala Kantor yang dapat mengubah peran akses.
-          </p>
+        {selection.kind === "root" ? (
+          <>
+            <OrgPositionManager positions={positions} canEdit={canEdit} />
+            <OrgRoleManager
+              roles={roles}
+              roleUsage={roleUsage}
+              canManageRoles={canManageRoles}
+            />
+          </>
         ) : null}
-
-        {roles.length > 0 ? (
-          <ul className="divide-y divide-border/70">
-            {roles.map((role) => (
-              <RoleRow
-                key={role.id}
-                role={role}
-                usage={roleUsage.get(role.id) ?? 0}
-                canEdit={canManageRoles}
-                onEdit={() => openRoleDialog({ role })}
-                onDelete={() =>
-                  askDelete({ kind: "role", id: role.id, name: role.name })
-                }
-              />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            className="rounded-none border-0 bg-transparent py-10"
-            icon={<ShieldCheck className="size-5" aria-hidden="true" />}
-            title="Belum ada peran"
-            description="Tambahkan peran akses pertama agar dapat dipilih pada akun pengguna."
-            action={
-              canManageRoles ? (
-                <Button
-                  type="button"
-                  className="h-11 md:h-9"
-                  onClick={() => openRoleDialog({})}
-                >
-                  <Plus aria-hidden="true" />
-                  Tambah peran
-                </Button>
-              ) : undefined
-            }
-          />
-        )}
-      </section>
+      </div>
 
       <UnitFormDialog
-        open={unitDialogOpen}
-        onOpenChange={setUnitDialogOpen}
-        units={units}
+        open={unitDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setUnitDialog(null);
+        }}
+        units={activeUnits}
         unit={unitDialog?.unit}
         defaultParentId={unitDialog?.parentId ?? null}
       />
 
-      <PositionFormDialog
-        open={positionDialogOpen}
-        onOpenChange={setPositionDialogOpen}
-        units={units}
-        positions={positions}
-        position={positionDialog?.position}
-        defaultParentId={positionDialog?.parentId ?? null}
+      <TeamFormDialog
+        open={teamDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setTeamDialog(null);
+        }}
+        units={activeUnits}
+        team={teamDialog?.team}
+        defaultUnitId={teamDialog?.unitId ?? null}
       />
 
-      <RoleFormDialog
-        open={roleDialogOpen}
-        onOpenChange={setRoleDialogOpen}
-        role={roleDialog?.role}
+      {membershipDialog ? (
+        <MembershipFormDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setMembershipDialog(null);
+          }}
+          node={membershipDialog.node}
+          nodeLabel={membershipDialog.nodeLabel}
+          people={people}
+          positions={positions}
+          members={members}
+          defaultPositionId={membershipDialog.defaultPositionId}
+          canManageRoles={canManageRoles}
+        />
+      ) : null}
+
+      <EndMembershipDialog
+        key={endTarget?.membership.id ?? "closed"}
+        open={endTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setEndTarget(null);
+        }}
+        member={endTarget}
       />
 
       <AlertDialog
@@ -479,20 +315,13 @@ export function OrgManager({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="font-heading text-lg">
-              Hapus{" "}
-              {deleteTarget?.kind === "unit"
-                ? "unit"
-                : deleteTarget?.kind === "position"
-                  ? "jabatan"
-                  : "peran"}{" "}
+              Hapus {deleteTarget?.kind === "unit" ? "unit" : "tim"}{" "}
               &ldquo;{deleteTarget?.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget?.kind === "unit"
-                ? "Unit hanya dapat dihapus bila tidak memiliki sub-unit, jabatan, tugas, atau pegawai."
-                : deleteTarget?.kind === "position"
-                  ? "Jabatan hanya dapat dihapus bila tidak memiliki bawahan atau pegawai."
-                  : "Peran hanya dapat dihapus bila bukan peran sistem dan belum dipakai pengguna."}
+                ? "Unit hanya dapat dihapus bila tidak memiliki sub-unit, tim, keanggotaan, tugas, atau jabatan lama."
+                : "Tim hanya dapat dihapus bila tidak memiliki keanggotaan atau tugas."}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -506,10 +335,7 @@ export function OrgManager({
           ) : null}
 
           <AlertDialogFooter>
-            <AlertDialogCancel
-              className="h-11 md:h-9"
-              disabled={deleting}
-            >
+            <AlertDialogCancel className="h-11 md:h-9" disabled={deleting}>
               Batal
             </AlertDialogCancel>
             <AlertDialogAction
@@ -527,209 +353,5 @@ export function OrgManager({
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-}
-
-function UnitBranch({
-  node,
-  peopleByUnit,
-  positionsByUnit,
-  canEdit,
-  onEdit,
-  onAddChild,
-  onDelete,
-}: {
-  node: ReturnType<typeof buildUnitTree>[number];
-  peopleByUnit: Map<string, number>;
-  positionsByUnit: Map<string, number>;
-  canEdit: boolean;
-  onEdit: (unit: OrgUnit) => void;
-  onAddChild: (parentId: string) => void;
-  onDelete: (unit: OrgUnit) => void;
-}) {
-  const peopleCount = peopleByUnit.get(node.id) ?? 0;
-  const positionCount = positionsByUnit.get(node.id) ?? 0;
-
-  return (
-    <li>
-      <div className="flex items-start justify-between gap-2 px-3 py-2.5 hover:bg-muted/40">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-sm font-medium break-words text-foreground">
-              {node.name}
-            </span>
-            {node.short_name ? (
-              <span className="rounded-[3px] bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                {node.short_name}
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground tnum">
-            {peopleCount} pegawai · {positionCount} jabatan
-          </p>
-        </div>
-        {canEdit ? (
-          <RowMenu
-            label={node.name}
-            onEdit={() => onEdit(node)}
-            onAddChild={() => onAddChild(node.id)}
-            onDelete={() => onDelete(node)}
-          />
-        ) : null}
-      </div>
-
-      {node.children.length > 0 ? (
-        <ul className="ml-4 divide-y divide-border/70 border-l border-border/80">
-          {node.children.map((child) => (
-            <UnitBranch
-              key={child.id}
-              node={child}
-              peopleByUnit={peopleByUnit}
-              positionsByUnit={positionsByUnit}
-              canEdit={canEdit}
-              onEdit={onEdit}
-              onAddChild={onAddChild}
-              onDelete={onDelete}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
-function PositionBranch({
-  node,
-  unitNames,
-  peopleByPosition,
-  canEdit,
-  onEdit,
-  onAddChild,
-  onDelete,
-}: {
-  node: ReturnType<typeof buildPositionTree>[number];
-  unitNames: Map<string, string>;
-  peopleByPosition: Map<string, OrgPerson[]>;
-  canEdit: boolean;
-  onEdit: (position: OrgPosition) => void;
-  onAddChild: (parentId: string) => void;
-  onDelete: (position: OrgPosition) => void;
-}) {
-  const holders = peopleByPosition.get(node.id) ?? [];
-  const unitName = node.unit_id ? unitNames.get(node.unit_id) : null;
-
-  return (
-    <li>
-      <div className="flex items-start justify-between gap-2 px-3 py-2.5 hover:bg-muted/40">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-sm font-medium break-words text-foreground">
-              {node.title}
-            </span>
-            <span className="rounded-[3px] border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
-              {unitName ?? "Tanpa unit"}
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs break-words text-muted-foreground">
-            {holders.length > 0
-              ? holders.map((person) => person.full_name).join(" · ")
-              : "Belum diisi"}
-          </p>
-        </div>
-        {canEdit ? (
-          <RowMenu
-            label={node.title}
-            onEdit={() => onEdit(node)}
-            onAddChild={() => onAddChild(node.id)}
-            onDelete={() => onDelete(node)}
-          />
-        ) : null}
-      </div>
-
-      {node.children.length > 0 ? (
-        <ul className="ml-4 divide-y divide-border/70 border-l border-border/80">
-          {node.children.map((child) => (
-            <PositionBranch
-              key={child.id}
-              node={child}
-              unitNames={unitNames}
-              peopleByPosition={peopleByPosition}
-              canEdit={canEdit}
-              onEdit={onEdit}
-              onAddChild={onAddChild}
-              onDelete={onDelete}
-            />
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
-function RoleRow({
-  role,
-  usage,
-  canEdit,
-  onEdit,
-  onDelete,
-}: {
-  role: OrgRole;
-  usage: number;
-  canEdit: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <li className="flex items-start justify-between gap-2 px-3 py-2.5 hover:bg-muted/40">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium break-words text-foreground">
-            {role.name}
-          </span>
-          <span className="rounded-[3px] border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
-            {ROLE_LABELS[role.base_role]}
-          </span>
-          {role.is_system ? (
-            <span className="inline-flex items-center gap-1 rounded-[3px] bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-              <ShieldCheck className="size-3" aria-hidden="true" />
-              Sistem
-            </span>
-          ) : null}
-        </div>
-        <p className="mt-0.5 text-xs break-words text-muted-foreground">
-          {role.description ?? "Tanpa deskripsi"} · {usage} pengguna
-        </p>
-      </div>
-      {canEdit ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-11 shrink-0 text-muted-foreground md:size-8"
-              aria-label={`Aksi untuk ${role.name}`}
-            >
-              <MoreHorizontal aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem onSelect={onEdit}>
-              <Pencil aria-hidden="true" />
-              Ubah
-            </DropdownMenuItem>
-            {role.is_system ? null : (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-                  <Trash2 aria-hidden="true" />
-                  Hapus
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-    </li>
   );
 }

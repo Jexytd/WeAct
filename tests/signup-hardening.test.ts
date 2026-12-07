@@ -13,14 +13,11 @@ test("metadata otorisasi dikirim lewat app_metadata dengan kunci bernamespace", 
   const metadata = buildProvisioningAppMetadata({
     role: "kepala_kantor",
     roleId: "00000000-0000-4000-8000-000000000001",
-    unitId: "11111111-1111-4111-8111-111111111111",
-    positionId: null,
   });
 
   assert.deepEqual(metadata, {
     weact_role: "kepala_kantor",
     weact_role_id: "00000000-0000-4000-8000-000000000001",
-    weact_unit_id: "11111111-1111-4111-8111-111111111111",
   });
   assert.equal("role" in metadata, false);
   assert.equal("role_id" in metadata, false);

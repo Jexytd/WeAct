@@ -31,6 +31,7 @@ import {
   type TaskListRow,
   type TaskPersonOption,
   type TaskProjectOption,
+  type TaskTeamOption,
   type TaskUnitOption,
 } from "@/lib/task";
 import {
@@ -77,6 +78,7 @@ type TaskListProps = {
   people: TaskPersonOption[];
   projects: TaskProjectOption[];
   formUnits: TaskUnitOption[];
+  formTeams: TaskTeamOption[];
   assignablePeople: TaskPersonOption[];
   currentUserId: string;
   defaultUnitId: string | null;
@@ -118,6 +120,7 @@ function toEditSource(task: TaskListRow): TaskEditSource {
     title: task.title,
     description: task.description,
     unit_id: task.unit_id,
+    team_id: task.team_id,
     assignee_id: task.assignee_id,
     priority: task.priority,
     start_date: task.start_date,
@@ -134,6 +137,7 @@ export function TaskList({
   people,
   projects,
   formUnits,
+  formTeams,
   assignablePeople,
   currentUserId,
   defaultUnitId,
@@ -158,6 +162,12 @@ export function TaskList({
     initialFilters.assigneeId &&
       people.some((person) => person.id === initialFilters.assigneeId)
       ? initialFilters.assigneeId
+      : "all",
+  );
+  const [teamFilterId, setTeamFilterId] = useState(
+    initialFilters.teamId &&
+      tasks.some((task) => task.team_id === initialFilters.teamId)
+      ? initialFilters.teamId
       : "all",
   );
   const [projectFilterId, setProjectFilterId] = useState("all");
@@ -215,6 +225,8 @@ export function TaskList({
 
       if (unitSubtree && !unitSubtree.has(task.unit_id)) return false;
 
+      if (teamFilterId !== "all" && task.team_id !== teamFilterId) return false;
+
       if (projectFilterId === "none") {
         if (task.project_id !== null) return false;
       } else if (
@@ -243,6 +255,7 @@ export function TaskList({
           task.assignee_name ?? "",
           task.creator_name ?? "",
           task.unit_name ?? "",
+          task.team_name ?? "",
           task.project_name ?? "",
         ]
           .join(" ")
@@ -258,6 +271,7 @@ export function TaskList({
     scope,
     currentUserId,
     unitSubtree,
+    teamFilterId,
     assigneeFilterId,
     priorityFilter,
     projectFilterId,
@@ -367,6 +381,7 @@ export function TaskList({
     setPriorityFilter("all");
     setUnitFilterId("all");
     setAssigneeFilterId("all");
+    setTeamFilterId("all");
     setProjectFilterId("all");
   }
 
@@ -396,6 +411,7 @@ export function TaskList({
 
         {initialFilters.status !== "all" ||
         initialFilters.unitId ||
+        initialFilters.teamId ||
         initialFilters.assigneeId ? (
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span>Disaring dari Dashboard Pimpinan.</span>
@@ -628,6 +644,7 @@ export function TaskList({
         onOpenChange={setCreateOpen}
         task={null}
         units={formUnits}
+        teams={formTeams}
         people={assignablePeople}
         defaultUnitId={defaultUnitId}
         projects={projects}
@@ -640,6 +657,7 @@ export function TaskList({
         }}
         task={editTarget ? toEditSource(editTarget) : null}
         units={formUnits}
+        teams={formTeams}
         people={assignablePeople}
         defaultUnitId={defaultUnitId}
         projects={projects}

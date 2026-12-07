@@ -74,22 +74,25 @@ insert into test_ids (key, id) values
 -- Persiapan unit dan profil
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name, parent_id)
+insert into public.units (id, code, name, short_name, parent_id)
 values
   (
     (select id from test_ids where key = 'unit_a'),
+    'TEST-DISPOSISI-UNIT-A',
     'Unit Disposisi A',
     'Disp A',
     null
   ),
   (
     (select id from test_ids where key = 'unit_sub'),
+    'TEST-DISPOSISI-UNIT-SUB',
     'Subbagian Disposisi A',
     'Sub Disp A',
     (select id from test_ids where key = 'unit_a')
   ),
   (
     (select id from test_ids where key = 'unit_b'),
+    'TEST-DISPOSISI-UNIT-B',
     'Unit Disposisi B',
     'Disp B',
     null

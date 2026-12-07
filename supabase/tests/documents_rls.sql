@@ -41,30 +41,34 @@ insert into test_ids (key, id) values
 -- Persiapan
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name, parent_id)
+insert into public.units (id, code, name, short_name, parent_id)
 values
   (
     (select id from test_ids where key = 'unit_a'),
+    'TEST-DOKUMEN-UNIT-A',
     'Unit Dokumen A',
     'Dok A',
     null
   ),
   (
     (select id from test_ids where key = 'unit_a_sub'),
+    'TEST-DOKUMEN-UNIT-A-SUB',
     'Subbagian Dokumen A',
     'Sub A',
     (select id from test_ids where key = 'unit_a')
   ),
   (
     (select id from test_ids where key = 'unit_b'),
+    'TEST-DOKUMEN-UNIT-B',
     'Unit Dokumen B',
     'Dok B',
     null
   );
 
-insert into public.positions (id, title, unit_id)
+insert into public.positions (id, code, title, unit_id)
 values (
   (select id from test_ids where key = 'position_a'),
+  'TEST-DOKUMEN-POSITION-A',
   'Staf Dokumen',
   (select id from test_ids where key = 'unit_a')
 );

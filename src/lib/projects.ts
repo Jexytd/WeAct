@@ -402,6 +402,14 @@ export type ProjectDetailData = {
   milestones: ProjectMilestoneItem[];
   people: ProjectPersonOption[];
   units: ProjectUnitOption[];
+  teams: ProjectTeamOption[];
+};
+
+export type ProjectTeamOption = {
+  id: string;
+  unit_id: string;
+  name: string;
+  member_ids: string[];
 };
 
 

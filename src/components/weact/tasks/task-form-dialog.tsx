@@ -11,6 +11,7 @@ import {
   type TaskEditSource,
   type TaskPersonOption,
   type TaskProjectOption,
+  type TaskTeamOption,
   type TaskUnitOption,
 } from "@/lib/task";
 import { PRIORITIES, PRIORITY_LABELS, ROLE_LABELS } from "@/lib/roles";
@@ -37,12 +38,14 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 const EMPTY_PROJECTS: TaskProjectOption[] = [];
+const EMPTY_TEAMS: TaskTeamOption[] = [];
 
 type TaskFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task: TaskEditSource | null;
   units: TaskUnitOption[];
+  teams?: TaskTeamOption[];
   people: TaskPersonOption[];
   defaultUnitId: string | null;
   projects?: TaskProjectOption[];
@@ -60,6 +63,7 @@ function emptyDraft(
     title: "",
     description: "",
     unit_id: unitId ?? "",
+    team_id: null,
     assignee_id: null,
     priority: "normal",
     start_date: today,
@@ -74,6 +78,7 @@ export function TaskFormDialog({
   onOpenChange,
   task,
   units,
+  teams = EMPTY_TEAMS,
   people,
   defaultUnitId,
   projects = EMPTY_PROJECTS,
@@ -105,8 +110,21 @@ export function TaskFormDialog({
   const selectedProject = projects.find(
     (project) => project.id === selectedProjectId,
   );
+  const selectedUnitId = useWatch({ control, name: "unit_id" });
+  const selectedTeamId = useWatch({ control, name: "team_id" });
+  const selectedTeam = teams.find((team) => team.id === selectedTeamId);
 
-  const assigneeOptions = selectedProject ? selectedProject.members : people;
+  const baseAssigneeOptions = selectedProject ? selectedProject.members : people;
+  const assigneeOptions = selectedTeam
+    ? baseAssigneeOptions.filter((person) =>
+        selectedTeam.member_ids.includes(person.id),
+      )
+    : baseAssigneeOptions;
+
+  const teamOptions = teams.filter(
+    (team) => !selectedUnitId || team.unit_id === selectedUnitId,
+  );
+
   const effectiveAssigneeMissing = Boolean(
     task?.assignee_id &&
       !assigneeOptions.some((person) => person.id === task.assignee_id),
@@ -125,6 +143,7 @@ export function TaskFormDialog({
         title: task.title,
         description: task.description ?? "",
         unit_id: task.unit_id,
+        team_id: task.team_id,
         assignee_id:
           task.assignee_id &&
           taskAssigneeOptions.some((person) => person.id === task.assignee_id)
@@ -287,6 +306,7 @@ export function TaskFormDialog({
 
                           field.onChange(projectId);
                           setValue("milestone_id", null);
+                          setValue("team_id", null);
                           setValue("unit_id", project?.unit_id ?? "");
 
                           if (
@@ -380,7 +400,7 @@ export function TaskFormDialog({
             </div>
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {lockUnit || selectedProject ? (
               <div className="space-y-1.5">
                 <span className="text-sm font-medium">Unit</span>
@@ -404,7 +424,10 @@ export function TaskFormDialog({
                   render={({ field }) => (
                     <Select
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        setValue("team_id", null);
+                      }}
                     >
                       <SelectTrigger
                         id="task-unit"
@@ -429,6 +452,57 @@ export function TaskFormDialog({
                 ) : null}
               </div>
             )}
+
+            {teamOptions.length > 0 ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="task-team">Tim</Label>
+                <Controller
+                  control={control}
+                  name="team_id"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ?? "none"}
+                      onValueChange={(value) => {
+                        const teamId = value === "none" ? null : value;
+                        field.onChange(teamId);
+
+                        const team = teams.find((entry) => entry.id === teamId);
+
+                        if (team) setValue("unit_id", team.unit_id);
+
+                        const currentAssignee = form.getValues("assignee_id");
+
+                        if (
+                          team &&
+                          currentAssignee &&
+                          !team.member_ids.includes(currentAssignee)
+                        ) {
+                          setValue("assignee_id", null);
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        id="task-team"
+                        className="h-11 w-full md:h-8"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Tanpa tim</SelectItem>
+                        {teamOptions.map((team) => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Tim opsional; unit mengikuti unit tim.
+                </p>
+              </div>
+            ) : null}
 
             <div className="space-y-1.5">
               <Label htmlFor="task-assignee">Pelaksana</Label>
@@ -463,6 +537,10 @@ export function TaskFormDialog({
                 <p className="text-xs text-status-hold-foreground">
                   Pelaksana sebelumnya tidak lagi tersedia. Pilih pelaksana
                   baru atau biarkan kosong.
+                </p>
+              ) : selectedTeam ? (
+                <p className="text-xs text-muted-foreground">
+                  Pilihan pelaksana dibatasi ke anggota tim ini.
                 </p>
               ) : null}
             </div>

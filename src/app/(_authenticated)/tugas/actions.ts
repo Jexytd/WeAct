@@ -114,6 +114,54 @@ async function canEditProjectTasks(
   return !error && data === true;
 }
 
+async function leadsTeam(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  profileId: string,
+  teamId: string,
+) {
+  const { data, error } = await supabase.rpc("led_team_ids", {
+    p_user: profileId,
+  });
+  return !error && Array.isArray(data) && data.includes(teamId);
+}
+
+async function isTeamMember(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  profileId: string,
+  teamId: string,
+) {
+  const { data, error } = await supabase.rpc("is_team_member", {
+    p_user: profileId,
+    p_team: teamId,
+  });
+  return !error && data === true;
+}
+
+async function readTeamUnit(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  teamId: string,
+) {
+  const { data, error } = await supabase
+    .from("teams")
+    .select("id, unit_id, is_active")
+    .eq("id", teamId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("readTeamUnit: failed to read team", error.message);
+    return { ok: false as const, error: "Tim tidak dapat dibaca. Coba lagi." };
+  }
+
+  if (!data || !data.is_active) {
+    return {
+      ok: false as const,
+      error: "Tim tidak ditemukan atau sudah nonaktif.",
+    };
+  }
+
+  return { ok: true as const, unitId: data.unit_id };
+}
+
 function revalidateTask(taskId: string) {
   revalidatePath("/tugas");
   revalidatePath(`/tugas/${taskId}`);
@@ -137,6 +185,7 @@ export async function createTask(
   const profile = await requireProfile();
   const supabase = await createClient();
   let unitId = parsed.data.unit_id;
+  let teamId = parsed.data.team_id;
   let parentId: string | null = null;
   let projectId = parsed.data.project_id;
   let milestoneId = parsed.data.milestone_id;
@@ -165,9 +214,36 @@ export async function createTask(
     }
 
     unitId = parent.unit_id;
+    teamId = null;
     parentId = parent.id;
     projectId = null;
     milestoneId = null;
+  }
+
+  let teamUnitId: string | null = null;
+  let teamAccess = false;
+
+  if (teamId) {
+    const teamResult = await readTeamUnit(supabase, teamId);
+
+    if (!teamResult.ok) {
+      return { ok: false, error: teamResult.error };
+    }
+
+    teamUnitId = teamResult.unitId;
+    unitId = teamUnitId;
+    teamAccess = await leadsTeam(supabase, profile.id, teamId);
+
+    if (
+      parsed.data.assignee_id &&
+      !seesAllTasks(profile.role) &&
+      !(await isTeamMember(supabase, parsed.data.assignee_id, teamId))
+    ) {
+      return {
+        ok: false,
+        error: "Pelaksana yang dipilih bukan anggota tim ini.",
+      };
+    }
   }
 
   if (projectId) {
@@ -196,15 +272,26 @@ export async function createTask(
       };
     }
 
+    if (teamUnitId && teamUnitId !== project.unit_id) {
+      return {
+        ok: false,
+        error: "Tim yang dipilih bukan bagian dari unit proyek ini.",
+      };
+    }
+
     unitId = project.unit_id;
-  } else if (!canCreateTasks(profile.role)) {
+  } else if (!canCreateTasks(profile.role) && !teamAccess) {
     return {
       ok: false,
       error: "Hanya pimpinan yang dapat membuat tugas.",
     };
   }
 
-  if (!projectId && !(await canAccessUnit(supabase, unitId))) {
+  if (
+    !projectId &&
+    !teamAccess &&
+    !(await canAccessUnit(supabase, unitId))
+  ) {
     return {
       ok: false,
       error: "Anda tidak berwenang menugaskan di unit ini.",
@@ -228,6 +315,7 @@ export async function createTask(
       title: parsed.data.title,
       description: normalizeDescription(parsed.data.description),
       unit_id: unitId,
+      team_id: teamId,
       creator_id: profile.id,
       assignee_id: parsed.data.assignee_id,
       priority: parsed.data.priority,
@@ -353,7 +441,7 @@ export async function updateTask(
 
   const { data: task, error: fetchError } = await supabase
     .from("tasks")
-    .select("id, creator_id, unit_id, parent_task_id, project_id")
+    .select("id, creator_id, unit_id, team_id, parent_task_id, project_id")
     .eq("id", parsedId.data)
     .maybeSingle();
 
@@ -380,6 +468,8 @@ export async function updateTask(
     seesAllTasks(profile.role) ||
     task.creator_id === profile.id ||
     (isLeader(profile.role) && (await canAccessUnit(supabase, task.unit_id))) ||
+    (task.team_id !== null &&
+      (await leadsTeam(supabase, profile.id, task.team_id))) ||
     currentProjectEditable ||
     targetProjectEditable;
 
@@ -389,7 +479,35 @@ export async function updateTask(
 
   const projectId = task.parent_task_id ? null : parsed.data.project_id;
   const milestoneId = projectId ? parsed.data.milestone_id : null;
+  const teamId = task.parent_task_id
+    ? task.team_id
+    : parsed.data.team_id;
   let unitId = task.parent_task_id ? task.unit_id : parsed.data.unit_id;
+
+  let teamUnitId: string | null = null;
+  let teamAccess = false;
+
+  if (teamId) {
+    const teamResult = await readTeamUnit(supabase, teamId);
+
+    if (!teamResult.ok) {
+      return { ok: false, error: teamResult.error };
+    }
+
+    teamUnitId = teamResult.unitId;
+    teamAccess = await leadsTeam(supabase, profile.id, teamId);
+
+    if (
+      parsed.data.assignee_id &&
+      !seesAllTasks(profile.role) &&
+      !(await isTeamMember(supabase, parsed.data.assignee_id, teamId))
+    ) {
+      return {
+        ok: false,
+        error: "Pelaksana yang dipilih bukan anggota tim ini.",
+      };
+    }
+  }
 
   if (projectId) {
     const { data: project, error: projectError } = await supabase
@@ -417,12 +535,24 @@ export async function updateTask(
       };
     }
 
+    if (teamUnitId && teamUnitId !== project.unit_id) {
+      return {
+        ok: false,
+        error: "Tim yang dipilih bukan bagian dari unit proyek ini.",
+      };
+    }
+
     unitId = project.unit_id;
-  } else if (!(await canAccessUnit(supabase, unitId))) {
-    return {
-      ok: false,
-      error: "Anda tidak berwenang menugaskan di unit ini.",
-    };
+    if (teamUnitId) unitId = teamUnitId;
+  } else {
+    if (teamUnitId) unitId = teamUnitId;
+
+    if (!teamAccess && !(await canAccessUnit(supabase, unitId))) {
+      return {
+        ok: false,
+        error: "Anda tidak berwenang menugaskan di unit ini.",
+      };
+    }
   }
 
   if (
@@ -442,6 +572,7 @@ export async function updateTask(
       title: parsed.data.title,
       description: normalizeDescription(parsed.data.description),
       unit_id: unitId,
+      team_id: teamId,
       assignee_id: parsed.data.assignee_id,
       priority: parsed.data.priority,
       start_date: parsed.data.start_date,
@@ -663,7 +794,7 @@ export async function deleteTask(taskId: string): Promise<TaskResult> {
 
   const { data: task, error: fetchError } = await supabase
     .from("tasks")
-    .select("id, creator_id, unit_id")
+    .select("id, creator_id, unit_id, team_id")
     .eq("id", parsedId.data)
     .maybeSingle();
 
@@ -682,7 +813,9 @@ export async function deleteTask(taskId: string): Promise<TaskResult> {
   const allowed =
     seesAllTasks(profile.role) ||
     task.creator_id === profile.id ||
-    (isLeader(profile.role) && (await canAccessUnit(supabase, task.unit_id)));
+    (isLeader(profile.role) && (await canAccessUnit(supabase, task.unit_id))) ||
+    (task.team_id !== null &&
+      (await leadsTeam(supabase, profile.id, task.team_id)));
 
   if (!allowed) {
     return { ok: false, error: "Anda tidak berwenang menghapus tugas ini." };

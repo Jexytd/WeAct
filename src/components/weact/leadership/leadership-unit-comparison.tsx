@@ -23,13 +23,19 @@ export async function LeadershipUnitComparison({
 
   if (units.length === 0) return null;
 
+  const hasTeams = units.some((unit) => unit.team_id);
+
   return (
     <DashboardSection
       title="Perbandingan unit"
-      description="Angka setiap unit pada periode dan cakupan yang sama."
+      description={
+        hasTeams
+          ? "Angka setiap tim pada unit ini untuk periode dan cakupan yang sama."
+          : "Angka setiap unit pada periode dan cakupan yang sama."
+      }
       action={
         <span className="hidden text-xs text-muted-foreground sm:inline">
-          Klik baris untuk memilih unit
+          {hasTeams ? "Klik baris untuk memilih tim" : "Klik baris untuk memilih unit"}
         </span>
       }
       bodyClassName="p-0"

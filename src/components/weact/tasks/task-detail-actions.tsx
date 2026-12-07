@@ -7,6 +7,7 @@ import type {
   TaskEditSource,
   TaskPersonOption,
   TaskProjectOption,
+  TaskTeamOption,
   TaskUnitOption,
 } from "@/lib/task";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { TaskFormDialog } from "@/components/weact/tasks/task-form-dialog";
 type TaskDetailActionsProps = {
   task: TaskEditSource;
   units: TaskUnitOption[];
+  teams?: TaskTeamOption[];
   people: TaskPersonOption[];
   projects?: TaskProjectOption[];
   defaultUnitId: string | null;
@@ -26,6 +28,7 @@ type TaskDetailActionsProps = {
 export function TaskDetailActions({
   task,
   units,
+  teams,
   people,
   projects,
   defaultUnitId,
@@ -89,6 +92,7 @@ export function TaskDetailActions({
         onOpenChange={setEditOpen}
         task={task}
         units={units}
+        teams={teams}
         people={people}
         projects={projects}
         defaultUnitId={defaultUnitId}

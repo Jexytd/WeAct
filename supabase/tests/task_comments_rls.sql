@@ -33,14 +33,15 @@ insert into test_ids (key, id) values
 -- Persiapan
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name)
+insert into public.units (id, code, name, short_name)
 values
-  ((select id from test_ids where key = 'unit_a'), 'Unit Uji A', 'Uji A'),
-  ((select id from test_ids where key = 'unit_b'), 'Unit Uji B', 'Uji B');
+  ((select id from test_ids where key = 'unit_a'), 'TEST-KOMENTAR-UNIT-A', 'Unit Uji A', 'Uji A'),
+  ((select id from test_ids where key = 'unit_b'), 'TEST-KOMENTAR-UNIT-B', 'Unit Uji B', 'Uji B');
 
-insert into public.positions (id, title, unit_id)
+insert into public.positions (id, code, title, unit_id)
 values (
   (select id from test_ids where key = 'position_a'),
+  'TEST-KOMENTAR-POSITION-A',
   'Staf Uji',
   (select id from test_ids where key = 'unit_a')
 );

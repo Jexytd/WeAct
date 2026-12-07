@@ -55,11 +55,21 @@ export type LeadershipUnit = {
   sort_order: number;
 };
 
+export type LeadershipTeam = {
+  id: string;
+  unit_id: string;
+  code: string;
+  name: string;
+  short_name: string | null;
+  sort_order: number;
+};
+
 export type LeadershipParams = {
   period: LeadershipPeriod;
   periodStart: string;
   periodEnd: string;
   unitId: string | null;
+  teamId: string | null;
   includeChildren: boolean;
   customFrom: string | null;
   customTo: string | null;
@@ -110,6 +120,7 @@ export type LeadershipUnitRow = {
   projects_at_risk: number;
   pending_approvals: number;
   overdue_dispositions: number;
+  team_id: string | null;
 };
 
 export type LeadershipProjectRiskRow = {
@@ -214,6 +225,9 @@ export function parseLeadershipParams(
   const rawUnit = firstParam(searchParams.unit);
   const unitId = UUID_PATTERN.test(rawUnit) ? rawUnit : null;
 
+  const rawTeam = firstParam(searchParams.tim);
+  const teamId = UUID_PATTERN.test(rawTeam) ? rawTeam : null;
+
   const customFrom = firstParam(searchParams.dari);
   const customTo = firstParam(searchParams.sampai);
   const includeChildren = firstParam(searchParams.sub) !== "0";
@@ -225,6 +239,7 @@ export function parseLeadershipParams(
     periodStart: isoDate(start),
     periodEnd: isoDate(end),
     unitId,
+    teamId,
     includeChildren,
     customFrom: asDate(customFrom) ? customFrom : null,
     customTo: asDate(customTo) ? customTo : null,
@@ -304,6 +319,7 @@ export function leadershipQuery(
     periodStart: string;
     periodEnd: string;
     unitId: string | null;
+    teamId: string | null;
     includeChildren: boolean;
   }> = {},
 ) {
@@ -312,6 +328,8 @@ export function leadershipQuery(
   const periodEnd = overrides.periodEnd ?? params.periodEnd;
   const unitId =
     overrides.unitId === undefined ? params.unitId : overrides.unitId;
+  const teamId =
+    overrides.teamId === undefined ? params.teamId : overrides.teamId;
   const includeChildren = overrides.includeChildren ?? params.includeChildren;
 
   const query = new URLSearchParams();
@@ -323,6 +341,7 @@ export function leadershipQuery(
   }
 
   if (unitId) query.set("unit", unitId);
+  if (teamId) query.set("tim", teamId);
   if (!includeChildren) query.set("sub", "0");
 
   return query.toString();
@@ -335,6 +354,7 @@ export function leadershipHref(
     periodStart: string;
     periodEnd: string;
     unitId: string | null;
+    teamId: string | null;
     includeChildren: boolean;
   }> = {},
 ) {
@@ -349,6 +369,7 @@ export function listHref(
   const query = new URLSearchParams();
 
   if (params.unitId) query.set("unit", params.unitId);
+  if (params.teamId) query.set("tim", params.teamId);
   query.set("sub", params.includeChildren ? "1" : "0");
 
   for (const [key, value] of Object.entries(extra)) {
@@ -392,6 +413,74 @@ export function flattenUnitTree(
   }
 
   visit(null, 0);
+  return result;
+}
+
+export type LeadershipScopeNode =
+  | {
+      kind: "unit";
+      id: string;
+      unitId: string;
+      name: string;
+      depth: number;
+    }
+  | {
+      kind: "team";
+      id: string;
+      unitId: string;
+      name: string;
+      depth: number;
+    };
+
+/** Pohon pilihan cakupan: unit lalu tim di bawah unitnya. */
+export function flattenScopeTree(
+  units: LeadershipUnit[],
+  teams: LeadershipTeam[],
+  allowedUnitIds?: Set<string>,
+  allowedTeamIds?: Set<string>,
+): LeadershipScopeNode[] {
+  const allowedUnits = allowedUnitIds ?? new Set(units.map((unit) => unit.id));
+  const allowedTeams =
+    allowedTeamIds ?? new Set(teams.map((team) => team.id));
+  const byUnit = new Map<string, LeadershipTeam[]>();
+
+  for (const team of teams) {
+    if (!allowedTeams.has(team.id)) continue;
+    if (!allowedUnits.has(team.unit_id)) continue;
+    const bucket = byUnit.get(team.unit_id) ?? [];
+    bucket.push(team);
+    byUnit.set(team.unit_id, bucket);
+  }
+
+  for (const bucket of byUnit.values()) {
+    bucket.sort(
+      (a, b) =>
+        a.sort_order - b.sort_order || a.name.localeCompare(b.name, "id"),
+    );
+  }
+
+  const result: LeadershipScopeNode[] = [];
+
+  for (const unit of flattenUnitTree(units, allowedUnits)) {
+    result.push({
+      kind: "unit",
+      id: unit.id,
+      unitId: unit.id,
+      name: unit.name,
+      depth: unit.depth,
+    });
+
+    for (const team of byUnit.get(unit.id) ?? []) {
+      result.push({
+        kind: "team",
+        id: team.id,
+        unitId: team.unit_id,
+        name: team.name,
+        depth: unit.depth + 1,
+      });
+    }
+  }
+
   return result;
 }
 
@@ -501,7 +590,19 @@ export function projectRiskState(input: {
 export function unitFileCode(
   units: LeadershipUnit[],
   unitId: string | null,
+  team: LeadershipTeam | null = null,
 ) {
+  if (team) {
+    return (
+      team.short_name?.trim() ||
+      team.name
+    )
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "tim";
+  }
+
   if (!unitId) return "semua-unit";
 
   const unit = units.find((entry) => entry.id === unitId);

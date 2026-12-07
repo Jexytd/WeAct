@@ -384,6 +384,37 @@ Catatan penting tentang dump logis:
 
 Rehearsal wajib dilakukan sebelum jendela produksi. Tujuannya mengukur durasi, menemukan konflik data, dan membuktikan rollback.
 
+**Deploy berikutnya — Peran & Akses lalu Struktur Organisasi.** Produksi berhenti di `20261211590000`; `20261212000000_access_roles` belum diterapkan. Urutan wajib:
+
+1. `20261212000000_access_roles.sql`
+2. `20261213000000_org_structure_schema.sql`
+3. `20261213010000_org_structure_seed.sql`
+4. `20261213020000_org_structure_access.sql`
+5. `20261213030000_org_structure_approvals.sql`
+6. `20261213040000_leadership_teams.sql`
+
+Migrasi struktur organisasi memakai `roles`/`profiles.role_id` dari peran akses (kolom `positions.default_role` dan saran peran), sehingga tidak boleh diterapkan lebih dulu. Kedua branch belum digabung ke `main`; deploy baru dilakukan setelah keduanya digabung dan rehearsal selesai.
+
+**Wajib `pg_dump` sebelum migrasi.** Produksi tidak memiliki PITR dan daftar backup Dashboard kosong. Sebelum `db push`, buat dump custom-format `public`, `auth`, dan `storage`:
+
+```powershell
+$PROD = "ynntbymkaoyirukopkpx"
+$PW = "<password-db-production>"
+$stamp = Get-Date -Format "yyyyMMdd-HHmm"
+$DIR = "C:\Users\<user>\Backups\weact\prod-$stamp"
+New-Item -ItemType Directory -Force $DIR | Out-Null
+
+pg_dump "postgresql://postgres.$PROD`:$PW@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres" `
+  --format=custom --schema=public --schema=auth --schema=storage `
+  --file "$DIR\prod-public-auth-storage.dump" 2> "$DIR\pg_dump.log"
+
+pg_restore --list "$DIR\prod-public-auth-storage.dump" > "$DIR\pg_restore.list"
+```
+
+Bila `pg_dump`/`pg_restore` tidak tersedia di mesin deploy, pasang client PostgreSQL yang versinya sama dengan server. Jangan melewati backup hanya karena Docker tidak ada; `npx supabase db dump` membutuhkan Docker dan hanya menghasilkan SQL.
+
+Contoh dump terakhir: `C:\Users\naufa\Backups\weact\prod-20261207-0815\prod-public-auth-storage.dump` — 1 auth user, 1 profil (`admin@weact.com`), 0 unit, 0 jabatan, 0 tugas. Simpan dump ini sampai deploy dinyatakan stabil; dump yang sama dipakai untuk rehearsal dan rollback.
+
 ### 6.1 Siapkan target rehearsal
 
 Pilih salah satu:
@@ -399,25 +430,28 @@ Untuk proyek sementara:
 $REH = "<ref-proyek-rehearsal>"
 $REHPW = "<password-rehearsal>"
 $REH_URL = "postgresql://postgres.$REH:<password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres"
+$DUMP = "C:\Users\<user>\Backups\weact\prod-<stamp>\prod-public-auth-storage.dump"
 
-psql $REH_URL -v ON_ERROR_STOP=1 -f "backup\$stamp\schema.sql"
-psql $REH_URL -v ON_ERROR_STOP=1 -f "backup\$stamp\data.sql"
+pg_restore --dbname $REH_URL --no-owner --no-privileges --clean --if-exists "$DUMP"
 ```
+
+Dump custom-format di atas membawa skema dan data `public`, `auth`, serta metadata `storage` (bucket dan baris `storage.objects`), tetapi tidak membawa isi byte Storage. Produksi saat ini memiliki 0 objek, jadi tidak ada byte yang perlu disalin; bila nanti sudah ada, salin bucket terpisah seperti bagian 5.2.
 
 Setelah restore:
 
-1. Jalankan ulang blok `create policy ... on storage.objects` dari migrasi terkait (dump skema tidak membawanya).
+1. Verifikasi `storage.buckets` berisi 4 bucket (`approvals`, `documents`, `letters`, `task-attachments`). Bila memakai dump SQL lama yang tidak menyertakan skema `storage`, jalankan ulang blok `create policy ... on storage.objects` dari migrasi terkait.
 2. Buat ulang job cron bila menguji pengingat.
 3. Tambahkan `public.tasks` ke publikasi realtime bila menguji kanban.
-4. Catat jumlah baris tabel utama dan bandingkan dengan produksi.
+4. Catat jumlah baris tabel utama dan bandingkan dengan produksi: `auth.users` 1, `public.profiles` 1, `public.units` 0, `public.positions` 0, `public.tasks` 0.
 
 ### 6.2 Samakan riwayat migrasi
 
-Karena dump tidak membawa `supabase_migrations`, tandai versi yang sudah ada di produksi sebagai applied, tanpa menjalankan SQL-nya:
+Karena dump tidak membawa `supabase_migrations`, tandai versi yang sudah ada di produksi sebagai applied, tanpa menjalankan SQL-nya. Daftar ini adalah 28 versi yang tercatat di produksi sampai `20261211590000`:
 
 ```powershell
 $BASE = @(
   "20261201000000",
+  "20261201000001",
   "20261203000000",
   "20261203010000",
   "20261204010000",
@@ -426,34 +460,44 @@ $BASE = @(
   "20261205030000",
   "20261205040000",
   "20261205050000",
-  "20261205060000"
+  "20261205060000",
+  "20261205065000",
+  "20261205070000",
+  "20261205080000",
+  "20261206010000",
+  "20261206020000",
+  "20261206030000",
+  "20261206040000",
+  "20261206050000",
+  "20261206060000",
+  "20261206070000",
+  "20261207010000",
+  "20261208010000",
+  "20261208020000",
+  "20261209000000",
+  "20261210000000",
+  "20261211000000",
+  "20261211590000"
 )
 
 npx supabase migration repair --remote=$REH --password $REHPW --status applied $BASE
 npx supabase migration list --remote=$REH --password $REHPW
 ```
 
+`migration list` harus menampilkan enam migrasi berikutnya sebagai pending: `20261212000000`, `20261213000000`, `20261213010000`, `20261213020000`, `20261213030000`, dan `20261213040000`.
+
 ### 6.3 Ukur tiap migrasi
 
-Terapkan berkas satu per satu pada salinan disposable dan catat durasinya:
+Terapkan berkas satu per satu pada salinan disposable dan catat durasinya. Hanya enam migrasi baru yang diukur; 28 versi sebelumnya sudah diterapkan di produksi.
 
 ```powershell
 $files = @(
-  "supabase\migrations\20261206010000_approval_notification_enum.sql",
-  "supabase\migrations\20261206020000_approvals.sql",
-  "supabase\migrations\20261206030000_approvals_draft_flow.sql",
-  "supabase\migrations\20261206040000_approvals_resubmit_notifications.sql",
-  "supabase\migrations\20261206050000_approvals_save_flow_fix.sql",
-  "supabase\migrations\20261206060000_approvals_spec_alignment.sql",
-  "supabase\migrations\20261206070000_approvals_select_own.sql",
-  "supabase\migrations\20261207010000_approvals_flow_unit.sql",
-  "supabase\migrations\20261208010000_approval_resubmitted_enum.sql",
-  "supabase\migrations\20261208020000_approval_resubmit_action.sql",
-  "supabase\migrations\20261205065000_disposition_notification_enum.sql",
-  "supabase\migrations\20261205070000_dispositions.sql",
-  "supabase\migrations\20261205080000_disposition_positions.sql",
-  "supabase\migrations\20261209000000_audit_trail.sql",
-  "supabase\migrations\20261210000000_leadership_dashboard.sql"
+  "supabase\migrations\20261212000000_access_roles.sql",
+  "supabase\migrations\20261213000000_org_structure_schema.sql",
+  "supabase\migrations\20261213010000_org_structure_seed.sql",
+  "supabase\migrations\20261213020000_org_structure_access.sql",
+  "supabase\migrations\20261213030000_org_structure_approvals.sql",
+  "supabase\migrations\20261213040000_leadership_teams.sql"
 )
 
 foreach ($file in $files) {
@@ -469,19 +513,58 @@ Setelah pengukuran per berkas, **restore ulang salinan bersih**, tandai ulang ri
 
 ```powershell
 npx supabase db push --remote=$REH --password $REHPW --dry-run --yes
-npx supabase db push --remote=$REH --password $REHPW --include-all --yes   # hanya bila memakai Opsi B
 ```
 
-### 6.4 Timing dan ukuran (hasil aktual)
+Dry-run harus menampilkan tepat enam berkas, berurutan, tanpa `--include-all`:
 
-Rehearsal terpisah tidak dilakukan (lihat 0.3), sehingga tidak ada pengukuran per migrasi. Waktu wall-clock tiap `db push` tercatat di bagian 0.4: 3,1 detik untuk percobaan pertama yang gagal, 4,7 detik untuk percobaan kedua yang menerapkan 4 migrasi lalu gagal, 8,4 detik untuk 20 migrasi, dan 5,1 detik untuk migrasi korektif. Durasi itu adalah waktu perintah CLI, bukan durasi server per berkas.
+```text
+20261212000000_access_roles.sql
+20261213000000_org_structure_schema.sql
+20261213010000_org_structure_seed.sql
+20261213020000_org_structure_access.sql
+20261213030000_org_structure_approvals.sql
+20261213040000_leadership_teams.sql
+```
 
-Perubahan data: `profiles` 1 → 1, `units` 0 → 0, `tasks` 0 → 0. Tidak ada data kantor yang ditambahkan. Ukuran database sebelum push tidak dicatat karena snapshot logis diambil sebagai gantinya; ukuran sesudah dapat diambil dengan `select pg_database_size(current_database());`.
+```powershell
+npx supabase db push --remote=$REH --password $REHPW --yes
+```
+
+### 6.4 Timing dan ukuran
+
+Angka deploy 6 Desember 2026 (bagian 0.4) tidak berlaku untuk enam migrasi baru. Isi tabel berikut dari rehearsal:
+
+| Berkas | Durasi | Catatan |
+| --- | --- | --- |
+| `20261212000000_access_roles.sql` | `<isi>` | Membuat `roles`, menambah `profiles.role_id`; seed 6 peran sistem. |
+| `20261213000000_org_structure_schema.sql` | `<isi>` | Tabel `teams`, `org_memberships`, kolom baru `units`/`positions`, helper, trigger, RPC. |
+| `20261213010000_org_structure_seed.sql` | `<isi>` | 4 unit, 10 tim, 7 jabatan; tidak membuat pegawai/akun. |
+| `20261213020000_org_structure_access.sql` | `<isi>` | `tasks.team_id`, policy/fungsi tugas, `create_disposition`, audit trigger. |
+| `20261213030000_org_structure_approvals.sql` | `<isi>` | Tipe approver `team_leader`/`org_leader`, `approval_direct_manager`, `resolve_approval_step`. |
+| `20261213040000_leadership_teams.sql` | `<isi>` | `p_team_id` pada fungsi dashboard, `leadership_units.team_id`. |
+
+Perubahan baris yang diharapkan di produksi setelah seluruh migrasi:
+
+| Tabel | Sebelum | Sesudah |
+| --- | --- | --- |
+| `public.units` | 0 | 4 |
+| `public.teams` | 0 (tabel baru) | 10 |
+| `public.positions` | 0 | 7 |
+| `public.org_memberships` | 0 (tabel baru) | 0 |
+| `public.profiles` | 1 | 1 |
+| `auth.users` | 1 | 1 |
+
+Produksi tidak memiliki data unit/jabatan lama, sehingga tidak ada baris `LEGACY-*` dan tidak ada pemetaan data yang berjalan. Seed `letter_registrars` tidak menambah baris karena belum ada anggota aktif `UMUM`; registrar tetap ditetapkan admin setelah pegawai dibuat. Verifikasi juga bahwa `units.code` mengembalikan `PIMPINAN`, `UMUM`, `MAGANG`, `TEKNIS`, dan semua tim berada di bawah unit `TEKNIS`.
 
 ### 6.5 Uji di rehearsal
 
 - Jalankan smoke test bagian 9 pada aplikasi yang diarahkan ke rehearsal (environment Vercel Preview), bukan hanya SQL.
-- Uji rollback: restore dump ke proyek rehearsal kedua, nyalakan aplikasi, pastikan login dan data lama tampil.
+- Jalankan migrasi seed dua kali pada salinan rehearsal (`db query --file 20261213010000_org_structure_seed.sql`). Run kedua harus 0 baris dibuat; tidak boleh ada error unique.
+- Login `admin@weact.com`; buka `/organisasi`. Pohon harus menampilkan `BPS Kabupaten Bangka → Pimpinan, Subbagian Umum / Tata Usaha, Mahasiswa Magang, Tim Teknis` dengan 10 tim di bawah Tim Teknis. Semua hitungan anggota 0 dan panel menampilkan empty state, bukan error.
+- Buka `/pengguna`: profil admin tampil tanpa keanggotaan; tidak ada field unit/jabatan yang bisa disunting langsung.
+- Buka `/pimpinan`: seluruh RPC dashboard harus tetap berjalan tanpa unit/anggota. `leadership_units` boleh kosong, tetapi tidak boleh error “Unit pengguna belum diatur.”
+- Buat satu tugas tanpa tim dan satu proyek; pastikan modul lama (tugas, proyek, persetujuan, disposisi, dokumen) tetap terbuka dan tidak ada policy yang menolak operasi yang sebelumnya diizinkan.
+- Uji rollback: restore dump ke proyek rehearsal kedua, nyalakan aplikasi, pastikan login dan data lama (1 profil, 0 unit) tampil.
 - Hapus proyek/branch rehearsal setelah catatan timing dan hasil uji disimpan.
 
 ---
@@ -860,7 +943,7 @@ Setelah setiap merge: `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`,
 ### Sebelum jendela produksi
 
 - [ ] Rehearsal pada salinan data produksi selesai. — tidak dilakukan; lihat 0.3.
-- [x] Tabel timing bagian 6.4 terisi. — diganti hasil aktual di 0.4 dan 6.4.
+- [x] Tabel timing deploy 6 Desember terisi. — hasil aktual di 0.4.
 - [x] Backup Dashboard/PITR dicatat; dump skema, data, dan Storage tersimpan. — snapshot logis di `backups/prod-pre-deploy-20261206-073038/`; PITR tidak tersedia dan bucket masih kosong.
 - [ ] Restore rehearsal berhasil dan login diuji. — tidak dilakukan.
 - [x] `pg_cron` aktif di produksi. — job `disposition-reminders`, `active = true`, jadwal `0 1 * * *`.
@@ -902,3 +985,13 @@ Kotak yang tidak dicentang menunggu data kantor, verifikasi UI lanjutan, atau pe
 - [ ] Cron pengingat berjalan pada jadwal berikutnya.
 - [ ] Backup pasca-deploy dibuat.
 - [x] Laporan deploy diisi: waktu mulai/selesai, durasi tiap migrasi, insiden, dan tindakan. — bagian 0.4–0.8 dokumen ini.
+
+### Deploy berikutnya — Peran & Akses + Struktur Organisasi
+
+- [ ] `pg_dump` custom-format `public`+`auth`+`storage` dibuat sebelum migrasi dan berhasil direstore ke rehearsal.
+- [ ] Rehearsal enam migrasi selesai; tabel timing 6.4 terisi.
+- [ ] Dry-run menampilkan tepat enam migrasi berurutan, tanpa `--include-all`.
+- [ ] Seed dijalankan dua kali pada rehearsal tanpa error (idempoten).
+- [ ] Setelah migrasi: 4 unit, 10 tim, 7 jabatan, 0 keanggotaan; `profiles` dan `auth.users` tetap 1.
+- [ ] Smoke `/organisasi`, `/pengguna`, `/pimpinan`, dan modul lama lulus di rehearsal.
+- [ ] `20261212000000_access_roles` diterapkan sebelum lima migrasi `20261213...`.

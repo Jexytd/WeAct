@@ -14,17 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { subtreeIds } from "@/lib/tree";
-import {
-  flattenUnits,
-  type OrgPosition,
-  type OrgUnit,
-} from "@/lib/org";
-import {
-  ROLE_LABELS,
-  type AppRole,
-  type OrgRole,
-} from "@/lib/roles";
+import { ROLE_LABELS, type AppRole, type OrgRole } from "@/lib/roles";
 import type { ManagedUser, TemporaryPassword } from "@/lib/user";
 import {
   resetUserPassword,
@@ -72,16 +62,12 @@ type StatusFilter = "all" | "active" | "inactive";
 
 type UserManagerProps = {
   users: ManagedUser[];
-  units: OrgUnit[];
-  positions: OrgPosition[];
   roles: OrgRole[];
   currentUserId: string;
 };
 
 export function UserManager({
   users,
-  units,
-  positions,
   roles,
   currentUserId,
 }: UserManagerProps) {
@@ -107,10 +93,19 @@ export function UserManager({
   const [statusError, setStatusError] = useState<string | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
 
-  const unitSubtree = useMemo(
-    () => (unitFilterId === "all" ? null : subtreeIds(units, unitFilterId)),
-    [units, unitFilterId],
-  );
+  const unitOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const user of users) {
+      for (const membership of user.memberships) {
+        if (membership.unit_id && membership.unit_name) {
+          map.set(membership.unit_id, membership.unit_name);
+        }
+      }
+    }
+    return [...map.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "id"));
+  }, [users]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -119,8 +114,10 @@ export function UserManager({
       if (roleFilter !== "all" && user.role_id !== roleFilter) return false;
 
       if (
-        unitSubtree &&
-        (!user.unit_id || !unitSubtree.has(user.unit_id))
+        unitFilterId !== "all" &&
+        !user.memberships.some(
+          (membership) => membership.unit_id === unitFilterId,
+        )
       ) {
         return false;
       }
@@ -135,9 +132,10 @@ export function UserManager({
 
       return true;
     });
-  }, [users, query, roleFilter, unitSubtree, statusFilter]);
+  }, [users, query, roleFilter, unitFilterId, statusFilter]);
 
-  function resetFilters() {    setQuery("");
+  function resetFilters() {
+    setQuery("");
     setRoleFilter("all");
     setUnitFilterId("all");
     setStatusFilter("all");
@@ -223,8 +221,6 @@ export function UserManager({
     router.refresh();
   }
 
-  const unitOptions = flattenUnits(units);
-
   return (
     <section className="mt-6 overflow-hidden rounded-lg border border-border bg-card">
       <header className="border-b border-border px-4 py-3.5">
@@ -234,7 +230,7 @@ export function UserManager({
               Akun pengguna
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Akun pegawai, peran, dan penempatannya.
+              Akun pegawai, peran, dan keanggotaannya.
             </p>
           </div>
           <Button
@@ -292,13 +288,9 @@ export function UserManager({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Semua unit</SelectItem>
-              {unitOptions.map(({ unit, depth }) => (
-                <SelectItem
-                  key={unit.id}
-                  value={unit.id}
-                  style={{ paddingLeft: `${0.375 + depth * 0.75}rem` }}
-                >
-                  {unit.name}
+              {unitOptions.map((option) => (
+                <SelectItem key={option.id} value={option.id}>
+                  {option.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -332,7 +324,7 @@ export function UserManager({
           <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,0.65fr)_2.75rem] gap-4 border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
             <span>Nama</span>
             <span>Peran</span>
-            <span>Unit & jabatan</span>
+            <span>Keanggotaan aktif</span>
             <span>Status</span>
             <span className="sr-only">Aksi</span>
           </div>
@@ -355,7 +347,7 @@ export function UserManager({
           className="rounded-none border-0 bg-transparent py-10"
           icon={<UsersRound className="size-5" aria-hidden="true" />}
           title="Belum ada akun"
-          description="Tambahkan akun pegawai pertama, lalu tetapkan peran dan unitnya."
+          description="Tambahkan akun pegawai pertama, lalu tetapkan peran aksesnya."
           action={
             <Button
               type="button"
@@ -389,8 +381,6 @@ export function UserManager({
       <UserCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        units={units}
-        positions={positions}
         roles={roles}
       />
 
@@ -398,8 +388,6 @@ export function UserManager({
         open={editOpen}
         onOpenChange={setEditOpen}
         user={editTarget}
-        units={units}
-        positions={positions}
         roles={roles}
         isSelf={editTarget?.id === currentUserId}
       />
@@ -602,12 +590,37 @@ function UserRow({
           <RoleChip role={user.role} roleName={user.role_name} />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm text-foreground">
-            {user.unit_name ?? "Tanpa unit"}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            {user.position_title ?? "Tanpa jabatan"}
-          </p>
+          {user.memberships.length > 0 ? (
+            <ul className="space-y-0.5">
+              {user.memberships.map((membership) => {
+                const place = membership.team_name
+                  ? `${membership.unit_name ?? "-"} · ${membership.team_name}`
+                  : (membership.unit_name ?? "Tingkat organisasi");
+
+                return (
+                  <li
+                    key={membership.id}
+                    className="truncate text-xs text-muted-foreground"
+                  >
+                    <span className="text-foreground">
+                      {membership.position_title}
+                    </span>
+                    {" · "}
+                    {place}
+                    {membership.is_primary ? (
+                      <span className="ml-1.5 rounded-[3px] border border-border px-1 py-0.5 text-[10px] text-foreground">
+                        Utama
+                      </span>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="truncate text-xs text-muted-foreground">
+              Belum ada keanggotaan aktif
+            </p>
+          )}
         </div>
         <div>
           <ActiveChip active={user.is_active} />
@@ -645,10 +658,27 @@ function Identity({ user }: { user: ManagedUser }) {
 }
 
 function Meta({ user }: { user: ManagedUser }) {
+  if (user.memberships.length === 0) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        Belum ada keanggotaan aktif
+      </span>
+    );
+  }
+
+  const primary =
+    user.memberships.find((membership) => membership.is_primary) ??
+    user.memberships[0];
+  const place = primary.team_name
+    ? `${primary.unit_name ?? "-"} · ${primary.team_name}`
+    : (primary.unit_name ?? "Tingkat organisasi");
+
   return (
     <span className="text-xs text-muted-foreground">
-      {user.unit_name ?? "Tanpa unit"}
-      {user.position_title ? ` · ${user.position_title}` : ""}
+      {primary.position_title} · {place}
+      {user.memberships.length > 1
+        ? ` · +${user.memberships.length - 1} keanggotaan`
+        : ""}
     </span>
   );
 }

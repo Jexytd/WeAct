@@ -3,20 +3,16 @@
  *
  * Kunci otorisasi harus berada di `app_metadata`: hanya service role yang
  * dapat menulis field itu. `user_metadata` dapat diubah sendiri oleh pemilik
- * akun, sehingga tidak pernah dipakai untuk peran, unit, atau jabatan.
+ * akun, sehingga tidak pernah dipakai untuk peran akses.
  */
 export const PROVISIONING_META = {
   role: "weact_role",
   roleId: "weact_role_id",
-  unitId: "weact_unit_id",
-  positionId: "weact_position_id",
 } as const;
 
 export type ProvisioningInput = {
   role: string;
   roleId?: string | null;
-  unitId?: string | null;
-  positionId?: string | null;
 };
 
 export function buildProvisioningAppMetadata(
@@ -28,14 +24,6 @@ export function buildProvisioningAppMetadata(
 
   if (input.roleId) {
     metadata[PROVISIONING_META.roleId] = input.roleId;
-  }
-
-  if (input.unitId) {
-    metadata[PROVISIONING_META.unitId] = input.unitId;
-  }
-
-  if (input.positionId) {
-    metadata[PROVISIONING_META.positionId] = input.positionId;
   }
 
   return metadata;

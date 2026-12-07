@@ -1,6 +1,16 @@
 import { z } from "zod";
 import type { AppRole } from "@/lib/roles";
 
+export type ManagedUserMembership = {
+  id: string;
+  position_title: string;
+  unit_id: string | null;
+  unit_name: string | null;
+  team_name: string | null;
+  is_primary: boolean;
+  is_leader: boolean;
+};
+
 export type ManagedUser = {
   id: string;
   full_name: string;
@@ -8,11 +18,8 @@ export type ManagedUser = {
   role: AppRole;
   role_id: string | null;
   role_name: string | null;
-  unit_id: string | null;
-  position_id: string | null;
   is_active: boolean;
-  unit_name: string | null;
-  position_title: string | null;
+  memberships: ManagedUserMembership[];
 };
 
 const roleIdSchema = z
@@ -28,8 +35,6 @@ const personShape = {
     .min(2, "Masukkan nama lengkap.")
     .max(120, "Nama lengkap maksimal 120 karakter."),
   role_id: roleIdSchema,
-  unit_id: z.uuid("Unit tidak valid.").nullable(),
-  position_id: z.uuid("Jabatan tidak valid.").nullable(),
 };
 
 export const userCreateSchema = z.object({
@@ -51,15 +56,11 @@ export const EMPTY_USER_CREATE: UserCreateDraft = {
   full_name: "",
   email: "",
   role_id: "",
-  unit_id: null,
-  position_id: null,
 };
 
 export const EMPTY_USER_UPDATE: UserUpdateDraft = {
   full_name: "",
   role_id: "",
-  unit_id: null,
-  position_id: null,
 };
 
 export type TemporaryPassword = {

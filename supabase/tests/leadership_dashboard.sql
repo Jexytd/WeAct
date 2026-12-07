@@ -64,10 +64,11 @@ insert into test_ids (key, id) values
 -- Persiapan data
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name, parent_id, sort_order)
+insert into public.units (id, code, name, short_name, parent_id, sort_order)
 values
   (
     (select id from test_ids where key = 'unit_a'),
+    'TEST-LEADERSHIP-UNIT-A',
     'Unit Uji Utama',
     'Uji Utama',
     null,
@@ -75,6 +76,7 @@ values
   ),
   (
     (select id from test_ids where key = 'unit_a_sub'),
+    'TEST-LEADERSHIP-UNIT-A-SUB',
     'Sub Unit Uji',
     'Sub Uji',
     (select id from test_ids where key = 'unit_a'),
@@ -82,6 +84,7 @@ values
   ),
   (
     (select id from test_ids where key = 'unit_b'),
+    'TEST-LEADERSHIP-UNIT-B',
     'Unit Uji Lain',
     'Uji Lain',
     null,
@@ -89,6 +92,7 @@ values
   ),
   (
     (select id from test_ids where key = 'unit_project'),
+    'TEST-LEADERSHIP-UNIT-PROJECT',
     'Unit Uji Proyek',
     'Uji Proyek',
     null,
@@ -96,6 +100,7 @@ values
   ),
   (
     (select id from test_ids where key = 'unit_zero'),
+    'TEST-LEADERSHIP-UNIT-ZERO',
     'Unit Uji Kosong',
     'Uji Kosong',
     null,
@@ -103,6 +108,7 @@ values
   ),
   (
     (select id from test_ids where key = 'unit_lifecycle'),
+    'TEST-LEADERSHIP-UNIT-LIFECYCLE',
     'Unit Uji Siklus',
     'Uji Siklus',
     null,

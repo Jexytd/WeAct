@@ -28,6 +28,7 @@ import {
   uuidSchema,
 } from "@/lib/dispositions";
 import type { AppRole } from "@/lib/roles";
+import { jakartaDate } from "@/lib/format";
 import { subtreeIds } from "@/lib/tree";
 
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
@@ -1108,6 +1109,8 @@ export type LetterRegistrarAdminData = {
     role: AppRole;
     unit_id: string | null;
     unit_name: string | null;
+    /** Anggota aktif unit UMUM, kandidat default registrar. */
+    umum_member: boolean;
   }[];
   registrars: { unit_id: string; profile_id: string; created_at: string }[];
 };
@@ -1115,38 +1118,65 @@ export type LetterRegistrarAdminData = {
 export async function loadLetterRegistrarAdmin(): Promise<LetterRegistrarAdminData | null> {
   await requireProfile();
   const supabase = await createClient();
+  const today = jakartaDate();
 
-  const [unitsResult, peopleResult, registrarsResult] = await Promise.all([
-    supabase.from("units").select("id, name, parent_id").order("name"),
-    supabase
-      .from("profiles")
-      .select(
-        "id, full_name, role, unit_id, unit:units!profiles_unit_id_fkey(name)",
-      )
-      .eq("is_active", true)
-      .order("full_name"),
-    supabase
-      .from("letter_registrars")
-      .select("unit_id, profile_id, created_at")
-      .order("created_at"),
-  ]);
+  const unitsResult = await supabase
+    .from("units")
+    .select("id, name, parent_id, code")
+    .order("name");
 
-  if (unitsResult.error || peopleResult.error || registrarsResult.error) {
+  if (unitsResult.error) {
+    console.error("loadLetterRegistrarAdmin", unitsResult.error.message);
+    return null;
+  }
+
+  const units = (unitsResult.data ?? []) as {
+    id: string;
+    name: string;
+    parent_id: string | null;
+    code: string;
+  }[];
+  const umumUnitId = units.find((unit) => unit.code === "UMUM")?.id ?? null;
+
+  const [peopleResult, registrarsResult, umumMembersResult] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "id, full_name, role, unit_id, unit:units!profiles_unit_id_fkey(name)",
+        )
+        .eq("is_active", true)
+        .order("full_name"),
+      supabase
+        .from("letter_registrars")
+        .select("unit_id, profile_id, created_at")
+        .order("created_at"),
+      umumUnitId
+        ? supabase
+            .from("org_memberships")
+            .select("user_id")
+            .eq("unit_id", umumUnitId)
+            .lte("start_date", today)
+            .or(`end_date.is.null,end_date.gte.${today}`)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+  if (peopleResult.error || registrarsResult.error || umumMembersResult.error) {
     console.error(
       "loadLetterRegistrarAdmin",
-      unitsResult.error?.message ??
-        peopleResult.error?.message ??
-        registrarsResult.error?.message,
+      peopleResult.error?.message ??
+        registrarsResult.error?.message ??
+        umumMembersResult.error?.message,
     );
     return null;
   }
 
+  const umumMemberIds = new Set(
+    (umumMembersResult.data ?? []).map((membership) => membership.user_id),
+  );
+
   return {
-    units: (unitsResult.data ?? []) as {
-      id: string;
-      name: string;
-      parent_id: string | null;
-    }[],
+    units: units.map(({ id, name, parent_id }) => ({ id, name, parent_id })),
     people: (
       peopleResult.data as unknown as {
         id: string;
@@ -1161,6 +1191,7 @@ export async function loadLetterRegistrarAdmin(): Promise<LetterRegistrarAdminDa
       role: person.role,
       unit_id: person.unit_id,
       unit_name: joined(person.unit)?.name ?? null,
+      umum_member: umumMemberIds.has(person.id),
     })),
     registrars: (registrarsResult.data ?? []) as {
       unit_id: string;

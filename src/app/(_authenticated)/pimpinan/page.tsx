@@ -68,6 +68,8 @@ export default async function LeadershipPage({ searchParams }: PageProps) {
   const effective: LeadershipParams = {
     ...params,
     unitId: header.selectedUnitId,
+    teamId: header.selectedTeamId,
+    includeChildren: header.selectedTeamId ? false : params.includeChildren,
   };
 
   return (
@@ -87,9 +89,12 @@ export default async function LeadershipPage({ searchParams }: PageProps) {
         actions={
           <LeadershipControls
             units={header.units}
+            teams={header.teams}
             allowedUnitIds={[...header.allowedUnitIds]}
+            allowedTeamIds={[...header.allowedTeamIds]}
             params={effective}
             selectedUnitId={header.selectedUnitId}
+            selectedTeamId={header.selectedTeamId}
             seesAll={header.seesAll}
             updatedAt={formatJakartaTime(header.updatedAt)}
           />

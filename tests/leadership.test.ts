@@ -34,6 +34,7 @@ function params(overrides: Partial<LeadershipParams> = {}): LeadershipParams {
     periodStart: "2026-12-01",
     periodEnd: "2026-12-31",
     unitId: null,
+    teamId: null,
     includeChildren: true,
     customFrom: null,
     customTo: null,

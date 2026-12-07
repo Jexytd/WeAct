@@ -58,7 +58,7 @@ function mappedAuthError(message: string) {
 
 function mappedProfileError(error: SupabaseError, fallback: string) {
   if (error.code === "23503") {
-    return "Unit, jabatan, atau peran tidak ditemukan.";
+    return "Peran akses tidak ditemukan.";
   }
 
   if (error.code === "23505") {
@@ -108,7 +108,7 @@ export async function createUser(
 
   const admin = createAdminClient();
   const password = generatePassword();
-  const { full_name, email, role_id, unit_id, position_id } = parsed.data;
+  const { full_name, email, role_id } = parsed.data;
 
   const { data: roleRow, error: roleError } = await admin
     .from("roles")
@@ -135,8 +135,6 @@ export async function createUser(
     app_metadata: buildProvisioningAppMetadata({
       role,
       roleId: roleRow.id,
-      unitId: unit_id,
-      positionId: position_id,
     }),
   });
 
@@ -157,8 +155,6 @@ export async function createUser(
       email,
       role,
       role_id: roleRow.id,
-      unit_id,
-      position_id,
       is_active: true,
     },
     { onConflict: "id" },
@@ -256,8 +252,6 @@ export async function updateUser(
       full_name: parsed.data.full_name,
       role: roleResult.data.base_role,
       role_id: roleResult.data.id,
-      unit_id: parsed.data.unit_id,
-      position_id: parsed.data.position_id,
     })
     .eq("id", userId)
     .select("id")

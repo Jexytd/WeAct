@@ -39,22 +39,25 @@ insert into test_ids (key, id) values
 -- Persiapan
 -- ---------------------------------------------------------------------------
 
-insert into public.units (id, name, short_name, parent_id)
+insert into public.units (id, code, name, short_name, parent_id)
 values
   (
     (select id from test_ids where key = 'unit_a'),
+    'TEST-AUDIT-UNIT-A',
     'Unit Audit A',
     'Audit A',
     null
   ),
   (
     (select id from test_ids where key = 'unit_a_sub'),
+    'TEST-AUDIT-UNIT-A-SUB',
     'Subbagian Audit A',
     'Audit A Sub',
     (select id from test_ids where key = 'unit_a')
   ),
   (
     (select id from test_ids where key = 'unit_b'),
+    'TEST-AUDIT-UNIT-B',
     'Unit Audit B',
     'Audit B',
     null

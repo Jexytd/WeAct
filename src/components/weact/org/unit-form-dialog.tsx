@@ -9,12 +9,15 @@ import {
   EMPTY_UNIT_DRAFT,
   flattenUnits,
   unitDraftSchema,
-  unitSubtree,
   type OrgUnit,
   type UnitDraft,
 } from "@/lib/org";
-import { createUnit, updateUnit } from "@/app/(_authenticated)/organisasi/actions";
+import {
+  createUnit,
+  updateUnit,
+} from "@/app/(_authenticated)/organisasi/actions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -70,10 +73,12 @@ export function UnitFormDialog({
     reset(
       unit
         ? {
+            code: unit.code,
             name: unit.name,
             short_name: unit.short_name ?? "",
             parent_id: unit.parent_id,
             sort_order: unit.sort_order,
+            is_active: unit.is_active,
           }
         : { ...EMPTY_UNIT_DRAFT, parent_id: defaultParentId },
     );
@@ -84,9 +89,8 @@ export function UnitFormDialog({
     onOpenChange(false);
   }
 
-  const blocked = unit ? unitSubtree(units, unit.id) : new Set<string>();
   const parentOptions = flattenUnits(units).filter(
-    (entry) => !blocked.has(entry.unit.id),
+    (entry) => entry.unit.id !== unit?.id,
   );
 
   async function onSubmit(values: UnitDraft) {
@@ -115,15 +119,13 @@ export function UnitFormDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-heading text-xl">
             {unit ? "Ubah unit" : "Tambah unit"}
           </DialogTitle>
           <DialogDescription>
-            {unit
-              ? "Perbarui nama atau letak unit pada susunan organisasi."
-              : "Unit menjadi tempat tugas dan pegawai bernaung."}
+            Unit menjadi tempat tugas dan keanggotaan pegawai bernaung.
           </DialogDescription>
         </DialogHeader>
 
@@ -141,6 +143,63 @@ export function UnitFormDialog({
             </p>
           ) : null}
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="unit-code">Kode</Label>
+              <Input
+                id="unit-code"
+                autoComplete="off"
+                placeholder="Contoh: UMUM"
+                aria-invalid={Boolean(errors.code)}
+                aria-describedby={errors.code ? "unit-code-error" : undefined}
+                className="h-11 font-mono uppercase md:h-8"
+                {...register("code")}
+              />
+              {errors.code ? (
+                <p id="unit-code-error" className="text-xs text-destructive">
+                  {errors.code.message}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Huruf, angka, dan tanda hubung. Huruf kecil otomatis menjadi
+                  kapital.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="unit-short-name">Nama singkat</Label>
+              <Input
+                id="unit-short-name"
+                autoComplete="off"
+                placeholder="Contoh: Umum/TU"
+                aria-invalid={Boolean(errors.short_name)}
+                aria-describedby={
+                  errors.short_name
+                    ? "unit-short-name-error"
+                    : "unit-short-name-hint"
+                }
+                className="h-11 md:h-8"
+                {...register("short_name")}
+              />
+              {errors.short_name ? (
+                <p
+                  id="unit-short-name-error"
+                  className="text-xs text-destructive"
+                >
+                  {errors.short_name.message}
+                </p>
+              ) : (
+                <p
+                  id="unit-short-name-hint"
+                  className="text-xs text-muted-foreground"
+                >
+                  Boleh dikosongkan. Dipakai di ruang yang sempit.
+                </p>
+              )}
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="unit-name">Nama unit</Label>
             <Input
@@ -156,36 +215,6 @@ export function UnitFormDialog({
                 {errors.name.message}
               </p>
             ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="unit-short-name">Nama singkat</Label>
-            <Input
-              id="unit-short-name"
-              autoComplete="off"
-              placeholder="Contoh: Setda"
-              aria-invalid={Boolean(errors.short_name)}
-              aria-describedby={
-                errors.short_name ? "unit-short-name-error" : "unit-short-name-hint"
-              }
-              className="h-11 md:h-8"
-              {...register("short_name")}
-            />
-            {errors.short_name ? (
-              <p
-                id="unit-short-name-error"
-                className="text-xs text-destructive"
-              >
-                {errors.short_name.message}
-              </p>
-            ) : (
-              <p
-                id="unit-short-name-hint"
-                className="text-xs text-muted-foreground"
-              >
-                Boleh dikosongkan. Dipakai di ruang yang sempit.
-              </p>
-            )}
           </div>
 
           <div className="space-y-1.5">
@@ -207,7 +236,9 @@ export function UnitFormDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Tanpa induk (unit teratas)</SelectItem>
+                    <SelectItem value="none">
+                      Tanpa induk (unit teratas)
+                    </SelectItem>
                     {parentOptions.map(({ unit: option, depth }) => (
                       <SelectItem
                         key={option.id}
@@ -222,40 +253,56 @@ export function UnitFormDialog({
               )}
             />
             <p className="text-xs text-muted-foreground">
-              Unit di bawah induk yang sama tidak boleh bernama sama.
+              Boleh dikosongkan. Susunan awal menempatkan semua unit di bawah
+              BPS Kabupaten Bangka.
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="unit-sort-order">Urutan</Label>
-            <Input
-              id="unit-sort-order"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={9999}
-              aria-invalid={Boolean(errors.sort_order)}
-              aria-describedby={
-                errors.sort_order ? "unit-sort-order-error" : "unit-sort-order-hint"
-              }
-              className="h-11 w-28 md:h-8"
-              {...register("sort_order", { valueAsNumber: true })}
-            />
-            {errors.sort_order ? (
-              <p
-                id="unit-sort-order-error"
-                className="text-xs text-destructive"
-              >
-                {errors.sort_order.message}
-              </p>
-            ) : (
-              <p
-                id="unit-sort-order-hint"
-                className="text-xs text-muted-foreground"
-              >
-                Angka kecil tampil lebih dahulu.
-              </p>
-            )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="unit-sort-order">Urutan</Label>
+              <Input
+                id="unit-sort-order"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={9999}
+                aria-invalid={Boolean(errors.sort_order)}
+                className="h-11 w-28 md:h-8"
+                {...register("sort_order", { valueAsNumber: true })}
+              />
+              {errors.sort_order ? (
+                <p className="text-xs text-destructive">
+                  {errors.sort_order.message}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Angka kecil tampil lebih dahulu.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-start gap-2.5 pt-1 sm:pt-6">
+              <Controller
+                control={control}
+                name="is_active"
+                render={({ field }) => (
+                  <Checkbox
+                    id="unit-active"
+                    checked={field.value}
+                    onCheckedChange={(value) => field.onChange(value === true)}
+                  />
+                )}
+              />
+              <div>
+                <Label htmlFor="unit-active" className="text-sm font-medium">
+                  Unit aktif
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Unit nonaktif tetap tersimpan untuk riwayat.
+                </p>
+              </div>
+            </div>
           </div>
 
           <DialogFooter>

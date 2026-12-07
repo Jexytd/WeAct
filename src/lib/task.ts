@@ -33,6 +33,7 @@ export const taskDraftSchema = z
     title: taskTitleSchema,
     description: taskDescriptionSchema,
     unit_id: z.uuid("Unit tidak valid."),
+    team_id: z.uuid("Tim tidak valid.").nullable(),
     assignee_id: z.uuid("Pelaksana tidak valid.").nullable(),
     priority: taskPrioritySchema,
     start_date: z.iso.date("Tanggal mulai tidak valid."),
@@ -96,6 +97,13 @@ export type TaskUnitOption = {
   parent_id: string | null;
 };
 
+export type TaskTeamOption = {
+  id: string;
+  unit_id: string;
+  name: string;
+  member_ids: string[];
+};
+
 export type TaskMilestoneOption = {
   id: string;
   title: string;
@@ -125,6 +133,8 @@ export type TaskListRow = {
   assignee_name: string | null;
   unit_id: string;
   unit_name: string | null;
+  team_id: string | null;
+  team_name: string | null;
   creator_id: string;
   creator_name: string | null;
   parent_task_id: string | null;
@@ -143,6 +153,7 @@ export type TaskEditSource = {
   title: string;
   description: string | null;
   unit_id: string;
+  team_id: string | null;
   assignee_id: string | null;
   priority: TaskPriority;
   start_date: string;
@@ -160,6 +171,8 @@ export type TaskAccessInput = {
   collaboratorIds: string[];
   /** Whether the task's unit is the viewer's unit or below it. */
   unitAccess: boolean;
+  /** Whether the viewer leads the task's team, mirrors led_team_ids. */
+  leadsTeam?: boolean;
   /** Member/lead of the task's project (not viewer), mirrors can_edit_project_tasks. */
   projectCanEdit?: boolean;
   /** Manager of the task's project, mirrors can_manage_project. */
@@ -187,6 +200,7 @@ export function getTaskAccess({
   assigneeId,
   collaboratorIds,
   unitAccess,
+  leadsTeam = false,
   projectCanEdit = false,
   projectCanManage = false,
   projectIsViewer = false,
@@ -196,7 +210,7 @@ export function getTaskAccess({
   const leaderAccess = isLeader(role) && unitAccess;
   const canEditFields =
     !projectIsViewer &&
-    (seesAll || creator || leaderAccess || projectCanEdit);
+    (seesAll || creator || leaderAccess || leadsTeam || projectCanEdit);
   const participant =
     !projectIsViewer &&
     (assigneeId === profileId || collaboratorIds.includes(profileId));
@@ -207,7 +221,7 @@ export function getTaskAccess({
     canManageCollaborators: canEditFields || participant,
     canDelete:
       !projectIsViewer &&
-      (seesAll || creator || leaderAccess || projectCanManage),
+      (seesAll || creator || leaderAccess || leadsTeam || projectCanManage),
   };
 }
 
@@ -234,6 +248,7 @@ export type TaskDrilldownStatus = (typeof TASK_DRILLDOWN_STATUSES)[number];
 export type TaskDrilldown = {
   status: TaskDrilldownStatus;
   unitId: string | null;
+  teamId: string | null;
   includeChildren: boolean;
   assigneeId: string | null;
   from: string | null;
@@ -271,6 +286,7 @@ export function parseTaskDrilldown(
             : "all";
 
   const rawUnit = firstValue(params.unit);
+  const rawTeam = firstValue(params.tim);
   const rawAssignee = firstValue(params.assignee);
   const from = firstValue(params.dari);
   const to = firstValue(params.sampai);
@@ -278,6 +294,7 @@ export function parseTaskDrilldown(
   return {
     status,
     unitId: UUID_PATTERN.test(rawUnit) ? rawUnit : null,
+    teamId: UUID_PATTERN.test(rawTeam) ? rawTeam : null,
     includeChildren: firstValue(params.sub) !== "0",
     assigneeId: UUID_PATTERN.test(rawAssignee) ? rawAssignee : null,
     from: DATE_PATTERN.test(from) ? from : null,

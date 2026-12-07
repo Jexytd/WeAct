@@ -14,6 +14,7 @@ import { subtreeIds } from "@/lib/tree";
 import type {
   TaskListRow,
   TaskPersonOption,
+  TaskTeamOption,
   TaskUnitOption,
 } from "@/lib/task";
 import { getTaskAccess, parseTaskDrilldown } from "@/lib/task";
@@ -38,17 +39,26 @@ type TaskRow = {
   assignee_id: string | null;
   creator_id: string;
   unit_id: string;
+  team_id: string | null;
   parent_task_id: string | null;
   project_id: string | null;
   milestone_id: string | null;
   assignee: { id: string; full_name: string } | null;
   creator: { id: string; full_name: string } | null;
   unit: { id: string; name: string } | null;
+  team: { id: string; name: string } | null;
   project: { id: string; name: string } | null;
 };
 
 type CommentCountRow = {
   task_id: string;
+};
+
+type MembershipRow = {
+  user_id: string;
+  team_id: string | null;
+  start_date: string;
+  end_date: string | null;
 };
 
 type PageProps = {
@@ -67,16 +77,20 @@ export default async function TugasPage({ searchParams }: PageProps) {
     peopleResult,
     collaboratorsResult,
     commentsResult,
+    teamsResult,
+    membershipsResult,
+    ledTeamsResult,
   ] = await Promise.all([
     supabase
       .from("tasks")
       .select(
         `id, title, description, status, priority, progress,
          start_date, due_date, completed_at, assignee_id, creator_id, unit_id,
-         parent_task_id, project_id, milestone_id,
+         team_id, parent_task_id, project_id, milestone_id,
          assignee:profiles!tasks_assignee_id_fkey(id, full_name),
          creator:profiles!tasks_creator_id_fkey(id, full_name),
          unit:units!tasks_unit_id_fkey(id, name),
+         team:teams!tasks_team_id_fkey(id, name),
          project:projects!tasks_project_id_fkey(id, name)`,
       )
       .order("due_date", { ascending: true }),
@@ -88,6 +102,16 @@ export default async function TugasPage({ searchParams }: PageProps) {
       .order("full_name"),
     supabase.from("task_collaborators").select("task_id, profile_id"),
     supabase.from("task_comments").select("task_id"),
+    supabase
+      .from("teams")
+      .select("id, unit_id, name")
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("org_memberships")
+      .select("user_id, team_id, start_date, end_date")
+      .not("team_id", "is", null),
+    supabase.rpc("led_team_ids", { p_user: profile.id }),
   ]);
 
   if (
@@ -95,7 +119,10 @@ export default async function TugasPage({ searchParams }: PageProps) {
     unitsResult.error ||
     peopleResult.error ||
     collaboratorsResult.error ||
-    commentsResult.error
+    commentsResult.error ||
+    teamsResult.error ||
+    membershipsResult.error ||
+    ledTeamsResult.error
   ) {
     console.error(
       "TugasPage: failed to load task data",
@@ -103,7 +130,10 @@ export default async function TugasPage({ searchParams }: PageProps) {
         unitsResult.error?.message ??
         peopleResult.error?.message ??
         collaboratorsResult.error?.message ??
-        commentsResult.error?.message,
+        commentsResult.error?.message ??
+        teamsResult.error?.message ??
+        membershipsResult.error?.message ??
+        ledTeamsResult.error?.message,
     );
 
     return (
@@ -127,6 +157,36 @@ export default async function TugasPage({ searchParams }: PageProps) {
   const rows = (tasksResult.data ?? []) as unknown as TaskRow[];
   const titleById = new Map(rows.map((row) => [row.id, row.title]));
 
+  const today = new Date().toISOString().slice(0, 10);
+  const teamMembers = new Map<string, string[]>();
+
+  for (const row of (membershipsResult.data ?? []) as MembershipRow[]) {
+    if (!row.team_id) continue;
+    if (row.start_date > today) continue;
+    if (row.end_date !== null && row.end_date < today) continue;
+
+    const list = teamMembers.get(row.team_id) ?? [];
+    list.push(row.user_id);
+    teamMembers.set(row.team_id, list);
+  }
+
+  const teams: TaskTeamOption[] = (teamsResult.data ?? []).map((team) => ({
+    id: team.id,
+    unit_id: team.unit_id,
+    name: team.name,
+    member_ids: teamMembers.get(team.id) ?? [],
+  }));
+
+  const ledTeamIds = new Set(ledTeamsResult.data ?? []);
+  const ledTeamMemberIds = new Set<string>();
+
+  for (const row of (membershipsResult.data ?? []) as MembershipRow[]) {
+    if (!row.team_id || !ledTeamIds.has(row.team_id)) continue;
+    if (row.start_date > today) continue;
+    if (row.end_date !== null && row.end_date < today) continue;
+    ledTeamMemberIds.add(row.user_id);
+  }
+
   const collaboratorMap = new Map<string, string[]>();
 
   for (const row of collaboratorsResult.data ?? []) {
@@ -147,17 +207,28 @@ export default async function TugasPage({ searchParams }: PageProps) {
 
   const seesAll = seesAllTasks(profile.role);
   const accessibleUnits = subtreeIds(units, profile.unit_id);
+  const ledTeamUnitIds = new Set(
+    teams
+      .filter((team) => ledTeamIds.has(team.id))
+      .map((team) => team.unit_id),
+  );
 
   const formUnits = seesAll
     ? units
-    : units.filter((unit) => accessibleUnits.has(unit.id));
+    : units.filter(
+        (unit) =>
+          accessibleUnits.has(unit.id) || ledTeamUnitIds.has(unit.id),
+      );
 
   const formUnitIds = new Set(formUnits.map((unit) => unit.id));
+  const formTeams = teams.filter((team) => formUnitIds.has(team.unit_id));
 
   const assignablePeople = seesAll
     ? people
     : people.filter(
-        (person) => person.unit_id && accessibleUnits.has(person.unit_id),
+        (person) =>
+          (person.unit_id && accessibleUnits.has(person.unit_id)) ||
+          ledTeamMemberIds.has(person.id),
       );
 
   const { projects, permissions: projectPermissions } =
@@ -180,6 +251,7 @@ export default async function TugasPage({ searchParams }: PageProps) {
       assigneeId: row.assignee_id,
       collaboratorIds,
       unitAccess: accessibleUnits.has(row.unit_id),
+      leadsTeam: row.team_id !== null && ledTeamIds.has(row.team_id),
       projectCanEdit: projectPermission?.canEdit ?? false,
       projectCanManage: projectPermission?.canManage ?? false,
       projectIsViewer: projectPermission?.isViewer ?? false,
@@ -199,6 +271,8 @@ export default async function TugasPage({ searchParams }: PageProps) {
       assignee_name: row.assignee?.full_name ?? null,
       unit_id: row.unit_id,
       unit_name: row.unit?.name ?? null,
+      team_id: row.team_id,
+      team_name: row.team?.name ?? null,
       creator_id: row.creator_id,
       creator_name: row.creator?.full_name ?? null,
       parent_task_id: row.parent_task_id,
@@ -246,6 +320,7 @@ export default async function TugasPage({ searchParams }: PageProps) {
         people={people}
         projects={projects}
         formUnits={formUnits}
+        formTeams={formTeams}
         assignablePeople={assignablePeople}
         currentUserId={profile.id}
         defaultUnitId={defaultUnitId}

@@ -12,6 +12,7 @@ import {
 } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { subtreeIds } from "@/lib/tree";
+import { jakartaDate } from "@/lib/format";
 import type {
   TaskPersonOption,
   TaskProjectOption,
@@ -27,6 +28,7 @@ import {
   type ProjectPersonOption,
   type ProjectRole,
   type ProjectStatus,
+  type ProjectTeamOption,
   type ProjectUnitOption,
 } from "@/lib/projects";
 
@@ -362,6 +364,8 @@ export async function loadProjectDetail(
     peopleResult,
     positionsResult,
     unitsResult,
+    teamsResult,
+    teamMembershipsResult,
     manageResult,
     editResult,
   ] = await Promise.all([
@@ -394,6 +398,17 @@ export async function loadProjectDetail(
       .order("full_name"),
     supabase.from("positions").select("id, title"),
     supabase.from("units").select("id, name, parent_id").order("name"),
+    supabase
+      .from("teams")
+      .select("id, unit_id, name")
+      .eq("unit_id", project.unit_id)
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("org_memberships")
+      .select("user_id, team_id, start_date, end_date")
+      .eq("unit_id", project.unit_id)
+      .not("team_id", "is", null),
     supabase.rpc("can_manage_project", { target_project: projectId }),
     supabase.rpc("can_edit_project_tasks", { target_project: projectId }),
   ]);
@@ -404,7 +419,9 @@ export async function loadProjectDetail(
     tasksResult.error ??
     peopleResult.error ??
     positionsResult.error ??
-    unitsResult.error;
+    unitsResult.error ??
+    teamsResult.error ??
+    teamMembershipsResult.error;
 
   if (failed) {
     console.error("loadProjectDetail: partial load failed", failed.message);
@@ -555,6 +572,26 @@ export async function loadProjectDetail(
 
   const projectUnits = (unitsResult.data ?? []) as ProjectUnitOption[];
 
+  const today = jakartaDate();
+  const teamMemberIds = new Map<string, string[]>();
+
+  for (const membership of teamMembershipsResult.data ?? []) {
+    if (!membership.team_id) continue;
+    if (membership.start_date > today) continue;
+    if (membership.end_date !== null && membership.end_date < today) continue;
+
+    const list = teamMemberIds.get(membership.team_id) ?? [];
+    list.push(membership.user_id);
+    teamMemberIds.set(membership.team_id, list);
+  }
+
+  const teams: ProjectTeamOption[] = (teamsResult.data ?? []).map((team) => ({
+    id: team.id,
+    unit_id: team.unit_id,
+    name: team.name,
+    member_ids: teamMemberIds.get(team.id) ?? [],
+  }));
+
   return {
     id: project.id,
     name: project.name,
@@ -588,6 +625,7 @@ export async function loadProjectDetail(
     units: seesAllTasks(profile.role)
       ? projectUnits
       : formUnits(projectUnits, profile.unit_id ?? undefined),
+    teams,
   };
 }
 

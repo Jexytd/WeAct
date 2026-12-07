@@ -25,7 +25,7 @@ import { loadDispositionTaskOrigin } from "@/lib/dispositions.server";
 import { getLinkedDocuments } from "@/lib/documents.server";
 import { safeProjectReturnPath } from "@/lib/projects";
 import { loadTaskProjectOptions } from "@/lib/projects.server";
-import { getTaskAccess, type TaskEditSource, type TaskPersonOption } from "@/lib/task";
+import { getTaskAccess, type TaskEditSource, type TaskPersonOption, type TaskTeamOption } from "@/lib/task";
 import { subtreeIds } from "@/lib/tree";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/weact/empty-state";
@@ -64,12 +64,14 @@ type DetailTaskRow = {
   creator_id: string;
   assignee_id: string | null;
   unit_id: string;
+  team_id: string | null;
   parent_task_id: string | null;
   project_id: string | null;
   milestone_id: string | null;
   assignee: { id: string; full_name: string } | null;
   creator: { id: string; full_name: string } | null;
   unit: { id: string; name: string } | null;
+  team: { id: string; name: string } | null;
   project: { id: string; name: string } | null;
   milestone: { id: string; title: string } | null;
 };
@@ -87,6 +89,13 @@ type SubtaskQueryRow = {
 type CollaboratorQueryRow = {
   profile_id: string;
   profile: { id: string; full_name: string; role: AppRole } | null;
+};
+
+type MembershipRow = {
+  user_id: string;
+  team_id: string | null;
+  start_date: string;
+  end_date: string | null;
 };
 
 function dueNote(dueDate: string, status: TaskStatus) {
@@ -116,11 +125,12 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     .select(
       `id, title, description, status, priority, progress,
        start_date, due_date, completed_at, created_at, updated_at,
-       creator_id, assignee_id, unit_id, parent_task_id,
+       creator_id, assignee_id, unit_id, team_id, parent_task_id,
        project_id, milestone_id,
        assignee:profiles!tasks_assignee_id_fkey(id, full_name),
        creator:profiles!tasks_creator_id_fkey(id, full_name),
        unit:units!tasks_unit_id_fkey(id, name),
+       team:teams!tasks_team_id_fkey(id, name),
        project:projects!tasks_project_id_fkey(id, name),
        milestone:milestones!tasks_milestone_id_fkey(id, title)`,
     )
@@ -164,6 +174,9 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     collaboratorsResult,
     subtasksResult,
     parentResult,
+    teamsResult,
+    membershipsResult,
+    ledTeamsResult,
     dispositionOrigin,
   ] = await Promise.all([
     supabase.from("units").select("id, name, parent_id").order("name"),
@@ -193,6 +206,16 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
           .eq("id", task.parent_task_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("teams")
+      .select("id, unit_id, name")
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("org_memberships")
+      .select("user_id, team_id, start_date, end_date")
+      .not("team_id", "is", null),
+    supabase.rpc("led_team_ids", { p_user: profile.id }),
     loadDispositionTaskOrigin(task.id).catch((error) => {
       console.error("TaskDetailPage: failed to load disposition origin", error);
       return null;
@@ -204,7 +227,10 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     peopleResult.error ||
     collaboratorsResult.error ||
     subtasksResult.error ||
-    parentResult.error;
+    parentResult.error ||
+    teamsResult.error ||
+    membershipsResult.error ||
+    ledTeamsResult.error;
 
   if (loadError) {
     console.error("TaskDetailPage: failed to load task detail", loadError.message);
@@ -232,6 +258,37 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
   const people: TaskPersonOption[] = peopleResult.data ?? [];
   const subtaskRows = (subtasksResult.data ?? []) as unknown as SubtaskQueryRow[];
   const parent = (parentResult.data as { id: string; title: string } | null) ?? null;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const membershipRows = (membershipsResult.data ?? []) as MembershipRow[];
+  const teamMembers = new Map<string, string[]>();
+
+  for (const row of membershipRows) {
+    if (!row.team_id) continue;
+    if (row.start_date > today) continue;
+    if (row.end_date !== null && row.end_date < today) continue;
+
+    const list = teamMembers.get(row.team_id) ?? [];
+    list.push(row.user_id);
+    teamMembers.set(row.team_id, list);
+  }
+
+  const teams: TaskTeamOption[] = (teamsResult.data ?? []).map((team) => ({
+    id: team.id,
+    unit_id: team.unit_id,
+    name: team.name,
+    member_ids: teamMembers.get(team.id) ?? [],
+  }));
+
+  const ledTeamIds = new Set(ledTeamsResult.data ?? []);
+  const ledTeamMemberIds = new Set<string>();
+
+  for (const row of membershipRows) {
+    if (!row.team_id || !ledTeamIds.has(row.team_id)) continue;
+    if (row.start_date > today) continue;
+    if (row.end_date !== null && row.end_date < today) continue;
+    ledTeamMemberIds.add(row.user_id);
+  }
 
   const [commentsOutcome, mentionsOutcome, documentsOutcome] =
     await Promise.allSettled([
@@ -309,19 +366,34 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     assigneeId: task.assignee_id,
     collaboratorIds,
     unitAccess,
+    leadsTeam: task.team_id !== null && ledTeamIds.has(task.team_id),
     projectCanEdit: projectPermission?.canEdit ?? false,
     projectCanManage: projectPermission?.canManage ?? false,
     projectIsViewer: projectPermission?.isViewer ?? false,
   });
 
+  const ledTeamUnitIds = new Set(
+    teams
+      .filter((team) => ledTeamIds.has(team.id))
+      .map((team) => team.unit_id),
+  );
+
   const formUnits = seesAll
     ? units
-    : units.filter((unit) => accessibleUnits.has(unit.id));
+    : units.filter(
+        (unit) =>
+          accessibleUnits.has(unit.id) || ledTeamUnitIds.has(unit.id),
+      );
+
+  const formUnitIds = new Set(formUnits.map((unit) => unit.id));
+  const formTeams = teams.filter((team) => formUnitIds.has(team.unit_id));
 
   const assignablePeople = seesAll
     ? people
     : people.filter(
-        (person) => person.unit_id && accessibleUnits.has(person.unit_id),
+        (person) =>
+          (person.unit_id && accessibleUnits.has(person.unit_id)) ||
+          ledTeamMemberIds.has(person.id),
       );
 
   const collaboratorCandidates = assignablePeople.filter(
@@ -336,6 +408,7 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     title: task.title,
     description: task.description,
     unit_id: task.unit_id,
+    team_id: task.team_id,
     assignee_id: task.assignee_id,
     priority: task.priority,
     start_date: task.start_date,
@@ -355,6 +428,7 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
 
   const creatorName = task.creator?.full_name ?? "Pengguna tidak dikenal";
   const unitName = task.unit?.name ?? "Tanpa unit";
+  const teamName = task.team?.name ?? null;
 
   return (
     <>
@@ -369,7 +443,7 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
       <PageHeader
         className="mt-2"
         title={task.title}
-        description={`Dibuat oleh ${creatorName} · ${unitName}`}
+        description={`Dibuat oleh ${creatorName} · ${unitName}${teamName ? ` · Tim ${teamName}` : ""}`}
         meta={
           overdue ? (
             <span className="font-medium text-destructive">
@@ -381,6 +455,7 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
           <TaskDetailActions
             task={editSource}
             units={formUnits}
+            teams={formTeams}
             people={assignablePeople}
             projects={projectOptions}
             defaultUnitId={formUnits[0]?.id ?? null}

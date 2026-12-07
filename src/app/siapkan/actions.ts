@@ -101,11 +101,26 @@ export async function createFirstAdmin(
     .maybeSingle();
 
   if (!profile) {
+    const { data: systemRole, error: roleError } = await admin
+      .from("roles")
+      .select("id")
+      .eq("base_role", "kepala_kantor")
+      .eq("is_system", true)
+      .maybeSingle();
+
+    if (roleError || !systemRole) {
+      return {
+        error:
+          "Peran sistem Kepala Kantor tidak ditemukan. Hubungi pengembang.",
+      };
+    }
+
     const { error: insertError } = await admin.from("profiles").insert({
       id: created.user.id,
       full_name: parsed.data.full_name,
       email: parsed.data.email,
       role: "kepala_kantor",
+      role_id: systemRole.id,
     });
 
     if (insertError) {

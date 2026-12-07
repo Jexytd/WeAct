@@ -49,6 +49,8 @@ export const APPROVER_TYPES = [
   "specific_user",
   "position_in_unit",
   "project_lead",
+  "team_leader",
+  "org_leader",
 ] as const;
 
 export type ApproverType = (typeof APPROVER_TYPES)[number];
@@ -59,16 +61,21 @@ export const APPROVER_TYPE_LABELS: Record<ApproverType, string> = {
   specific_user: "Pengguna tertentu",
   position_in_unit: "Jabatan di unit pengaju",
   project_lead: "Ketua proyek",
+  team_leader: "Ketua tim pengaju",
+  org_leader: "Pimpinan organisasi",
 };
 
 export const APPROVER_TYPE_DESCRIPTIONS: Record<ApproverType, string> = {
   direct_manager:
-    "Dicari dari jabatan induk, lalu pimpinan jenjang lebih tinggi di unit yang sama.",
+    "Ketua tim, lalu ketua unit, lalu pimpinan organisasi sesuai keanggotaan aktif.",
   parent_unit_manager: "Pimpinan tertinggi pada unit induk langsung.",
   specific_user: "Satu pengguna aktif yang dipilih langsung.",
   position_in_unit:
     "Pemegang jabatan tersebut di unit pengaju saat pengajuan dikirim.",
   project_lead: "Ketua proyek yang menjadi subjek tugas atau proyek.",
+  team_leader:
+    "Ketua tim utama pengaju, atau ketua tim objek tugas/proyek terkait.",
+  org_leader: "Kepala Kantor atau Plt. yang sedang aktif.",
 };
 
 export const APPROVAL_ACTION_KINDS = [

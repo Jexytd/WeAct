@@ -2,24 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import {
   EMPTY_POSITION_DRAFT,
-  flattenPositions,
-  flattenUnits,
+  POSITION_SCOPES,
+  SCOPE_LABELS,
   positionDraftSchema,
-  positionSubtree,
   type OrgPosition,
-  type OrgUnit,
   type PositionDraft,
 } from "@/lib/org";
+import { ROLES, ROLE_LABELS, type AppRole } from "@/lib/roles";
 import {
   createPosition,
   updatePosition,
 } from "@/app/(_authenticated)/organisasi/actions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -41,19 +41,13 @@ import {
 type PositionFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  units: OrgUnit[];
-  positions: OrgPosition[];
   position?: OrgPosition;
-  defaultParentId?: string | null;
 };
 
 export function PositionFormDialog({
   open,
   onOpenChange,
-  units,
-  positions,
   position,
-  defaultParentId = null,
 }: PositionFormDialogProps) {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -68,8 +62,12 @@ export function PositionFormDialog({
     control,
     handleSubmit,
     reset,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = form;
+
+  const scope = useWatch({ control, name: "scope" });
 
   useEffect(() => {
     if (!open) return;
@@ -77,27 +75,29 @@ export function PositionFormDialog({
     reset(
       position
         ? {
+            code: position.code,
             title: position.title,
-            unit_id: position.unit_id,
-            parent_id: position.parent_id,
+            scope: position.scope,
+            is_leader: position.is_leader,
+            is_acting: position.is_acting,
+            default_role: position.default_role,
             sort_order: position.sort_order,
+            is_active: position.is_active,
           }
-        : { ...EMPTY_POSITION_DRAFT, parent_id: defaultParentId },
+        : EMPTY_POSITION_DRAFT,
     );
-  }, [open, position, defaultParentId, reset]);
+  }, [open, position, reset]);
+
+  useEffect(() => {
+    if (scope !== "organization" && getValues("is_acting")) {
+      setValue("is_acting", false);
+    }
+  }, [scope, getValues, setValue]);
 
   function closeDialog() {
     setServerError(null);
     onOpenChange(false);
   }
-
-  const blocked = position
-    ? positionSubtree(positions, position.id)
-    : new Set<string>();
-  const parentOptions = flattenPositions(positions).filter(
-    (entry) => !blocked.has(entry.position.id),
-  );
-  const unitOptions = flattenUnits(units);
 
   async function onSubmit(values: PositionDraft) {
     setServerError(null);
@@ -125,15 +125,14 @@ export function PositionFormDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-heading text-xl">
             {position ? "Ubah jabatan" : "Tambah jabatan"}
           </DialogTitle>
           <DialogDescription>
-            {position
-              ? "Perbarui nama, unit, atau atasan langsung jabatan ini."
-              : "Jabatan disusun bertingkat mengikuti atasan langsung."}
+            Jabatan adalah template. Pegawai memperolehnya lewat keanggotaan
+            pada unit atau tim.
           </DialogDescription>
         </DialogHeader>
 
@@ -151,12 +150,70 @@ export function PositionFormDialog({
             </p>
           ) : null}
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="position-code">Kode</Label>
+              <Input
+                id="position-code"
+                autoComplete="off"
+                placeholder="Contoh: KETUA-TIM"
+                aria-invalid={Boolean(errors.code)}
+                aria-describedby={
+                  errors.code ? "position-code-error" : undefined
+                }
+                className="h-11 font-mono uppercase md:h-8"
+                {...register("code")}
+              />
+              {errors.code ? (
+                <p
+                  id="position-code-error"
+                  className="text-xs text-destructive"
+                >
+                  {errors.code.message}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="position-scope">Lingkup</Label>
+              <Controller
+                control={control}
+                name="scope"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
+                    <SelectTrigger
+                      id="position-scope"
+                      className="h-11 w-full md:h-8"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {POSITION_SCOPES.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {SCOPE_LABELS[item]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {errors.scope ? (
+                <p className="text-xs text-destructive">
+                  {errors.scope.message}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="position-title">Nama jabatan</Label>
             <Input
               id="position-title"
               autoComplete="off"
-              placeholder="Contoh: Kepala Bagian Umum"
+              placeholder="Contoh: Ketua Tim"
               aria-invalid={Boolean(errors.title)}
               aria-describedby={
                 errors.title ? "position-title-error" : undefined
@@ -171,33 +228,82 @@ export function PositionFormDialog({
             ) : null}
           </div>
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex items-start gap-2.5">
+              <Controller
+                control={control}
+                name="is_leader"
+                render={({ field }) => (
+                  <Checkbox
+                    id="position-leader"
+                    checked={field.value}
+                    onCheckedChange={(value) => field.onChange(value === true)}
+                  />
+                )}
+              />
+              <div>
+                <Label
+                  htmlFor="position-leader"
+                  className="text-sm font-medium"
+                >
+                  Jabatan pemimpin
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Hanya satu pemimpin aktif per node.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <Controller
+                control={control}
+                name="is_acting"
+                render={({ field }) => (
+                  <Checkbox
+                    id="position-acting"
+                    checked={field.value}
+                    disabled={scope !== "organization"}
+                    onCheckedChange={(value) => field.onChange(value === true)}
+                  />
+                )}
+              />
+              <div>
+                <Label
+                  htmlFor="position-acting"
+                  className="text-sm font-medium"
+                >
+                  Pelaksana tugas (Plt.)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Hanya untuk pimpinan organisasi dan wajib bertanggal selesai.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="space-y-1.5">
-            <Label htmlFor="position-unit">Unit</Label>
+            <Label htmlFor="position-role">Saran peran akses</Label>
             <Controller
               control={control}
-              name="unit_id"
+              name="default_role"
               render={({ field }) => (
                 <Select
                   value={field.value ?? "none"}
                   onValueChange={(value) =>
-                    field.onChange(value === "none" ? null : value)
+                    field.onChange(value === "none" ? null : (value as AppRole))
                   }
                 >
                   <SelectTrigger
-                    id="position-unit"
+                    id="position-role"
                     className="h-11 w-full md:h-8"
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Tanpa unit</SelectItem>
-                    {unitOptions.map(({ unit, depth }) => (
-                      <SelectItem
-                        key={unit.id}
-                        value={unit.id}
-                        style={{ paddingLeft: `${0.375 + depth * 0.75}rem` }}
-                      >
-                        {unit.name}
+                    <SelectItem value="none">Tanpa saran peran</SelectItem>
+                    {ROLES.map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {ROLE_LABELS[role]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -205,80 +311,56 @@ export function PositionFormDialog({
               )}
             />
             <p className="text-xs text-muted-foreground">
-              Unit tempat jabatan ini berada. Boleh dikosongkan.
+              Saran ini tidak mengubah akses otomatis. Perubahan peran tetap
+              dilakukan admin secara eksplisit.
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="position-parent">Atasan langsung</Label>
-            <Controller
-              control={control}
-              name="parent_id"
-              render={({ field }) => (
-                <Select
-                  value={field.value ?? "none"}
-                  onValueChange={(value) =>
-                    field.onChange(value === "none" ? null : value)
-                  }
-                >
-                  <SelectTrigger
-                    id="position-parent"
-                    className="h-11 w-full md:h-8"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Tanpa atasan</SelectItem>
-                    {parentOptions.map(({ position: option, depth }) => (
-                      <SelectItem
-                        key={option.id}
-                        value={option.id}
-                        style={{ paddingLeft: `${0.375 + depth * 0.75}rem` }}
-                      >
-                        {option.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="position-sort-order">Urutan</Label>
+              <Input
+                id="position-sort-order"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={9999}
+                aria-invalid={Boolean(errors.sort_order)}
+                className="h-11 w-28 md:h-8"
+                {...register("sort_order", { valueAsNumber: true })}
+              />
+              {errors.sort_order ? (
+                <p className="text-xs text-destructive">
+                  {errors.sort_order.message}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Angka kecil tampil lebih dahulu.
+                </p>
               )}
-            />
-            <p className="text-xs text-muted-foreground">
-              Jabatan tidak boleh menjadi atasan bagi dirinya sendiri.
-            </p>
-          </div>
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="position-sort-order">Urutan</Label>
-            <Input
-              id="position-sort-order"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={9999}
-              aria-invalid={Boolean(errors.sort_order)}
-              aria-describedby={
-                errors.sort_order
-                  ? "position-sort-order-error"
-                  : "position-sort-order-hint"
-              }
-              className="h-11 w-28 md:h-8"
-              {...register("sort_order", { valueAsNumber: true })}
-            />
-            {errors.sort_order ? (
-              <p
-                id="position-sort-order-error"
-                className="text-xs text-destructive"
-              >
-                {errors.sort_order.message}
-              </p>
-            ) : (
-              <p
-                id="position-sort-order-hint"
-                className="text-xs text-muted-foreground"
-              >
-                Angka kecil tampil lebih dahulu.
-              </p>
-            )}
+            <div className="flex items-start gap-2.5 pt-1 sm:pt-6">
+              <Controller
+                control={control}
+                name="is_active"
+                render={({ field }) => (
+                  <Checkbox
+                    id="position-active"
+                    checked={field.value}
+                    onCheckedChange={(value) => field.onChange(value === true)}
+                  />
+                )}
+              />
+              <div>
+                <Label htmlFor="position-active" className="text-sm font-medium">
+                  Jabatan aktif
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Jabatan nonaktif tidak dapat dipakai keanggotaan baru.
+                </p>
+              </div>
+            </div>
           </div>
 
           <DialogFooter>

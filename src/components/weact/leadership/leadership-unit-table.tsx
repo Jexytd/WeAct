@@ -42,7 +42,7 @@ const COLUMNS: {
   label: string;
   numeric: boolean;
 }[] = [
-  { key: "name", label: "Unit", numeric: false },
+  { key: "name", label: "Unit / Tim", numeric: false },
   { key: "active", label: "Aktif", numeric: true },
   { key: "overdue", label: "Terlambat", numeric: true },
   { key: "completed", label: "Selesai", numeric: true },
@@ -119,20 +119,21 @@ export function LeadershipUnitTable({
     );
   }
 
-  function openUnit(
+  function openRow(
     event: React.MouseEvent<HTMLTableRowElement>,
     unitId: string,
+    teamId: string | null,
   ) {
     if ((event.target as HTMLElement).closest("a, button")) return;
-    router.push(leadershipHref(params, { unitId }));
+    router.push(leadershipHref(params, { unitId, teamId }));
   }
 
   return (
     <>
       <Table>
         <caption className="sr-only">
-          Perbandingan angka setiap unit pada periode yang dipilih. Klik nama
-          unit untuk memilih unit tersebut.
+          Perbandingan angka setiap unit atau tim pada periode yang dipilih.
+          Klik nama untuk memilih unit atau tim tersebut.
         </caption>
         <TableHeader>
           <TableRow className="bg-muted/40 hover:bg-muted/40">
@@ -185,14 +186,19 @@ export function LeadershipUnitTable({
         </TableHeader>
         <TableBody>
           {sorted.map((unit) => {
-            const href = leadershipHref(params, { unitId: unit.unit_id });
+            const href = leadershipHref(params, {
+              unitId: unit.unit_id,
+              teamId: unit.team_id,
+            });
             const overdueWidth = (unit.overdue_tasks / maxOverdue) * 100;
 
             return (
               <TableRow
-                key={unit.unit_id}
+                key={unit.team_id ?? unit.unit_id}
                 className="group cursor-pointer"
-                onClick={(event) => openUnit(event, unit.unit_id)}
+                onClick={(event) =>
+                  openRow(event, unit.unit_id, unit.team_id)
+                }
               >
                 <TableCell className="sticky left-0 z-10 border-r border-border bg-card px-3 py-2.5 transition-colors group-hover:bg-muted">
                   <Link
@@ -201,6 +207,11 @@ export function LeadershipUnitTable({
                   >
                     {unit.unit_name}
                   </Link>
+                  {unit.team_id ? (
+                    <span className="ml-2 text-[11px] font-normal text-muted-foreground">
+                      Tim
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell className="px-3 py-2.5 text-right tnum">
                   {formatNumber(unit.active_tasks)}
@@ -267,7 +278,8 @@ export function LeadershipUnitTable({
       </Table>
 
       <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground sm:hidden">
-        Geser tabel untuk melihat kolom lainnya. Nama unit tetap terlihat.
+        Geser tabel untuk melihat kolom lainnya. Nama unit atau tim tetap
+        terlihat.
       </p>
     </>
   );
