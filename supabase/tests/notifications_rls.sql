@@ -109,13 +109,13 @@ values
     now(), now()
   );
 
--- Setiap profil baru mendapat lima belas preferensi bawaan.
+-- Setiap profil baru mendapat delapan belas preferensi bawaan (15 lama + 3 Drive).
 do $$
 begin
   if (
     select count(*) from public.notification_preferences
     where user_id in (select id from test_ids where key in ('admin', 'author', 'peer', 'outsider'))
-  ) <> 60 then
+  ) <> 72 then
     raise exception 'Preferensi bawaan tidak lengkap untuk profil uji.';
   end if;
 end $$;

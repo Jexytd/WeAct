@@ -179,7 +179,7 @@ values
     now(), now()
   );
 
--- Tujuh profil uji mendapat lima belas preferensi bawaan.
+-- Tujuh profil uji mendapat delapan belas preferensi bawaan (15 lama + 3 Drive).
 do $$
 begin
   if (
@@ -188,7 +188,7 @@ begin
       select id from test_ids
       where key in ('admin', 'leader', 'staff_a', 'peer_a', 'staff_sub', 'staff_b', 'pic')
     )
-  ) <> 105 then
+  ) <> 126 then
     raise exception 'Preferensi bawaan dokumen tidak lengkap untuk profil uji.';
   end if;
 end $$;
