@@ -2351,16 +2351,24 @@ export async function unlinkTaskDriveFolder(
   await requireProfile();
   const supabase = await createClient();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("task_folder_links")
     .delete()
-    .eq("id", parsed.data.link_id);
+    .eq("id", parsed.data.link_id)
+    .select("id");
 
   if (error) {
     console.error("unlinkTaskDriveFolder: delete", error.message);
     return {
       ok: false,
       error: describeError(error, "Tautan folder gagal dilepas. Coba lagi."),
+    };
+  }
+
+  if (!data || data.length === 0) {
+    return {
+      ok: false,
+      error: "Anda tidak memiliki akses untuk melepas tautan folder ini.",
     };
   }
 

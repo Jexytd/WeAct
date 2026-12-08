@@ -3251,6 +3251,13 @@ export type Database = {
           source: string
         }[]
       }
+      drive_workspace_owner_ids: {
+        Args: { p_workspace: string }
+        Returns: {
+          owner_id: string | null
+          source: string
+        }[]
+      }
       drive_user_in_unit: {
         Args: { p_unit: string; p_user: string }
         Returns: boolean
