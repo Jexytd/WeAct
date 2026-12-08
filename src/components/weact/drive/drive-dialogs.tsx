@@ -31,6 +31,7 @@ import {
   createDriveFolder,
   copyDriveFile,
   deleteDriveItems,
+  loadDriveFolderLinkCount,
   loadDriveFolderOptions,
   moveDriveItems,
   permanentlyDeleteDriveItems,
@@ -60,6 +61,7 @@ export function DriveFolderPicker({
   disabled = false,
   emptyHint = "Tidak ada subfolder di sini.",
   initialTrail = [],
+  selectionMode = "contribute",
 }: {
   value: DriveFolderOption | null;
   onSelect: (
@@ -70,6 +72,7 @@ export function DriveFolderPicker({
   disabled?: boolean;
   emptyHint?: string;
   initialTrail?: DriveFolderTrailItem[];
+  selectionMode?: "contribute" | "access";
 }) {
   const [crumbs, setCrumbs] = useState<Crumb[]>(() => [
     { id: null, name: "Semua ruang kerja" },
@@ -201,7 +204,10 @@ export function DriveFolderPicker({
           <ul className="divide-y divide-border">
             {options.map((option) => {
               const selected = value?.id === option.id;
-              const selectable = canContributeDrive(option.role);
+              const selectable =
+                selectionMode === "access"
+                  ? option.role !== null
+                  : canContributeDrive(option.role);
 
               return (
                 <li
@@ -667,6 +673,37 @@ export function DeleteDriveItemsDialog({
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [countState, setCountState] = useState<{
+    key: string;
+    count: number;
+  } | null>(null);
+  const folderIds = useMemo(
+    () => items.filter((item) => item.type === "folder").map((item) => item.id),
+    [items],
+  );
+  const folderIdKey = folderIds.join(",");
+  const taskLinkCount =
+    countState && countState.key === folderIdKey && open
+      ? countState.count
+      : 0;
+
+  useEffect(() => {
+    if (!open || !folderIdKey) return;
+
+    let cancelled = false;
+
+    loadDriveFolderLinkCount(folderIdKey.split(","))
+      .then((count) => {
+        if (!cancelled) setCountState({ key: folderIdKey, count });
+      })
+      .catch(() => {
+        if (!cancelled) setCountState({ key: folderIdKey, count: 0 });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, folderIdKey]);
 
   async function submit() {
     if (pending) return;
@@ -717,6 +754,16 @@ export function DeleteDriveItemsDialog({
               </li>
             ))}
           </ul>
+        ) : null}
+
+        {taskLinkCount > 0 ? (
+          <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+            {taskLinkCount === 1
+              ? "Folder ini dipakai di 1 tugas."
+              : `Folder ini dipakai di ${taskLinkCount} tugas.`}{" "}
+            Tautan tugas tetap tersimpan, tetapi folder tidak lagi dapat dibuka
+            dari tugas.
+          </p>
         ) : null}
 
         {error ? (

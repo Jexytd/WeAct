@@ -26,6 +26,7 @@ import {
   prepareDriveUploadSchema,
   renameDriveItemSchema,
   requestDriveAccessSchema,
+  requestTaskFolderAccessSchema,
   resolveDriveMime,
   restoreDriveItemsSchema,
   revokeDrivePermissionSchema,
@@ -34,7 +35,9 @@ import {
   starDriveItemSchema,
   taskDeviceUploadSchema,
   taskFileLinkSchema,
+  taskFolderLinkSchema,
   unlinkTaskFileSchema,
+  unlinkTaskFolderSchema,
   updateTaskFileLinkSchema,
   uniqueDriveName,
   type DriveFileDetail,
@@ -42,13 +45,21 @@ import {
   type DriveMimeType,
   type DriveRole,
   type DriveShareTargetData,
+  type DriveTaskFolderLink,
 } from "@/lib/drive";
 import {
   getDriveDownloadUrl,
   getDriveFileDetail,
+  getDriveFolderLinkedTasks,
   getDriveFolderOptions,
+  getDriveFolderTaskLinkCount,
   getDriveShareData,
+  getTaskAttachmentSummary,
+  getTaskFolderLinks,
   searchDriveFilesForTask,
+  searchDriveFoldersForTask,
+  type DriveFolderLinkedTask,
+  type TaskAttachmentSummary,
 } from "@/lib/drive.server";
 
 type Client = SupabaseClient<Database>;
@@ -1758,6 +1769,8 @@ export async function permanentlyDeleteDriveItems(
         };
       }
 
+      taskLinkCount += await getDriveFolderTaskLinkCount(supabase, [folder.id]);
+
       try {
         const admin = createAdminClient();
         const { data: descendants } = await admin
@@ -2249,4 +2262,175 @@ export async function searchTaskDriveFiles(
 ): Promise<DriveFileDetail["file"][]> {
   const supabase = await createClient();
   return searchDriveFilesForTask(supabase, query);
+}
+
+export async function searchTaskDriveFolders(
+  query: string,
+): Promise<DriveFolderOption[]> {
+  const supabase = await createClient();
+  return searchDriveFoldersForTask(supabase, query);
+}
+
+export type LinkTaskFolderResult =
+  | { ok: true; link_id: string }
+  | { ok: false; error: string };
+
+export async function linkTaskDriveFolder(
+  input: z.input<typeof taskFolderLinkSchema>,
+): Promise<LinkTaskFolderResult> {
+  const parsed = taskFolderLinkSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const data = parsed.data;
+
+  if (!(await canEditTask(supabase, data.task_id))) {
+    return {
+      ok: false,
+      error: "Anda tidak memiliki akses untuk mengubah lampiran tugas ini.",
+    };
+  }
+
+  const folder = await loadFolder(supabase, data.folder_id);
+
+  if (!folder || folder.deleted_at) {
+    return { ok: false, error: "Folder tidak ditemukan." };
+  }
+
+  const role = await loadRole(supabase, folder.id, null);
+
+  if (!role) {
+    return {
+      ok: false,
+      error: "Anda tidak memiliki akses ke folder ini.",
+    };
+  }
+
+  const { data: link, error } = await supabase
+    .from("task_folder_links")
+    .insert({
+      task_id: data.task_id,
+      folder_id: folder.id,
+      linked_by: profile.id,
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    console.error("linkTaskDriveFolder: insert", error.message);
+
+    if (error.code === "23505") {
+      return {
+        ok: false,
+        error: "Folder ini sudah ditautkan ke tugas.",
+      };
+    }
+
+    return {
+      ok: false,
+      error: describeError(error, "Folder gagal ditautkan. Coba lagi."),
+    };
+  }
+
+  return { ok: true, link_id: link.id };
+}
+
+export async function unlinkTaskDriveFolder(
+  input: z.input<typeof unlinkTaskFolderSchema>,
+): Promise<ActionResult> {
+  const parsed = unlinkTaskFolderSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  await requireProfile();
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("task_folder_links")
+    .delete()
+    .eq("id", parsed.data.link_id);
+
+  if (error) {
+    console.error("unlinkTaskDriveFolder: delete", error.message);
+    return {
+      ok: false,
+      error: describeError(error, "Tautan folder gagal dilepas. Coba lagi."),
+    };
+  }
+
+  return { ok: true };
+}
+
+export async function requestTaskFolderAccess(
+  input: z.input<typeof requestTaskFolderAccessSchema>,
+): Promise<ActionResult> {
+  const parsed = requestTaskFolderAccessSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  await requireProfile();
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc("drive_request_folder_access", {
+    p_folder: parsed.data.folder_id,
+    p_task: parsed.data.task_id ?? undefined,
+  });
+
+  if (error) {
+    console.error("requestTaskFolderAccess: failed", error.message);
+    return {
+      ok: false,
+      error: describeError(error, "Permintaan akses gagal dikirim. Coba lagi."),
+    };
+  }
+
+  return { ok: true };
+}
+
+export async function loadTaskFolderLinks(
+  taskId: string,
+): Promise<DriveTaskFolderLink[]> {
+  if (!z.uuid().safeParse(taskId).success) return [];
+
+  const supabase = await createClient();
+  return getTaskFolderLinks(supabase, taskId);
+}
+
+export async function loadTaskAttachmentSummary(
+  taskId: string,
+): Promise<TaskAttachmentSummary> {
+  if (!z.uuid().safeParse(taskId).success) {
+    return { folders: [], files: [] };
+  }
+
+  const supabase = await createClient();
+  return getTaskAttachmentSummary(supabase, taskId);
+}
+
+export async function loadDriveFolderLinkedTasks(
+  folderId: string,
+): Promise<DriveFolderLinkedTask[]> {
+  if (!z.uuid().safeParse(folderId).success) return [];
+
+  const supabase = await createClient();
+  return getDriveFolderLinkedTasks(supabase, folderId);
+}
+
+export async function loadDriveFolderLinkCount(
+  folderIds: string[],
+): Promise<number> {
+  const ids = folderIds.filter((id) => z.uuid().safeParse(id).success);
+
+  if (ids.length === 0) return 0;
+
+  const supabase = await createClient();
+  return getDriveFolderTaskLinkCount(supabase, ids);
 }

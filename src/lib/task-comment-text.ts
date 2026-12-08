@@ -162,7 +162,13 @@ export function sanitizeFileName(name: string) {
   return (cleaned || "berkas").slice(0, 120);
 }
 
-export type TaskActivityType = "status" | "assignee" | "due_date" | "priority";
+export type TaskActivityType =
+  | "status"
+  | "assignee"
+  | "due_date"
+  | "priority"
+  | "folder_link"
+  | "folder_unlink";
 
 export type ActivityCopy = {
   statusLabels: Record<string, string>;
@@ -201,6 +207,14 @@ export function activitySentence(
 
   if (type === "due_date") {
     return `mengubah tenggat dari ${copy.formatDate(oldValue)} ke ${copy.formatDate(newValue)}`;
+  }
+
+  if (type === "folder_link") {
+    return `menautkan folder ${newValue ?? "tanpa nama"}`;
+  }
+
+  if (type === "folder_unlink") {
+    return `melepas tautan folder ${oldValue ?? "tanpa nama"}`;
   }
 
   const before = oldValue

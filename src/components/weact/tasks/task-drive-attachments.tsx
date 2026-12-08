@@ -8,9 +8,13 @@ import {
   CheckCircle2,
   ChevronRight,
   Download,
+  ExternalLink,
   FileLock2,
   FileX,
+  FolderLock,
   FolderOpen,
+  FolderPlus,
+  FolderX,
   History,
   Link2,
   Loader2,
@@ -18,6 +22,7 @@ import {
   Paperclip,
   Search,
   Share2,
+  Trash2,
   Unlock,
   Unlink,
   Upload,
@@ -50,12 +55,17 @@ import {
   discardDriveUpload,
   finalizeDriveUpload,
   linkTaskDriveFile,
+  linkTaskDriveFolder,
   loadDriveFileDetail,
   loadDriveDownloadUrl,
+  loadTaskFolderLinks,
   prepareTaskDeviceUpload,
   requestDriveAccess,
+  requestTaskFolderAccess,
   searchTaskDriveFiles,
+  searchTaskDriveFolders,
   unlinkTaskFile,
+  unlinkTaskDriveFolder,
   updateTaskFileLink,
 } from "@/app/(_authenticated)/drive/actions";
 import { putFileToSignedUrl } from "@/lib/documents-upload";
@@ -63,6 +73,7 @@ import {
   DRIVE_ACCEPT,
   canContributeDrive,
   driveFileHref,
+  driveFolderHref,
   formatDriveSize,
   validateDriveFile,
   type DriveBreadcrumb,
@@ -71,6 +82,7 @@ import {
   type DriveFolderTrailItem,
   type DriveMimeType,
   type DriveTaskAttachment,
+  type DriveTaskFolderLink,
   type TaskDriveAttachmentData,
 } from "@/lib/drive";
 import { formatRelative, formatShortDate } from "@/lib/format";
@@ -153,6 +165,202 @@ function buildUploadDestination(
   };
 }
 
+const FOLDER_STATUS_LABELS: Record<DriveTaskFolderLink["status"], string> = {
+  tersedia: "Tersedia",
+  akses_diperlukan: "Akses diperlukan",
+  di_sampah: "Di Tempat sampah",
+  dihapus: "Dihapus permanen",
+};
+
+function FolderStatusIcon({
+  status,
+}: {
+  status: DriveTaskFolderLink["status"];
+}) {
+  const className = "mt-0.5 size-5 shrink-0 text-muted-foreground";
+
+  if (status === "tersedia") {
+    return <FolderOpen className={className} aria-hidden="true" />;
+  }
+
+  if (status === "akses_diperlukan") {
+    return <FolderLock className={className} aria-hidden="true" />;
+  }
+
+  if (status === "di_sampah") {
+    return <Trash2 className={className} aria-hidden="true" />;
+  }
+
+  return <FolderX className={className} aria-hidden="true" />;
+}
+
+function TaskFolderLinkCard({
+  item,
+  canManage,
+  busy,
+  onRequestAccess,
+  onUnlink,
+}: {
+  item: DriveTaskFolderLink;
+  canManage: boolean;
+  busy: boolean;
+  onRequestAccess: (item: DriveTaskFolderLink) => void;
+  onUnlink: (item: DriveTaskFolderLink) => void;
+}) {
+  const available = item.status === "tersedia" && item.folder_id !== null;
+  const unavailable =
+    item.status === "di_sampah" || item.status === "dihapus";
+  const path = item.breadcrumb ?? [];
+
+  return (
+    <li className="group/folder flex items-start gap-2.5 px-4 py-2.5">
+      <FolderStatusIcon status={item.status} />
+
+      <div className="min-w-0 flex-1">
+        {available && item.folder_id ? (
+          <Link
+            href={driveFolderHref(item.folder_id)}
+            className="block truncate text-sm font-medium text-foreground hover:text-primary"
+          >
+            {item.name}
+          </Link>
+        ) : (
+          <span
+            className={cn(
+              "block truncate text-sm font-medium",
+              unavailable ? "text-muted-foreground" : "text-foreground",
+            )}
+          >
+            {item.name}
+          </span>
+        )}
+
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+          {available ? (
+            <>
+              <span>Folder</span>
+              <span aria-hidden="true">·</span>
+              <span>{item.document_count ?? 0} dokumen</span>
+              {item.subfolder_count ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{item.subfolder_count} subfolder</span>
+                </>
+              ) : null}
+              {item.updated_at ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span suppressHydrationWarning>
+                    diperbarui {formatRelative(item.updated_at)}
+                  </span>
+                </>
+              ) : null}
+            </>
+          ) : item.status === "akses_diperlukan" ? (
+            <>
+              <span className="font-medium text-foreground">
+                Akses diperlukan
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Pemilik {item.owner_name ?? "folder"}</span>
+            </>
+          ) : (
+            <span>
+              {item.status === "di_sampah"
+                ? "Folder berada di Tempat sampah."
+                : "Folder telah dihapus permanen."}
+            </span>
+          )}
+        </p>
+
+        {available ? (
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            {[item.workspace_name, ...path.map((crumb) => crumb.name)]
+              .filter(Boolean)
+              .join(" › ")}
+          </p>
+        ) : null}
+
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {item.status === "akses_diperlukan" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              disabled={busy}
+              onClick={() => onRequestAccess(item)}
+            >
+              {busy ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <FolderLock aria-hidden="true" />
+              )}
+              Minta akses
+            </Button>
+          ) : null}
+
+          {available && item.folder_id ? (
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+            >
+              <Link href={driveFolderHref(item.folder_id)}>
+                <ExternalLink aria-hidden="true" />
+                Buka folder
+              </Link>
+            </Button>
+          ) : null}
+
+          {unavailable ? (
+            <Badge variant="outline">{FOLDER_STATUS_LABELS[item.status]}</Badge>
+          ) : null}
+        </div>
+      </div>
+
+      {canManage ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-7 shrink-0 text-muted-foreground opacity-100 [@media(hover:hover)]:opacity-0 group-hover/folder:opacity-100 group-focus-within/folder:opacity-100"
+              aria-label={`Aksi untuk folder ${item.name}`}
+            >
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {available && item.folder_id ? (
+              <DropdownMenuItem asChild>
+                <Link href={driveFolderHref(item.folder_id)}>
+                  <FolderOpen aria-hidden="true" />
+                  Buka folder
+                </Link>
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={busy}
+              onSelect={() => onUnlink(item)}
+            >
+              <Unlink aria-hidden="true" />
+              Lepas tautan
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </li>
+  );
+}
+
 export function TaskDriveAttachments({
   taskId,
   initial,
@@ -164,9 +372,15 @@ export function TaskDriveAttachments({
 }) {
   const router = useRouter();
   const [items, setItems] = useState<DriveTaskAttachment[]>(initial.items);
+  const [folders, setFolders] = useState<DriveTaskFolderLink[]>(
+    initial.folders,
+  );
   const [busyLinkId, setBusyLinkId] = useState<string | null>(null);
+  const [busyFolderId, setBusyFolderId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deviceOpen, setDeviceOpen] = useState(false);
+  const [unlinkFolderTarget, setUnlinkFolderTarget] =
+    useState<DriveTaskFolderLink | null>(null);
 
   function replaceItem(linkId: string, patch: Partial<DriveTaskAttachment>) {
     setItems((current) =>
@@ -308,12 +522,55 @@ export function TaskDriveAttachments({
     toast.success("Permintaan dikirim ke pemilik berkas");
   }
 
+  async function requestFolderAccess(item: DriveTaskFolderLink) {
+    if (!item.folder_id || busyFolderId) return;
+
+    setBusyFolderId(item.folder_id);
+    const result = await requestTaskFolderAccess({
+      folder_id: item.folder_id,
+      task_id: taskId,
+    });
+    setBusyFolderId(null);
+
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+
+    toast.success("Permintaan akses dikirim ke pemilik folder");
+  }
+
+  async function unlinkFolder(item: DriveTaskFolderLink) {
+    if (busyFolderId) return;
+
+    setBusyFolderId(item.link_id);
+    const result = await unlinkTaskDriveFolder({ link_id: item.link_id });
+    setBusyFolderId(null);
+    setUnlinkFolderTarget(null);
+
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+
+    setFolders((current) =>
+      current.filter((entry) => entry.link_id !== item.link_id),
+    );
+    toast.success("Tautan folder dilepas dari tugas");
+    router.refresh();
+  }
+
+  async function reloadFolders() {
+    const rows = await loadTaskFolderLinks(taskId);
+    setFolders(rows);
+  }
+
   return (
     <>
       <section className="rounded-lg border border-border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
           <h2 className="font-heading text-base font-semibold">
-            Lampiran dan bukti
+            Dokumen dan Folder Terkait
           </h2>
           {canManage ? (
             <div className="flex items-center gap-1.5">
@@ -335,20 +592,20 @@ export function TaskDriveAttachments({
                 onClick={() => setPickerOpen(true)}
               >
                 <Link2 className="size-4" aria-hidden="true" />
-                Pilih dari Drive
+                Tautkan dokumen
               </Button>
             </div>
           ) : null}
         </header>
 
-        {items.length === 0 ? (
+        {folders.length === 0 && items.length === 0 ? (
           <div className="px-4 py-5 text-center">
             <Paperclip
               className="mx-auto size-5 text-muted-foreground"
               aria-hidden="true"
             />
             <p className="mt-2 text-sm text-muted-foreground">
-              Belum ada lampiran atau bukti pada tugas ini.
+              Belum ada dokumen atau folder terkait pada tugas ini.
             </p>
             {canManage ? (
               <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -370,13 +627,39 @@ export function TaskDriveAttachments({
                   onClick={() => setPickerOpen(true)}
                 >
                   <Link2 className="size-4" aria-hidden="true" />
-                  Pilih dari Drive
+                  Tautkan dokumen
                 </Button>
               </div>
             ) : null}
           </div>
         ) : (
-          <ul className="divide-y divide-border/70">
+          <>
+            {folders.length > 0 ? (
+              <div>
+                <h3 className="border-b border-border/70 px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                  {folders.length} Folder
+                </h3>
+                <ul className="divide-y divide-border/70">
+                  {folders.map((folder) => (
+                    <TaskFolderLinkCard
+                      key={folder.link_id}
+                      item={folder}
+                      canManage={canManage}
+                      busy={busyFolderId === folder.link_id}
+                      onRequestAccess={(entry) => void requestFolderAccess(entry)}
+                      onUnlink={(entry) => setUnlinkFolderTarget(entry)}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {items.length > 0 ? (
+              <div className={folders.length > 0 ? "border-t border-border" : ""}>
+                <h3 className="border-b border-border/70 px-4 py-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                  {items.length} File
+                </h3>
+                <ul className="divide-y divide-border/70">
             {items.map((item) => {
               const busy =
                 busyLinkId === item.link_id || busyLinkId === item.file_id;
@@ -593,7 +876,10 @@ export function TaskDriveAttachments({
                 </li>
               );
             })}
-          </ul>
+                </ul>
+              </div>
+            ) : null}
+          </>
         )}
 
         {initial.legacy.length > 0 ? (
@@ -648,8 +934,53 @@ export function TaskDriveAttachments({
             items.flatMap((item) => (item.file_id ? [item.file_id] : [])),
           )
         }
+        linkedFolderIds={
+          new Set(
+            folders.flatMap((folder) =>
+              folder.folder_id ? [folder.folder_id] : [],
+            ),
+          )
+        }
         onLinked={(item) => setItems((current) => [item, ...current])}
+        onFolderLinked={() => void reloadFolders()}
       />
+
+      <Dialog
+        open={unlinkFolderTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setUnlinkFolderTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Lepas tautan folder?</DialogTitle>
+            <DialogDescription>
+              “{unlinkFolderTarget?.name}” tidak lagi muncul di tugas ini.
+              Folder beserta isinya tetap tersimpan di WeAct Drive.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busyFolderId !== null}
+              onClick={() => setUnlinkFolderTarget(null)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busyFolderId !== null}
+              onClick={() => {
+                if (unlinkFolderTarget) void unlinkFolder(unlinkFolderTarget);
+              }}
+            >
+              {busyFolderId !== null ? "Melepas…" : "Lepas tautan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -1095,22 +1426,38 @@ function DriveAttachmentPickerDialog({
   onOpenChange,
   taskId,
   linkedFileIds,
+  linkedFolderIds,
   onLinked,
+  onFolderLinked,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   taskId: string;
   linkedFileIds: Set<string>;
+  linkedFolderIds: Set<string>;
   onLinked: (item: DriveTaskAttachment) => void;
+  onFolderLinked: () => void;
 }) {
+  const [mode, setMode] = useState<"file" | "folder">("file");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<DriveFileRow[]>([]);
   const [searching, setSearching] = useState(true);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [folderQuery, setFolderQuery] = useState("");
+  const [folderResults, setFolderResults] = useState<DriveFolderOption[]>([]);
+  const [folderSearching, setFolderSearching] = useState(false);
+  const [folderSearchError, setFolderSearchError] = useState<string | null>(
+    null,
+  );
+  const [selectedFolder, setSelectedFolder] = useState<{
+    folder: DriveFolderOption;
+    trail: DriveFolderTrailItem[];
+  } | null>(null);
+  const [linkingFolder, setLinkingFolder] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || mode !== "file") return;
 
     let cancelled = false;
 
@@ -1137,7 +1484,53 @@ function DriveAttachmentPickerDialog({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, query]);
+  }, [open, mode, query]);
+
+  useEffect(() => {
+    if (!open || mode !== "folder") return;
+
+    const needle = folderQuery.trim();
+
+    if (!needle) return;
+
+    let cancelled = false;
+
+    const timer = setTimeout(() => {
+      setFolderSearching(true);
+      setFolderSearchError(null);
+
+      searchTaskDriveFolders(needle)
+        .then((items) => {
+          if (!cancelled) setFolderResults(items);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setFolderSearchError("Folder belum dapat dimuat. Coba lagi.");
+            setFolderResults([]);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setFolderSearching(false);
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, mode, folderQuery]);
+
+  function handleOpenChange(next: boolean) {
+    onOpenChange(next);
+
+    if (!next) {
+      setQuery("");
+      setFolderQuery("");
+      setFolderResults([]);
+      setSelectedFolder(null);
+      setLinkingFolder(false);
+    }
+  }
 
   async function link(file: DriveFileRow) {
     if (linkingId) return;
@@ -1157,133 +1550,350 @@ function DriveAttachmentPickerDialog({
     }
 
     onLinked(newAttachmentFromRow(result.link_id, file));
-    onOpenChange(false);
-    setQuery("");
+    handleOpenChange(false);
     toast.success("Berkas dilampirkan ke tugas");
   }
 
+  async function linkFolder() {
+    if (!selectedFolder || linkingFolder) return;
+
+    setLinkingFolder(true);
+    const result = await linkTaskDriveFolder({
+      task_id: taskId,
+      folder_id: selectedFolder.folder.id,
+    });
+    setLinkingFolder(false);
+
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+
+    onFolderLinked();
+    handleOpenChange(false);
+    toast.success("Folder ditautkan ke tugas");
+  }
+
+  const subfolderOfLinked = Boolean(
+    selectedFolder?.folder.ancestor_ids?.some((id) => linkedFolderIds.has(id)),
+  );
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) setQuery("");
-      }}
-    >
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Pilih dari Drive</DialogTitle>
+          <DialogTitle>Tautkan dokumen</DialogTitle>
           <DialogDescription>
-            Pilih berkas yang dapat Anda akses untuk dilampirkan ke tugas ini.
+            Pilih berkas atau folder yang dapat Anda akses untuk ditautkan ke
+            tugas ini.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setSearching(true);
-            }}
-            placeholder="Cari berkas di Drive"
-            aria-label="Cari berkas di Drive"
-            className="h-9 pl-8"
-            autoFocus
-          />
-          {query ? (
-            <Button
+        <div
+          role="tablist"
+          aria-label="Jenis yang ditautkan"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+        >
+          {(
+            [
+              ["file", "File"],
+              ["folder", "Folder"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
               type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
-              aria-label="Hapus kata kunci"
+              role="tab"
+              aria-selected={mode === value}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                mode === value
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
               onClick={() => {
-                setQuery("");
-                setSearching(true);
+                setMode(value);
+                setSelectedFolder(null);
               }}
             >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          ) : null}
+              {label}
+            </button>
+          ))}
         </div>
 
-        <ScrollArea className="max-h-[45vh]">
-          {searching ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              Mencari berkas…
+        {mode === "file" ? (
+          <>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setSearching(true);
+                }}
+                placeholder="Cari berkas di Drive"
+                aria-label="Cari berkas di Drive"
+                className="h-9 pl-8"
+                autoFocus
+              />
+              {query ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
+                  aria-label="Hapus kata kunci"
+                  onClick={() => {
+                    setQuery("");
+                    setSearching(true);
+                  }}
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
+              ) : null}
             </div>
-          ) : searchError ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {searchError}
-            </p>
-          ) : results.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {query.trim()
-                ? `Tidak ada berkas yang cocok dengan '${query.trim()}'`
-                : "Belum ada berkas yang dapat dilampirkan."}
-            </p>
-          ) : (
-            <ul className="divide-y divide-border/70">
-              {results.map((file) => {
-                const alreadyLinked = linkedFileIds.has(file.id);
-                const canLink = canContributeDrive(file.role);
 
-                return (
-                  <li key={file.id}>
-                    <button
-                      type="button"
-                      disabled={
-                        alreadyLinked || !canLink || linkingId !== null
-                      }
-                      onClick={() => void link(file)}
-                      className={cn(
-                        "flex w-full items-start gap-2.5 px-1 py-2.5 text-left transition-colors",
-                        alreadyLinked || !canLink
-                          ? "cursor-default opacity-60"
-                          : "hover:bg-muted/60",
-                      )}
-                    >
-                      <DriveFileIcon
-                        mimeType={file.mime_type}
-                        className="mt-0.5"
+            <ScrollArea className="max-h-[45vh]">
+              {searching ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+                  <Loader2
+                    className="size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                  Mencari berkas…
+                </div>
+              ) : searchError ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  {searchError}
+                </p>
+              ) : results.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  {query.trim()
+                    ? `Tidak ada berkas yang cocok dengan '${query.trim()}'`
+                    : "Belum ada berkas yang dapat dilampirkan."}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border/70">
+                  {results.map((file) => {
+                    const alreadyLinked = linkedFileIds.has(file.id);
+                    const canLink = canContributeDrive(file.role);
+
+                    return (
+                      <li key={file.id}>
+                        <button
+                          type="button"
+                          disabled={
+                            alreadyLinked || !canLink || linkingId !== null
+                          }
+                          onClick={() => void link(file)}
+                          className={cn(
+                            "flex w-full items-start gap-2.5 px-1 py-2.5 text-left transition-colors",
+                            alreadyLinked || !canLink
+                              ? "cursor-default opacity-60"
+                              : "hover:bg-muted/60",
+                          )}
+                        >
+                          <DriveFileIcon
+                            mimeType={file.mime_type}
+                            className="mt-0.5"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-foreground">
+                              {file.name}
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                              {file.workspace_name} · {file.folder_name}
+                              {file.version_number
+                                ? ` · v${file.version_number}`
+                                : ""}
+                            </span>
+                          </span>
+                          {alreadyLinked ? (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              Tertaut
+                            </span>
+                          ) : !canLink ? (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              Hanya lihat
+                            </span>
+                          ) : linkingId === file.id ? (
+                            <Loader2
+                              className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </ScrollArea>
+          </>
+        ) : (
+          <>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={folderQuery}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setFolderQuery(value);
+                  setFolderSearchError(null);
+                  setFolderSearching(value.trim().length > 0);
+
+                  if (!value.trim()) setFolderResults([]);
+                }}
+                placeholder="Cari folder di Drive"
+                aria-label="Cari folder di Drive"
+                className="h-9 pl-8"
+              />
+              {folderQuery ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute top-1/2 right-1 size-7 -translate-y-1/2 text-muted-foreground"
+                  aria-label="Hapus kata kunci folder"
+                  onClick={() => {
+                    setFolderQuery("");
+                    setFolderResults([]);
+                    setFolderSearchError(null);
+                    setFolderSearching(false);
+                  }}
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
+              ) : null}
+            </div>
+
+            <ScrollArea className="max-h-[45vh]">
+              {folderQuery.trim() ? (
+                folderSearching ? (
+                  <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+                    <Loader2
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                    Mencari folder…
+                  </div>
+                ) : folderSearchError ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    {folderSearchError}
+                  </p>
+                ) : folderResults.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    Tidak ada folder yang cocok dengan &ldquo;{folderQuery.trim()}&rdquo;
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border/70">
+                    {folderResults.map((folder) => {
+                      const alreadyLinked = linkedFolderIds.has(folder.id);
+
+                      return (
+                        <li key={folder.id}>
+                          <button
+                            type="button"
+                            disabled={alreadyLinked}
+                            onClick={() =>
+                              setSelectedFolder({
+                                folder,
+                                trail: [{ id: folder.id, name: folder.name }],
+                              })
+                            }
+                            className={cn(
+                              "flex w-full items-start gap-2.5 px-1 py-2.5 text-left transition-colors",
+                              alreadyLinked
+                                ? "cursor-default opacity-60"
+                                : "hover:bg-muted/60",
+                            )}
+                          >
+                            <FolderOpen
+                              className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium text-foreground">
+                                {folder.name}
+                              </span>
+                              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                                {folder.workspace_name}
+                              </span>
+                            </span>
+                            {alreadyLinked ? (
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                Tertaut
+                              </span>
+                            ) : null}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
+              ) : (
+                <DriveFolderPicker
+                  value={selectedFolder?.folder ?? null}
+                  excludeIds={[...linkedFolderIds]}
+                  selectionMode="access"
+                  emptyHint="Tidak ada subfolder di sini."
+                  onSelect={(option, trail) =>
+                    setSelectedFolder({ folder: option, trail })
+                  }
+                />
+              )}
+            </ScrollArea>
+
+            {selectedFolder ? (
+              <div className="rounded-lg border border-border px-3 py-2.5">
+                <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <FolderOpen
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{selectedFolder.folder.name}</span>
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                  {[
+                    selectedFolder.folder.workspace_name,
+                    ...selectedFolder.trail
+                      .slice(0, -1)
+                      .map((item) => item.name),
+                  ].join(" › ")}
+                </p>
+                {subfolderOfLinked ? (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Folder ini berada di dalam folder yang sudah ditautkan.
+                  </p>
+                ) : null}
+                <div className="mt-2 flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={linkingFolder}
+                    onClick={() => void linkFolder()}
+                  >
+                    {linkingFolder ? (
+                      <Loader2
+                        className="animate-spin"
+                        aria-hidden="true"
                       />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-foreground">
-                          {file.name}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                          {file.workspace_name} · {file.folder_name}
-                          {file.version_number
-                            ? ` · v${file.version_number}`
-                            : ""}
-                        </span>
-                      </span>
-                      {alreadyLinked ? (
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          Tertaut
-                        </span>
-                      ) : !canLink ? (
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          Hanya lihat
-                        </span>
-                      ) : linkingId === file.id ? (
-                        <Loader2
-                          className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </ScrollArea>
+                    ) : (
+                      <FolderPlus aria-hidden="true" />
+                    )}
+                    Tautkan folder ini
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

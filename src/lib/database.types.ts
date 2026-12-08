@@ -2532,6 +2532,56 @@ export type Database = {
           },
         ]
       }
+      task_folder_links: {
+        Row: {
+          folder_id: string | null
+          folder_name_snapshot: string | null
+          id: string
+          linked_at: string
+          linked_by: string | null
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          folder_id?: string | null
+          folder_name_snapshot?: string | null
+          id?: string
+          linked_at?: string
+          linked_by?: string | null
+          task_id: string
+        }
+        Update: {
+          folder_id?: string | null
+          folder_name_snapshot?: string | null
+          id?: string
+          linked_at?: string
+          linked_by?: string | null
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_folder_links_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_folder_links_linked_by_fkey"
+            columns: ["linked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_folder_links_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_status_history: {
         Row: {
           changed_by: string | null
@@ -3065,6 +3115,19 @@ export type Database = {
         Args: { p_unit: string }
         Returns: string
       }
+      drive_folder_linked_tasks: {
+        Args: { p_folder: string }
+        Returns: {
+          linked_at: string
+          task_id: string
+          task_status: Database["public"]["Enums"]["task_status"]
+          task_title: string
+        }[]
+      }
+      drive_folder_task_link_count: {
+        Args: { p_folders: string[] }
+        Returns: number
+      }
       drive_migration_pick_name: {
         Args: {
           p_desired: string
@@ -3112,6 +3175,10 @@ export type Database = {
       }
       drive_request_access: {
         Args: { p_file: string; p_task?: string }
+        Returns: undefined
+      }
+      drive_request_folder_access: {
+        Args: { p_folder: string; p_task?: string }
         Returns: undefined
       }
       drive_restore_file: {
@@ -3614,6 +3681,26 @@ export type Database = {
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       submit_approval: { Args: { p_request_id: string }; Returns: undefined }
+      task_folder_link_summary: {
+        Args: { p_task: string }
+        Returns: {
+          breadcrumb: Json | null
+          document_count: number | null
+          folder_id: string | null
+          folder_name: string
+          link_id: string
+          linked_at: string
+          owner_name: string | null
+          parent_id: string | null
+          role: Database["public"]["Enums"]["drive_role"] | null
+          status: string
+          subfolder_count: number | null
+          updated_at: string | null
+          workspace_id: string | null
+          workspace_kind: Database["public"]["Enums"]["drive_workspace_kind"] | null
+          workspace_name: string | null
+        }[]
+      }
       task_mention_candidates: {
         Args: { target_task: string }
         Returns: {

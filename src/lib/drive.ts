@@ -574,6 +574,20 @@ export const updateTaskFileLinkSchema = z.object({
   share_with_task_viewers: z.boolean(),
 });
 
+export const taskFolderLinkSchema = z.object({
+  task_id: driveIdSchema,
+  folder_id: driveIdSchema,
+});
+
+export const unlinkTaskFolderSchema = z.object({
+  link_id: driveIdSchema,
+});
+
+export const requestTaskFolderAccessSchema = z.object({
+  folder_id: driveIdSchema,
+  task_id: driveIdSchema.nullable().default(null),
+});
+
 export const unlinkTaskFileSchema = z.object({
   link_id: driveIdSchema,
 });
@@ -810,11 +824,36 @@ export type DriveLegacyAttachment = {
 export type TaskDriveAttachmentData = {
   items: DriveTaskAttachment[];
   legacy: DriveLegacyAttachment[];
+  folders: DriveTaskFolderLink[];
   canShare: boolean;
   default_workspace_id: string | null;
   default_folder_id: string | null;
   default_folder: DriveFolderOption | null;
   default_breadcrumb: DriveBreadcrumb | null;
+};
+
+export type TaskFolderLinkStatus =
+  | "tersedia"
+  | "akses_diperlukan"
+  | "di_sampah"
+  | "dihapus";
+
+export type DriveTaskFolderLink = {
+  link_id: string;
+  folder_id: string | null;
+  name: string;
+  status: TaskFolderLinkStatus;
+  workspace_id: string | null;
+  workspace_name: string | null;
+  workspace_kind: DriveWorkspaceKind | null;
+  parent_id: string | null;
+  breadcrumb: DriveBreadcrumbItem[] | null;
+  subfolder_count: number | null;
+  document_count: number | null;
+  updated_at: string | null;
+  owner_name: string | null;
+  role: DriveRole | null;
+  linked_at: string;
 };
 
 export type DriveTrashEntry = {
@@ -849,6 +888,8 @@ export type DriveFolderOption = {
   workspace_id: string;
   workspace_name: string;
   role: DriveRole | null;
+  /** Leluhur folder ini yang terlihat, dipakai untuk catatan penautan. */
+  ancestor_ids?: string[];
 };
 
 /** Rantai folder tujuan dari akar ruang kerja sampai folder terpilih. */

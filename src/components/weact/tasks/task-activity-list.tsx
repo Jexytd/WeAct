@@ -4,6 +4,8 @@ import {
   CalendarDays,
   CircleDot,
   Flag,
+  FolderMinus,
+  FolderPlus,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -20,6 +22,8 @@ const ACTIVITY_ICONS: Record<TaskActivityType, LucideIcon> = {
   assignee: UserRound,
   due_date: CalendarDays,
   priority: Flag,
+  folder_link: FolderPlus,
+  folder_unlink: FolderMinus,
 };
 
 const COPY = {

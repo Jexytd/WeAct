@@ -18,6 +18,7 @@ import {
   isDrivePreviewable,
   isDriveTextPreview,
   type DriveBreadcrumb,
+  type DriveBreadcrumbItem,
   type DriveCapabilities,
   type DriveFileDetail,
   type DriveFileRow,
@@ -32,11 +33,13 @@ import {
   type DriveSearchResults,
   type DriveShareTargetData,
   type DriveTaskAttachment,
+  type DriveTaskFolderLink,
   type DriveTrashEntry,
   type DriveVersionItem,
   type DriveWorkspaceKind,
   type DriveWorkspaceSummary,
   type TaskDriveAttachmentData,
+  type TaskFolderLinkStatus,
 } from "@/lib/drive";
 
 type Client = SupabaseClient<Database>;
@@ -2238,6 +2241,32 @@ export async function getDriveFolderOptions(
     [],
   );
 
+  const ancestors = new Map<string, string[]>();
+
+  if (rows.length > 0) {
+    const { data: closure, error: closureError } = await supabase
+      .from("drive_folder_closure")
+      .select("ancestor_id, descendant_id")
+      .in(
+        "descendant_id",
+        rows.map((row) => row.id),
+      )
+      .gt("depth", 0);
+
+    if (closureError) {
+      console.error(
+        "getDriveFolderOptions: failed to read ancestors",
+        closureError.message,
+      );
+    }
+
+    for (const entry of closure ?? []) {
+      const list = ancestors.get(entry.descendant_id) ?? [];
+      list.push(entry.ancestor_id);
+      ancestors.set(entry.descendant_id, list);
+    }
+  }
+
   return rows
     .map((row) => {
       const workspace = first(row.workspace);
@@ -2248,6 +2277,7 @@ export async function getDriveFolderOptions(
         workspace_id: row.workspace_id,
         workspace_name: workspace?.name ?? "Ruang kerja",
         role: roles.get(roleKey("folder", row.id)) ?? null,
+        ancestor_ids: ancestors.get(row.id) ?? [],
       };
     })
     .filter((row) => row.role !== null)
@@ -2256,6 +2286,251 @@ export async function getDriveFolderOptions(
         a.workspace_name.localeCompare(b.workspace_name, "id") ||
         sortName(a, b),
     );
+}
+
+// ---------------------------------------------------------------------------
+// Tautan folder tugas
+// ---------------------------------------------------------------------------
+
+function parseFolderBreadcrumb(
+  value: Json | null,
+): DriveBreadcrumbItem[] | null {
+  if (!Array.isArray(value)) return null;
+
+  const items: DriveBreadcrumbItem[] = [];
+
+  for (const entry of value) {
+    if (
+      entry &&
+      typeof entry === "object" &&
+      !Array.isArray(entry) &&
+      typeof entry.id === "string" &&
+      typeof entry.name === "string"
+    ) {
+      items.push({ id: entry.id, name: entry.name });
+    }
+  }
+
+  return items;
+}
+
+function folderLinkStatus(value: string): DriveTaskFolderLink["status"] {
+  if (
+    value === "akses_diperlukan" ||
+    value === "di_sampah" ||
+    value === "dihapus"
+  ) {
+    return value;
+  }
+
+  return "tersedia";
+}
+
+/** Satu RPC: status, breadcrumb, dan hitungan isi semua folder tertaut. */
+export async function getTaskFolderLinks(
+  supabase: Client,
+  taskId: string,
+): Promise<DriveTaskFolderLink[]> {
+  const { data, error } = await supabase.rpc("task_folder_link_summary", {
+    p_task: taskId,
+  });
+
+  if (error) {
+    console.error("getTaskFolderLinks: failed", error.message);
+    return [];
+  }
+
+  return (data ?? []).map((row) => ({
+    link_id: row.link_id,
+    folder_id: row.folder_id,
+    name: row.folder_name,
+    status: folderLinkStatus(row.status),
+    workspace_id: row.workspace_id,
+    workspace_name: row.workspace_name,
+    workspace_kind: row.workspace_kind,
+    parent_id: row.parent_id,
+    breadcrumb: parseFolderBreadcrumb(row.breadcrumb),
+    subfolder_count: row.subfolder_count,
+    document_count: row.document_count,
+    updated_at: row.updated_at,
+    owner_name: row.owner_name,
+    role: row.role,
+    linked_at: row.linked_at,
+  }));
+}
+
+export type TaskAttachmentSummaryFile = {
+  link_id: string;
+  file_id: string | null;
+  name: string;
+  status: TaskFolderLinkStatus;
+};
+
+export type TaskAttachmentSummary = {
+  folders: DriveTaskFolderLink[];
+  files: TaskAttachmentSummaryFile[];
+};
+
+/**
+ * Ringkasan satu tugas untuk modal kalender: folder dan berkas dalam satu
+ * permintaan. Berkas yang tidak dapat diakses tetap tampil lewat snapshot
+ * nama, tanpa membocorkan isi Drive.
+ */
+export async function getTaskAttachmentSummary(
+  supabase: Client,
+  taskId: string,
+): Promise<TaskAttachmentSummary> {
+  const [folders, linkResult] = await Promise.all([
+    getTaskFolderLinks(supabase, taskId),
+    supabase
+      .from("task_file_links")
+      .select("id, file_id, file_name")
+      .eq("task_id", taskId)
+      .order("created_at", { ascending: true }),
+  ]);
+
+  if (linkResult.error) {
+    console.error(
+      "getTaskAttachmentSummary: failed to read file links",
+      linkResult.error.message,
+    );
+  }
+
+  const links = linkResult.data ?? [];
+  const fileIds = uniqueIds(
+    links.flatMap((link) => (link.file_id ? [link.file_id] : [])),
+  );
+
+  const fileResult =
+    fileIds.length > 0
+      ? await supabase
+          .from("drive_files")
+          .select("id, name, deleted_at")
+          .in("id", fileIds)
+      : { data: null, error: null };
+
+  if (fileResult.error) {
+    console.error(
+      "getTaskAttachmentSummary: failed to read files",
+      fileResult.error.message,
+    );
+  }
+
+  const fileMap = new Map(
+    (fileResult.data ?? []).map((row) => [row.id, row]),
+  );
+
+  const files: TaskAttachmentSummaryFile[] = links.map((link) => {
+    const row = link.file_id ? fileMap.get(link.file_id) : undefined;
+    const status: TaskFolderLinkStatus = !link.file_id
+      ? "dihapus"
+      : !row
+        ? "akses_diperlukan"
+        : row.deleted_at
+          ? "di_sampah"
+          : "tersedia";
+
+    return {
+      link_id: link.id,
+      file_id: link.file_id,
+      name: row?.name ?? link.file_name ?? "Berkas",
+      status,
+    };
+  });
+
+  return { folders, files };
+}
+
+export type DriveFolderLinkedTask = {
+  task_id: string;
+  task_title: string;
+  task_status: Database["public"]["Enums"]["task_status"];
+  linked_at: string;
+};
+
+/** Tugas yang dapat dilihat pengguna dan memakai folder ini (termasuk isinya). */
+export async function getDriveFolderLinkedTasks(
+  supabase: Client,
+  folderId: string,
+): Promise<DriveFolderLinkedTask[]> {
+  const { data, error } = await supabase.rpc("drive_folder_linked_tasks", {
+    p_folder: folderId,
+  });
+
+  if (error) {
+    console.error("getDriveFolderLinkedTasks: failed", error.message);
+    return [];
+  }
+
+  return data ?? [];
+}
+
+/** Jumlah tugas (bukan judul) yang memakai folder, untuk konfirmasi hapus. */
+export async function getDriveFolderTaskLinkCount(
+  supabase: Client,
+  folderIds: string[],
+): Promise<number> {
+  const ids = uniqueIds(folderIds);
+
+  if (ids.length === 0) return 0;
+
+  const { data, error } = await supabase.rpc("drive_folder_task_link_count", {
+    p_folders: ids,
+  });
+
+  if (error) {
+    console.error("getDriveFolderTaskLinkCount: failed", error.message);
+    return 0;
+  }
+
+  return data ?? 0;
+}
+
+/** Pencarian folder untuk dialog "Tautkan dokumen" mode folder. */
+export async function searchDriveFoldersForTask(
+  supabase: Client,
+  query: string,
+): Promise<DriveFolderOption[]> {
+  const needle = query.trim();
+
+  if (!needle) return [];
+
+  const results = await searchDrive(supabase, { query: needle });
+  const folders = results.folders.filter((row) => row.role !== null);
+
+  if (folders.length === 0) return [];
+
+  const ids = folders.map((row) => row.id);
+  const { data, error } = await supabase
+    .from("drive_folder_closure")
+    .select("ancestor_id, descendant_id")
+    .in("descendant_id", ids)
+    .gt("depth", 0);
+
+  if (error) {
+    console.error(
+      "searchDriveFoldersForTask: failed to read ancestors",
+      error.message,
+    );
+  }
+
+  const ancestors = new Map<string, string[]>();
+
+  for (const row of data ?? []) {
+    const list = ancestors.get(row.descendant_id) ?? [];
+    list.push(row.ancestor_id);
+    ancestors.set(row.descendant_id, list);
+  }
+
+  return folders.map((row) => ({
+    id: row.id,
+    name: row.name,
+    parent_id: row.parent_id,
+    workspace_id: row.workspace_id,
+    workspace_name: row.workspace_name,
+    role: row.role,
+    ancestor_ids: ancestors.get(row.id) ?? [],
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -2269,7 +2544,7 @@ export async function getTaskDriveAttachments(
   const profile = await requireProfile();
   const context = await getDriveContext();
 
-  const [linkResult, taskResult] = await Promise.all([
+  const [linkResult, taskResult, folders] = await Promise.all([
     supabase
       .from("task_file_links")
       .select(
@@ -2282,6 +2557,7 @@ export async function getTaskDriveAttachments(
       .select("team_id, unit_id")
       .eq("id", taskId)
       .maybeSingle(),
+    getTaskFolderLinks(supabase, taskId),
   ]);
 
   if (linkResult.error) {
@@ -2382,8 +2658,39 @@ export async function getTaskDriveAttachments(
   let defaultFolderId: string | null = null;
   let defaultFolderRole: DriveRole | null = null;
   let defaultBreadcrumb: DriveBreadcrumb | null = null;
+  let defaultFolderWorkspace: {
+    id: string;
+    name: string;
+    kind: DriveWorkspaceKind;
+  } | null = null;
 
-  if (defaultWorkspace?.root_id) {
+  // Folder tertaut pertama yang dapat dikontribusikan menjadi tujuan unggah.
+  const linkedDefault = folders.find(
+    (folder) =>
+      folder.status === "tersedia" &&
+      folder.folder_id !== null &&
+      folder.workspace_id !== null &&
+      folder.workspace_name !== null &&
+      folder.workspace_kind !== null &&
+      canContributeDrive(folder.role),
+  );
+
+  if (linkedDefault) {
+    defaultFolderId = linkedDefault.folder_id;
+    defaultFolderRole = linkedDefault.role;
+    defaultFolderWorkspace = {
+      id: linkedDefault.workspace_id!,
+      name: linkedDefault.workspace_name!,
+      kind: linkedDefault.workspace_kind!,
+    };
+    defaultBreadcrumb = {
+      workspace: defaultFolderWorkspace,
+      items: [
+        ...(linkedDefault.breadcrumb ?? []),
+        { id: linkedDefault.folder_id!, name: linkedDefault.name },
+      ],
+    };
+  } else if (defaultWorkspace?.root_id) {
     defaultFolderId = defaultWorkspace.root_id;
     defaultFolderRole = defaultWorkspace.role;
 
@@ -2419,33 +2726,37 @@ export async function getTaskDriveAttachments(
         folderRow as FolderPathNode,
       );
 
+      defaultFolderWorkspace = {
+        id: defaultWorkspace.id,
+        name: defaultWorkspace.name,
+        kind: defaultWorkspace.kind,
+      };
       defaultBreadcrumb = {
-        workspace: {
-          id: defaultWorkspace.id,
-          name: defaultWorkspace.name,
-          kind: defaultWorkspace.kind,
-        },
+        workspace: defaultFolderWorkspace,
         items: path.map((node) => ({ id: node.id, name: node.name })),
       };
     }
   }
 
-  const canShare = canEditDrive(defaultWorkspace?.role);
+  const canShare = canEditDrive(linkedDefault?.role ?? defaultWorkspace?.role);
 
   const defaultFolder: DriveFolderOption | null =
-    defaultWorkspace && defaultFolderId && defaultFolderRole && defaultBreadcrumb
+    defaultFolderWorkspace &&
+    defaultFolderId &&
+    defaultFolderRole &&
+    defaultBreadcrumb
       ? {
           id: defaultFolderId,
           name:
             defaultBreadcrumb.items[defaultBreadcrumb.items.length - 1]?.name ??
-            defaultWorkspace.name,
+            defaultFolderWorkspace.name,
           parent_id:
             defaultBreadcrumb.items.length > 1
               ? defaultBreadcrumb.items[defaultBreadcrumb.items.length - 2]
                   ?.id ?? null
               : null,
-          workspace_id: defaultWorkspace.id,
-          workspace_name: defaultWorkspace.name,
+          workspace_id: defaultFolderWorkspace.id,
+          workspace_name: defaultFolderWorkspace.name,
           role: defaultFolderRole,
         }
       : null;
@@ -2546,8 +2857,9 @@ export async function getTaskDriveAttachments(
   return {
     items,
     legacy,
+    folders,
     canShare,
-    default_workspace_id: defaultWorkspace?.id ?? null,
+    default_workspace_id: defaultFolderWorkspace?.id ?? null,
     default_folder_id: defaultFolderId,
     default_folder: defaultFolder,
     default_breadcrumb: defaultBreadcrumb,

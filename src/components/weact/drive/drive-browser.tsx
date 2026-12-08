@@ -2,7 +2,7 @@
 
 import { useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
-import { FolderPlus, Upload } from "lucide-react";
+import { FolderPlus, Info, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DriveList } from "@/components/weact/drive/drive-list";
@@ -13,6 +13,7 @@ import {
   DriveSearchBar,
 } from "@/components/weact/drive/drive-header";
 import { DriveShareDialog } from "@/components/weact/drive/drive-share-dialog";
+import { DriveFolderInfoSheet } from "@/components/weact/drive/drive-info-sheet";
 import {
   CopyDriveFileDialog,
   CreateFolderDialog,
@@ -215,6 +216,7 @@ export function DriveFolderBrowser({
   title?: string;
 }) {  const [createOpen, setCreateOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [droppedFiles, setDroppedFiles] = useState<File[] | undefined>(
     undefined,
   );
@@ -284,6 +286,17 @@ export function DriveFolderBrowser({
         }
         workspace={page.breadcrumb.workspace}
         breadcrumbItems={page.breadcrumb.items}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setInfoOpen(true)}
+          >
+            <Info aria-hidden="true" />
+            Informasi
+          </Button>
+        }
         newMenu={
           canCreate || canUpload ? (
             <DriveNewMenu
@@ -355,6 +368,12 @@ export function DriveFolderBrowser({
           initialFiles={droppedFiles}
         />
       ) : null}
+
+      <DriveFolderInfoSheet
+        open={infoOpen}
+        onOpenChange={setInfoOpen}
+        folder={page.folder}
+      />
     </div>
   );
 }

@@ -151,3 +151,28 @@ test("activitySentence: pelaksana, tenggat, dan prioritas", () => {
     "mengubah prioritas dari Sedang ke Tinggi",
   );
 });
+
+test("activitySentence: tautan folder memakai nama folder", () => {
+  const copy = {
+    statusLabels: {},
+    priorityLabels: {},
+    formatDate: (value: string | null) => value ?? "-",
+  };
+
+  assert.equal(
+    activitySentence("folder_link", null, "Arsip Umum", copy),
+    "menautkan folder Arsip Umum",
+  );
+  assert.equal(
+    activitySentence("folder_link", null, null, copy),
+    "menautkan folder tanpa nama",
+  );
+  assert.equal(
+    activitySentence("folder_unlink", "Arsip Umum", null, copy),
+    "melepas tautan folder Arsip Umum",
+  );
+  assert.equal(
+    activitySentence("folder_unlink", null, null, copy),
+    "melepas tautan folder tanpa nama",
+  );
+});

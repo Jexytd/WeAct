@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS = [
   "file_access",
   "export",
   "integrity_check",
+  "access_request",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -37,6 +38,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   file_access: "Akses berkas",
   export: "Ekspor",
   integrity_check: "Cek integritas",
+  access_request: "Permintaan akses",
 };
 
 export const AUDIT_ACTION_TONES: Record<AuditAction, AuditBadgeTone> = {
@@ -50,6 +52,7 @@ export const AUDIT_ACTION_TONES: Record<AuditAction, AuditBadgeTone> = {
   file_access: "neutral",
   export: "neutral",
   integrity_check: "neutral",
+  access_request: "warning",
 };
 
 export const AUDIT_ENTITY_LABELS: Record<string, string> = {
@@ -62,6 +65,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   task_document: "Dokumen tugas",
   task_collaborator: "Kolaborator tugas",
   task_attachment: "Lampiran tugas",
+  task_folder_link: "Tautan folder tugas",
   project: "Proyek",
   project_member: "Anggota proyek",
   milestone: "Milestone",
@@ -83,6 +87,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   auth: "Sesi pengguna",
   audit_logs: "Jejak audit",
   backup: "Cadangan data",
+  drive_folder_access_request: "Permintaan akses folder",
 };
 
 export const AUDIT_ENTITY_GROUPS: { label: string; types: string[] }[] = [
@@ -97,6 +102,7 @@ export const AUDIT_ENTITY_GROUPS: { label: string; types: string[] }[] = [
       "task_document",
       "task_collaborator",
       "task_attachment",
+      "task_folder_link",
       "project",
       "project_member",
       "milestone",

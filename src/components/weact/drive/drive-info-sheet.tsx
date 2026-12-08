@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Clock3,
   Download,
   FileClock,
+  FolderOpen,
   History,
   Link2,
   Plus,
@@ -21,6 +23,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { loadDriveFolderLinkedTasks } from "@/app/(_authenticated)/drive/actions";
 import {
   DRIVE_KIND_LABELS,
   DRIVE_PRINCIPAL_LABELS,
@@ -28,7 +31,9 @@ import {
   driveFileKind,
   formatDriveSize,
   type DriveFileDetail,
+  type DriveFolderRow,
 } from "@/lib/drive";
+import type { DriveFolderLinkedTask } from "@/lib/drive.server";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { STATUS_LABELS, type TaskStatus } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -385,6 +390,125 @@ export function DriveInfoSheet({
             </p>
           </div>
         ) : null}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function DriveFolderInfoSheet({
+  open,
+  onOpenChange,
+  folder,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  folder: DriveFolderRow;
+}) {
+  const [taskState, setTaskState] = useState<{
+    folderId: string;
+    tasks: DriveFolderLinkedTask[];
+  } | null>(null);
+  const tasks =
+    open && taskState?.folderId === folder.id ? taskState.tasks : null;
+
+  useEffect(() => {
+    if (!open) return;
+
+    let cancelled = false;
+
+    loadDriveFolderLinkedTasks(folder.id)
+      .then((rows) => {
+        if (!cancelled) setTaskState({ folderId: folder.id, tasks: rows });
+      })
+      .catch(() => {
+        if (!cancelled) setTaskState({ folderId: folder.id, tasks: [] });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, folder.id]);
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+        <SheetHeader className="border-b border-border">
+          <SheetTitle className="flex items-center gap-2 pr-8">
+            <FolderOpen
+              className="size-5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="truncate">{folder.name}</span>
+          </SheetTitle>
+          <SheetDescription>
+            Folder · {folder.workspace_name}
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="px-4 pt-3 pb-6">
+          <dl className="divide-y divide-border/70">
+            <MetaRow label="Pemilik">
+              <span className="inline-flex items-center gap-1.5">
+                <UserRound
+                  className="size-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                {folder.owner_name}
+              </span>
+            </MetaRow>
+            <MetaRow label="Ruang kerja">{folder.workspace_name}</MetaRow>
+            <MetaRow label="Dibuat">
+              {formatDateTime(folder.created_at)}
+            </MetaRow>
+            <MetaRow label="Diubah">
+              {formatDateTime(folder.updated_at)}
+            </MetaRow>
+          </dl>
+
+          <section className="mt-4">
+            <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <Link2 className="size-3.5" aria-hidden="true" />
+              Dipakai di pekerjaan
+            </h3>
+
+            {tasks === null ? (
+              <div className="space-y-2" aria-hidden="true">
+                {[0, 1, 2].map((index) => (
+                  <div
+                    key={index}
+                    className="h-11 animate-pulse rounded-lg bg-muted"
+                  />
+                ))}
+              </div>
+            ) : tasks.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Folder ini belum dipakai di pekerjaan mana pun.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border rounded-lg border border-border">
+                {tasks.map((task) => (
+                  <li key={task.task_id}>
+                    <Link
+                      href={`/tugas/${task.task_id}`}
+                      className="flex items-center gap-2 px-3 py-2 hover:bg-muted"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium text-foreground">
+                          {task.task_title}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          {STATUS_LABELS[task.task_status as TaskStatus] ??
+                            task.task_status}{" "}
+                          · ditautkan {formatRelative(task.linked_at)}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </SheetContent>
     </Sheet>
   );

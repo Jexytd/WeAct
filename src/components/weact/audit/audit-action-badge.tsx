@@ -1,6 +1,7 @@
 import {
   Download,
   FileDown,
+  KeyRound,
   LogIn,
   LogOut,
   Pencil,
@@ -28,6 +29,7 @@ const ACTION_ICONS: Record<AuditAction, LucideIcon> = {
   file_access: FileDown,
   export: Download,
   integrity_check: ShieldCheck,
+  access_request: KeyRound,
 };
 
 const TONE_STYLES = {

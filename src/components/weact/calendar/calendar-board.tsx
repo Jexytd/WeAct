@@ -1,12 +1,21 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  FileLock2,
+  FileText,
+  FileX,
+  FolderLock,
+  FolderOpen,
+  FolderX,
   RotateCcw,
   Search,
+  Trash2,
 } from "lucide-react";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
@@ -46,6 +55,15 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/weact/status-badge";
 import { PriorityLabel } from "@/components/weact/priority-label";
+import { loadTaskAttachmentSummary } from "@/app/(_authenticated)/drive/actions";
+import {
+  driveFolderHref,
+  type DriveTaskFolderLink,
+} from "@/lib/drive";
+import type {
+  TaskAttachmentSummary,
+  TaskAttachmentSummaryFile,
+} from "@/lib/drive.server";
 
 const CalendarCanvas = dynamic(
   () => import("@/components/weact/calendar/calendar-canvas"),
@@ -78,6 +96,163 @@ function currentMonthTitle() {
   return format(new Date(), "MMMM yyyy", { locale: localeId });
 }
 
+type RelatedItem =
+  | { kind: "folder"; folder: DriveTaskFolderLink }
+  | { kind: "file"; file: TaskAttachmentSummaryFile };
+
+function relatedItemName(item: RelatedItem) {
+  return item.kind === "folder" ? item.folder.name : item.file.name;
+}
+
+function relatedItemStatus(item: RelatedItem) {
+  return item.kind === "folder" ? item.folder.status : item.file.status;
+}
+
+function relatedItemSubtitle(item: RelatedItem) {
+  const status = relatedItemStatus(item);
+
+  if (status === "tersedia") {
+    return item.kind === "folder"
+      ? `Folder · ${item.folder.document_count ?? 0} dokumen`
+      : "File";
+  }
+
+  if (status === "akses_diperlukan") return "Akses diperlukan";
+  if (status === "di_sampah") return "Di Tempat sampah";
+
+  return "Dihapus permanen";
+}
+
+function RelatedItemIcon({ item }: { item: RelatedItem }) {
+  const status = relatedItemStatus(item);
+  const className = "size-4 shrink-0 text-muted-foreground";
+
+  if (status === "tersedia") {
+    return item.kind === "folder" ? (
+      <FolderOpen className={className} aria-hidden="true" />
+    ) : (
+      <FileText className={className} aria-hidden="true" />
+    );
+  }
+
+  if (status === "akses_diperlukan") {
+    return item.kind === "folder" ? (
+      <FolderLock className={className} aria-hidden="true" />
+    ) : (
+      <FileLock2 className={className} aria-hidden="true" />
+    );
+  }
+
+  if (status === "di_sampah") {
+    return <Trash2 className={className} aria-hidden="true" />;
+  }
+
+  return item.kind === "folder" ? (
+    <FolderX className={className} aria-hidden="true" />
+  ) : (
+    <FileX className={className} aria-hidden="true" />
+  );
+}
+
+const RELATED_ITEMS_LIMIT = 3;
+
+function TaskRelatedItems({
+  taskId,
+  summary,
+  onOpenFolder,
+  onClose,
+}: {
+  taskId: string;
+  summary: TaskAttachmentSummary | null;
+  onOpenFolder: (folderId: string) => void;
+  onClose: () => void;
+}) {
+  if (summary === null) {
+    return (
+      <div className="mt-1.5 space-y-1.5" aria-hidden="true">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="h-10 animate-pulse rounded-md bg-muted" />
+        ))}
+      </div>
+    );
+  }
+
+  const items: RelatedItem[] = [
+    ...summary.folders.map(
+      (folder): RelatedItem => ({ kind: "folder", folder }),
+    ),
+    ...summary.files.map((file): RelatedItem => ({ kind: "file", file })),
+  ];
+
+  if (items.length === 0) {
+    return (
+      <p className="mt-1.5 rounded-md border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
+        Belum ada dokumen terkait
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <ul className="mt-1.5 space-y-1.5">
+        {items.slice(0, RELATED_ITEMS_LIMIT).map((item) => {
+          const status = relatedItemStatus(item);
+          const available = status === "tersedia";
+          const folderId =
+            item.kind === "folder" && available ? item.folder.folder_id : null;
+
+          return (
+            <li
+              key={
+                item.kind === "folder"
+                  ? `folder-${item.folder.link_id}`
+                  : `file-${item.file.link_id}`
+              }
+              className="flex items-center gap-2 rounded-md border border-border/70 px-2.5 py-2"
+            >
+              <RelatedItemIcon item={item} />
+              <span className="min-w-0 flex-1">
+                <span
+                  className={cn(
+                    "block truncate text-sm font-medium",
+                    available ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {relatedItemName(item)}
+                </span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  {relatedItemSubtitle(item)}
+                </span>
+              </span>
+              {folderId ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 shrink-0 px-2 text-xs"
+                  onClick={() => onOpenFolder(folderId)}
+                >
+                  Buka folder
+                </Button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+
+      {items.length > RELATED_ITEMS_LIMIT ? (
+        <Link
+          href={`/tugas/${taskId}`}
+          className="mt-1.5 inline-block text-xs font-medium text-primary hover:underline"
+          onClick={onClose}
+        >
+          Lihat semua di detail tugas
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
 type CalendarBoardProps = {
   tasks: CalendarTask[];
   units: CalendarUnit[];
@@ -102,6 +277,44 @@ export function CalendarBoard({
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedTask, setSelectedTask] = useState<CalendarTask | null>(null);
+  const [summaryState, setSummaryState] = useState<{
+    taskId: string;
+    data: TaskAttachmentSummary;
+  } | null>(null);
+  const selectedTaskId = selectedTask?.id ?? null;
+  const summary =
+    summaryState && summaryState.taskId === selectedTaskId
+      ? summaryState.data
+      : null;
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!selectedTaskId) return;
+
+    let cancelled = false;
+
+    loadTaskAttachmentSummary(selectedTaskId)
+      .then((data) => {
+        if (!cancelled) setSummaryState({ taskId: selectedTaskId, data });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSummaryState({
+            taskId: selectedTaskId,
+            data: { folders: [], files: [] },
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTaskId]);
+
+  function openFolder(folderId: string) {
+    setSelectedTask(null);
+    router.push(driveFolderHref(folderId));
+  }
 
   const unitFilter = useMemo(
     () => (unitId === "all" ? null : unitSubtreeIds(units, unitId)),
@@ -502,6 +715,18 @@ export function CalendarBoard({
                   <Progress
                     className="mt-1.5 h-1.5"
                     value={dialogTask.progress ?? 0}
+                  />
+                </div>
+
+                <div>
+                  <span className="text-xs text-muted-foreground">
+                    Dokumen dan Folder Terkait
+                  </span>
+                  <TaskRelatedItems
+                    taskId={dialogTask.id}
+                    summary={summary}
+                    onOpenFolder={openFolder}
+                    onClose={() => setSelectedTask(null)}
                   />
                 </div>
               </div>

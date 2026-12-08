@@ -23,10 +23,13 @@ import {
   isDrivePreviewable,
   isDriveTextPreview,
   prepareDriveUploadSchema,
+  requestTaskFolderAccessSchema,
   resolveDriveMime,
   shareDriveTargetSchema,
   splitDriveExtension,
+  taskFolderLinkSchema,
   uniqueDriveName,
+  unlinkTaskFolderSchema,
   validateDriveFile,
 } from "../src/lib/drive.ts";
 
@@ -369,4 +372,52 @@ test("navigasi Drive: href dan bagian aktif", () => {
 
 test("DRIVE_MIME_TYPES: seluruh entri unik dan resolusi ekstensi konsisten", () => {
   assert.equal(new Set(DRIVE_MIME_TYPES).size, DRIVE_MIME_TYPES.length);
+});
+
+test("skema tautan folder tugas: menerima uuid dan menolak id kosong", () => {
+  const taskId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+  const folderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+
+  assert.equal(
+    taskFolderLinkSchema.safeParse({ task_id: taskId, folder_id: folderId })
+      .success,
+    true,
+  );
+  assert.equal(
+    taskFolderLinkSchema.safeParse({ task_id: "bukan-uuid", folder_id: folderId })
+      .success,
+    false,
+  );
+  assert.equal(
+    taskFolderLinkSchema.safeParse({ task_id: taskId, folder_id: "" }).success,
+    false,
+  );
+});
+
+test("skema lepas dan minta akses folder", () => {
+  const taskId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
+  const folderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
+  const linkId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3";
+
+  assert.equal(unlinkTaskFolderSchema.safeParse({ link_id: linkId }).success, true);
+  assert.equal(
+    unlinkTaskFolderSchema.safeParse({ link_id: "x" }).success,
+    false,
+  );
+  assert.equal(
+    requestTaskFolderAccessSchema.safeParse({ folder_id: folderId }).success,
+    true,
+  );
+
+  const withTask = requestTaskFolderAccessSchema.safeParse({
+    folder_id: folderId,
+    task_id: taskId,
+  });
+  assert.equal(withTask.success, true);
+  if (withTask.success) assert.equal(withTask.data.task_id, taskId);
+
+  assert.equal(
+    requestTaskFolderAccessSchema.safeParse({ folder_id: null }).success,
+    false,
+  );
 });
