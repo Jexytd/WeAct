@@ -1,6 +1,6 @@
 # Deploy Produksi — Persetujuan, Disposisi, Audit Trail, dan Dashboard Pimpinan
 
-**Status:** dieksekusi 6 Desember 2026 pada produksi `ynntbymkaoyirukopkpx`; deploy lanjutan Peran & Akses + Struktur Organisasi dieksekusi 7 Desember 2026 (ringkasan di 0.9). Ringkasan hasil ada di bagian 0; rencana asli di bawah dipertahankan sebagai rujukan dan catatan penyimpangan.
+**Status:** dieksekusi 6 Desember 2026 pada produksi `ynntbymkaoyirukopkpx`; deploy lanjutan Peran & Akses + Struktur Organisasi dieksekusi 7 Desember 2026 (ringkasan di 0.9). **WeAct Drive belum dieksekusi**; persiapan deploy ada di 0.10. Ringkasan hasil ada di bagian 0; rencana asli di bawah dipertahankan sebagai rujukan dan catatan penyimpangan.
 **Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, `feature/audit-trail`, dan `feature/dashboard-pimpinan` — seluruhnya sudah digabung ke `main`.
 **Basis `main`:** `f841dff` saat rencana ditulis; deploy dijalankan dari `main` lokal setelah Dashboard Pimpinan digabung.
 **Tujuan:** menerapkan modul ke produksi tanpa kehilangan data, dengan urutan migrasi yang terkendali dan rollback yang tersedia.
@@ -120,6 +120,95 @@ Catatan:
 - Registrar surat belum otomatis dibuat; tetapkan eksplisit setelah anggota `UMUM` ada.
 - Smoke test dengan sesi login belum dijalankan pada deploy ini karena kredensial produksi tidak tersedia di mesin deploy; verifikasi terbatas pada build `Ready`, halaman tanpa login, dan query database.
 - Rehearsal penuh tidak dilakukan; penggantinya backup custom yang sudah lolos restore, `db push --dry-run` yang menampilkan tepat 6 migrasi, dan suite dev. Ini penyimpangan dari bagian 6 dengan risiko yang diterima.
+
+### 0.10 Persiapan deploy WeAct Drive (belum dieksekusi)
+
+Branch `feature/weact-drive` dibuat dari `main` `508ea95` dan sudah lengkap di dev, tetapi **belum digabung ke `main` dan belum didorong ke produksi**. Seluruh migrasi hanya diterapkan ke `jcwzzbhnnogniygqcapn`. Jangan menjalankan bagian ini tanpa keputusan deploy terpisah.
+
+| Item | Nilai |
+| --- | --- |
+| Migrasi | 12 berkas `20261214000000`–`20261214080000` (skema, storage, fix, tipe notifikasi, notifikasi+audit, akses audit, migrasi data, cron/hapus permanen, pencarian, peran efektif, default akses, tombstone lampiran tugas) |
+| Bucket baru | `drive` — privat, batas 20 MB; bucket lama `documents` tetap dipakai untuk versi hasil migrasi |
+| Cron | Route `/api/cron/purge-drive`, jadwal Vercel `30 19 * * *` (19.30 UTC = 02.30 WIB) |
+| Env baru | `CRON_SECRET` **wajib** di Vercel Production dan Development; tanpa nilai ini route cron mengembalikan 401 (bukan 503) |
+| Proxy | `/api/cron` (persis) dan `/api/cron/...` dikecualikan dari redirect login, bukan seluruh awalan `/api/cron`; route cron mengotorisasi dirinya dengan `Authorization: Bearer $CRON_SECRET` |
+| Produksi saat ini | 1 folder dokumen lama, 0 dokumen/versi/tautan, 0 objek Storage |
+| Dev pasca-migrasi | 15 workspace, 17 folder, 4 berkas, 7 versi, 1 tautan tugas, 20 izin; laporan sebelum=sesudah: `doc_folders` 2=2, `documents` 4=4, `document_versions` 7=7, `task_documents` 1=1, objek `storage_documents` 7=7, konflik 0 |
+
+#### 0.10.1 Urutan deploy
+
+1. **Backup produksi** mengikuti bagian 5–6, termasuk objek bucket `documents`. Produksi tidak punya PITR, jadi dump custom `public`+`auth`+`storage` wajib.
+2. **Verifikasi branch:** `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`; keempat suite SQL dev (`drive_rls.sql`, `drive_performance.sql`, `documents_rls.sql`, `notifications_rls.sql`) lulus.
+3. **Dry-run** dengan target eksplisit:
+   ```powershell
+   npx supabase db push --remote=ynntbymkaoyirukopkpx --dry-run --yes
+   ```
+   Harus menampilkan tepat 12 migrasi `20261214...` dan tidak ada migrasi lain. Semua versi lebih baru dari `20261213040000`, sehingga tidak perlu `--include-all`.
+4. **Terapkan migrasi** saat aplikasi produksi masih versi lama:
+   ```powershell
+   npx supabase db push --remote=ynntbymkaoyirukopkpx --yes
+   ```
+   Migrasi bersifat aditif: tabel `documents` lama tidak diubah, dan aplikasi lama tetap dapat membaca dokumennya.
+5. **Set `CRON_SECRET`** di Vercel Production (nilai acak minimal 32 karakter), lalu redeploy agar env terbaca. Variabel ini wajib: tanpa nilai ini cron purge mengembalikan 401.
+6. **Gabungkan dan deploy aplikasi** dari `main` setelah review. `/documents` menjadi redirect ke `/drive`; nav “Dokumen” berganti menjadi “WeAct Drive”.
+7. **Verifikasi pasca-deploy** (0.10.2) lalu jalankan smoke test 9.6.
+
+#### 0.10.2 Verifikasi pasca-migrasi
+
+```sql
+-- Tabel dan RLS
+select tablename, rowsecurity
+from pg_tables
+where schemaname = 'public' and tablename like 'drive_%'
+order by tablename;
+
+-- Bucket
+select id, public, file_size_limit
+from storage.buckets
+where id = 'drive';
+
+-- Tipe notifikasi baru
+select enumlabel
+from pg_enum e
+join pg_type t on t.oid = e.enumtypid
+where t.typname = 'notification_type'
+  and e.enumlabel like 'drive_%'
+order by e.enumsortorder;
+
+-- Trigger penting harus aktif (pernah tertinggal nonaktif di dev)
+select tgname, tgenabled
+from pg_trigger
+where tgname in ('drive_files_notify_permanent_delete', 'drive_folders_before_delete', 'audit_row_change');
+
+-- Workspace otomatis: jumlah = unit aktif + tim aktif + 1 Pimpinan
+select w.kind, count(*)
+from public.drive_workspaces w
+group by w.kind
+order by w.kind;
+
+-- Hanya service_role yang boleh memanggil purge
+select grantee, privilege_type
+from information_schema.routine_privileges
+where routine_schema = 'public' and routine_name = 'drive_purge_expired';
+```
+
+Cron diuji dari terminal:
+
+```powershell
+curl.exe -s -o - -w "`nHTTP %{http_code}`n" "https://we-act-steel.vercel.app/api/cron/purge-drive"
+# 401 tanpa token
+
+curl.exe -s -o - -w "`nHTTP %{http_code}`n" `
+  -H "Authorization: Bearer <CRON_SECRET>" `
+  "https://we-act-steel.vercel.app/api/cron/purge-drive"
+# 200 {"ok":true,...}
+```
+
+Catatan: `vercel.json` mengirim header `Authorization: Bearer $CRON_SECRET` otomatis untuk cron Vercel. Perbaikan proxy juga membuat `/api/cron/purge-documents` yang lama dapat diakses tanpa sesi login; route itu tetap mengotorisasi dirinya sendiri.
+
+#### 0.10.3 Rollback
+
+Promosikan deployment Vercel sebelumnya; tabel `drive_*` boleh tetap ada karena tidak mengubah tabel modul lama. Untuk menghentikan purge, hapus jadwal `/api/cron/purge-drive` dari `vercel.json` dan redeploy. Jangan hapus bucket `drive` atau baris versi yang masih direferensikan `drive_files`; objek `documents` yang dimigrasikan tetap diperlukan.
 
 ---
 
@@ -875,8 +964,28 @@ Lakukan pada `https://we-act-steel.vercel.app` setelah deploy masing-masing modu
 | Tugas | Buat, ubah status, komentar, lampiran, dan selesaikan tugas. |
 | Proyek | Papan Kanban menerima realtime; Gantt menampilkan milestone; anggota proyek benar. |
 | Dokumen | Unggah versi baru, unduh, dan riwayat versi. |
+| WeAct Drive | Buka `/drive`, unggah berkas, bagikan, pindahkan, dan buka pratinjau; `/documents` mengarah ke `/drive`. |
 | Notifikasi | Badge unread, buka notifikasi, dan preferensi notifikasi tersimpan. |
 | Pengguna/Organisasi | Daftar pengguna, peran, unit, dan posisi tampil tanpa error. |
+
+### 9.6 WeAct Drive
+
+| # | Langkah | Hasil yang diharapkan |
+| --- | --- | --- |
+| 1 | Login staf anggota tim, buka `/drive` | “Drive saya” menampilkan ruang tim/unit yang dikelola; nav Drive saya, Dibagikan dengan saya, Terbaru, Berbintang, Ruang kerja, dan Tempat sampah tampil; di mobile nav menjadi Sheet. |
+| 2 | Buka ruang tim, unggah PDF/gambar/teks lewat tombol Baru dan seret berkas | Berkas tampil di daftar default; nama, pemilik, waktu diubah, dan ukuran benar; unggahan selesai tanpa error. |
+| 3 | Buka berkas PDF/gambar/teks | Pratinjau tampil di `/drive/file/[id]`; teks dibatasi 200 baris; Sheet Informasi memuat Detail, Versi, Akses, dan Audit. |
+| 4 | Bagikan folder ke anggota lain sebagai viewer/editor, lalu buka sebagai penerima | Folder muncul di “Dibagikan dengan saya”; peran sesuai; “Batasi akses” dan “Kembalikan pewarisan” bekerja. |
+| 5 | Pindahkan folder ke dalam dirinya/keturunannya | Pesan “Folder tidak dapat dipindahkan ke dalam subfoldernya sendiri.”; data tidak berubah. |
+| 6 | Pindahkan berkas lintas ruang kerja sebagai owner/editor, lalu coba sebagai contributor | Owner/editor berhasil; contributor ditolak. |
+| 7 | Unggah berkas dengan nama yang sama | Dialog konflik menawarkan ganti otomatis, versi baru, atau batal; setiap pilihan berperilaku sesuai label. |
+| 8 | Salin berkas ke folder lain | Salinan baru muncul; objek storage tersalin; berkas asal tidak berubah. |
+| 9 | Hapus folder berisi berkas, buka Tempat sampah, pulihkan ke asal dan ke folder alternatif | Seluruh isi terhapus lunak; pemulihan mengembalikan isi ke lokasi yang dipilih; folder akar tidak dapat dihapus. |
+| 10 | Hapus permanen sebagai owner | Konfirmasi menampilkan jumlah tugas terkait; hanya owner dapat melanjutkan; notifikasi hapus permanen terkirim. |
+| 11 | Cari nama berkas dari dalam folder dan dari seluruh Drive | Hasil sesuai cakupan; breadcrumb menunjukkan lokasi; berkas tanpa akses tidak muncul. |
+| 12 | Lampirkan berkas Drive ke tugas lewat “Unggah dari perangkat” dan “Pilih dari Drive” | Berkas tertaut; “Dipakai di N tugas” tampil; versi terkunci atau versi terbaru sesuai pilihan; viewer tugas hanya melihat berkas yang dibagikan. |
+| 13 | Buka `/documents` dan `/documents?lihat=sampah` | Redirect ke `/drive` dan `/drive/trash`; halaman Dokumen lama tidak lagi dirender. |
+| 14 | Ukur pada 1280×832 dan 393×764 | Tidak ada overflow horizontal; Sheet mobile dapat ditutup; target sentuh ≥44 px; kontras teks memenuhi WCAG AA. |
 
 ---
 
@@ -940,6 +1049,7 @@ Gunakan hanya bila data atau skema benar-benar rusak.
 | Persetujuan | Promosikan deployment sebelumnya. Tabel `approval_*` boleh tetap ada; tidak mengganggu modul lain. |
 | Disposisi | Promosikan deployment sebelumnya. Tabel surat/disposisi boleh tetap ada. Hentikan cron `disposition-reminders` bila ingin menghentikan pengingat: `select cron.unschedule('disposition-reminders');`. |
 | Audit Trail | Promosikan deployment sebelumnya. Jangan hapus tabel audit; simpan sebagai bukti. |
+| WeAct Drive | Promosikan deployment sebelumnya; tabel `drive_*` boleh tetap ada. Hentikan cron dengan menghapus jadwal `/api/cron/purge-drive` dari `vercel.json` lalu redeploy. Jangan hapus bucket `drive` atau objek `documents` yang masih direferensikan `drive_file_versions`. |
 
 ---
 
@@ -949,7 +1059,11 @@ Konflik yang diperkirakan saat menggabungkan branch:
 
 | Berkas | Penyelesaian |
 | --- | --- |
-| `src/components/weact/app-shell.tsx` | Pertahankan kedua item navigasi, urutan: Proyek → Persetujuan → Disposisi → Dokumen. Badge unread masing-masing modul tetap dihitung. Setelah audit digabung, item **Audit** hanya tampil untuk admin atau auditor. |
+| `src/components/weact/app-shell.tsx` | Pertahankan kedua item navigasi, urutan: Proyek → Persetujuan → Disposisi → WeAct Drive. Badge unread masing-masing modul tetap dihitung. Setelah audit digabung, item **Audit** hanya tampil untuk admin atau auditor. Item “Dokumen” lama diganti “WeAct Drive” dengan ikon `FileText` dan `href="/drive"`. |
+| `src/app/(_authenticated)/documents/*` | Ganti isi dengan redirect: `/documents` → `/drive`, `/documents?lihat=sampah` → `/drive/trash`, `/documents/[folderId]` → `/drive/folder/[folderId]`, dan `?doc=` → `/drive/file/[id]`. Jangan pertahankan implementasi lama. |
+| `src/components/weact/tasks/task-documents.tsx` | Dihapus; digantikan `task-drive-attachments.tsx`. Pastikan `tugas/[id]/page.tsx` hanya merender komponen baru. |
+| `src/lib/audit.ts`, `src/lib/approvals.ts` | Tautan `document` → `/drive/file/{id}`, `doc_folder` → `/drive/folder/{id}`, `document_version` → `/drive/file/{file_id}`; subjek persetujuan `document` juga diarahkan ke `/drive/file/{id}`. |
+| `src/proxy.ts` | Tambahkan `/api/cron` ke `PUBLIC_PATHS`; route cron mengotorisasi dengan `CRON_SECRET`, bukan sesi pengguna. Tanpa ini Vercel Cron menerima 307 ke `/masuk`. |
 | `src/app/(_authenticated)/layout.tsx` | Gabungkan perhitungan `pendingApprovals`, `unreadDispositions`, dan `is_auditor`. |
 | `src/lib/notifications.ts`, `src/lib/notifications.server.ts` | Satukan tipe, label, deskripsi, dan href dari kedua modul. |
 | `src/lib/database.types.ts` | Jangan selesaikan konflik manual. Setelah semua migrasi dev diterapkan, regenerasi dari dev (lihat README), lalu periksa diff. Tipe hasil regenerasi sudah mencakup audit, persetujuan, dan disposisi. |
@@ -1018,3 +1132,16 @@ Kotak yang tidak dicentang menunggu data kantor, verifikasi UI lanjutan, atau pe
 - [ ] Setelah migrasi: 4 unit, 10 tim, 7 jabatan, 0 keanggotaan; `profiles` dan `auth.users` tetap 1.
 - [ ] Smoke `/organisasi`, `/pengguna`, `/pimpinan`, dan modul lama lulus di rehearsal.
 - [ ] `20261212000000_access_roles` diterapkan sebelum lima migrasi `20261213...`.
+
+### Deploy berikutnya — WeAct Drive (`feature/weact-drive`)
+
+- [ ] Backup custom `public`+`auth`+`storage`, termasuk objek bucket `documents`, dibuat dan diverifikasi.
+- [ ] `npm test` (132/132), `npm run typecheck` (tanpa error), `npm run lint` (0 error), dan `npm run build` lulus di branch.
+- [ ] Empat suite SQL dev lulus: `drive_rls.sql`, `drive_performance.sql`, `documents_rls.sql`, `notifications_rls.sql`.
+- [ ] `db push --dry-run` produksi menampilkan tepat 12 migrasi `20261214000000`–`20261214080000`, tanpa `--include-all`.
+- [ ] Migrasi diterapkan; laporan sebelum=sesudah produksi dicatat (folder, dokumen, versi, tautan tugas, objek Storage).
+- [ ] `CRON_SECRET` Production diatur; `/api/cron/purge-drive` mengembalikan 401 tanpa token dan 200 dengan token.
+- [ ] Merge ke `main` dan deploy Vercel `Ready`; `/documents` redirect ke `/drive`.
+- [ ] Smoke test 9.6 lulus pada 1280×832 dan 393×764.
+- [ ] Audit `file_access` tercatat untuk unduh dan pratinjau berkas Drive.
+- [ ] Backup pasca-deploy dibuat.
