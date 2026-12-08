@@ -641,6 +641,7 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
               taskId={task.id}
               initial={driveAttachments}
               canManage={access.canEditFields}
+              canEditTask={access.canUpdateStatus}
             />
           ) : (
             <section className="rounded-lg border border-border bg-card px-4 py-5 text-center text-sm text-muted-foreground">

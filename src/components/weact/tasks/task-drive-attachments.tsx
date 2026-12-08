@@ -196,13 +196,13 @@ function FolderStatusIcon({
 
 function TaskFolderLinkCard({
   item,
-  canManage,
+  canEditTask,
   busy,
   onRequestAccess,
   onUnlink,
 }: {
   item: DriveTaskFolderLink;
-  canManage: boolean;
+  canEditTask: boolean;
   busy: boolean;
   onRequestAccess: (item: DriveTaskFolderLink) => void;
   onUnlink: (item: DriveTaskFolderLink) => void;
@@ -320,7 +320,7 @@ function TaskFolderLinkCard({
         </div>
       </div>
 
-      {canManage ? (
+      {canEditTask ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -365,10 +365,12 @@ export function TaskDriveAttachments({
   taskId,
   initial,
   canManage,
+  canEditTask,
 }: {
   taskId: string;
   initial: TaskDriveAttachmentData;
   canManage: boolean;
+  canEditTask: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<DriveTaskAttachment[]>(initial.items);
@@ -644,7 +646,7 @@ export function TaskDriveAttachments({
                     <TaskFolderLinkCard
                       key={folder.link_id}
                       item={folder}
-                      canManage={canManage}
+                      canEditTask={canEditTask}
                       busy={busyFolderId === folder.link_id}
                       onRequestAccess={(entry) => void requestFolderAccess(entry)}
                       onUnlink={(entry) => setUnlinkFolderTarget(entry)}
