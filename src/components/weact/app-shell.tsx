@@ -77,7 +77,7 @@ function navItems(role: AppRole, isAuditor: boolean): NavItem[] {
     { href: "/projects", label: "Proyek", icon: FolderKanban },
     { href: "/approvals", label: "Persetujuan", icon: ClipboardCheck },
     { href: "/dispositions", label: "Disposisi", icon: Inbox },
-    { href: "/documents", label: "Dokumen", icon: FileText },
+    { href: "/drive", label: "WeAct Drive", icon: FileText },
     { href: "/organisasi", label: "Organisasi", icon: Network },
   ];
 
