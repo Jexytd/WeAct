@@ -22,7 +22,8 @@ import type {
 } from "@/lib/task-comments";
 import { createClient } from "@/lib/supabase/server";
 import { loadDispositionTaskOrigin } from "@/lib/dispositions.server";
-import { getLinkedDocuments } from "@/lib/documents.server";
+import { getTaskDriveAttachments } from "@/lib/drive.server";
+import type { TaskDriveAttachmentData } from "@/lib/drive";
 import { safeProjectReturnPath } from "@/lib/projects";
 import { loadTaskProjectOptions } from "@/lib/projects.server";
 import { getTaskAccess, type TaskEditSource, type TaskPersonOption, type TaskTeamOption } from "@/lib/task";
@@ -35,7 +36,7 @@ import { PriorityLabel } from "@/components/weact/priority-label";
 import { TaskCollaborators } from "@/components/weact/tasks/task-collaborators";
 import { TaskDetailActions } from "@/components/weact/tasks/task-detail-actions";
 import { TaskDiscussion } from "@/components/weact/tasks/task-discussion";
-import { TaskDocuments } from "@/components/weact/tasks/task-documents";
+import { TaskDriveAttachments } from "@/components/weact/tasks/task-drive-attachments";
 import { TaskStatusPanel } from "@/components/weact/tasks/task-status-panel";
 import { TaskSubtasks } from "@/components/weact/tasks/task-subtasks";
 import { ChangeHistory } from "@/components/weact/audit/change-history";
@@ -290,11 +291,11 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     ledTeamMemberIds.add(row.user_id);
   }
 
-  const [commentsOutcome, mentionsOutcome, documentsOutcome] =
+  const [commentsOutcome, mentionsOutcome, attachmentsOutcome] =
     await Promise.allSettled([
       fetchTaskComments(supabase, task.id),
       fetchMentionCandidates(supabase, task.id),
-      getLinkedDocuments(supabase, task.id),
+      getTaskDriveAttachments(supabase, task.id),
     ]);
 
   let initialComments: TaskCommentItem[] | null = null;
@@ -325,16 +326,16 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
     );
   }
 
-  let linkedDocuments: Awaited<ReturnType<typeof getLinkedDocuments>> = [];
+  let driveAttachments: TaskDriveAttachmentData | null = null;
 
-  if (documentsOutcome.status === "fulfilled") {
-    linkedDocuments = documentsOutcome.value;
+  if (attachmentsOutcome.status === "fulfilled") {
+    driveAttachments = attachmentsOutcome.value;
   } else {
     console.error(
-      "TaskDetailPage: failed to load linked documents",
-      documentsOutcome.reason instanceof Error
-        ? documentsOutcome.reason.message
-        : documentsOutcome.reason,
+      "TaskDetailPage: failed to load drive attachments",
+      attachmentsOutcome.reason instanceof Error
+        ? attachmentsOutcome.reason.message
+        : attachmentsOutcome.reason,
     );
   }
 
@@ -635,11 +636,18 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
             </dl>
           </section>
 
-          <TaskDocuments
-            taskId={task.id}
-            initialDocuments={linkedDocuments}
-            canManage={access.canEditFields}
-          />
+          {driveAttachments ? (
+            <TaskDriveAttachments
+              taskId={task.id}
+              initial={driveAttachments}
+              canManage={access.canEditFields}
+            />
+          ) : (
+            <section className="rounded-lg border border-border bg-card px-4 py-5 text-center text-sm text-muted-foreground">
+              Lampiran belum dapat dimuat. Muat ulang halaman untuk mencoba
+              lagi.
+            </section>
+          )}
 
           <TaskCollaborators
             taskId={task.id}
