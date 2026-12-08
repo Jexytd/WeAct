@@ -722,7 +722,51 @@ values (
 select set_config(
   'request.jwt.claims',
   jsonb_build_object(
+    'sub', (select id from test_ids where key = 'leader_a'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+
+insert into public.task_folder_links (task_id, folder_id, linked_by)
+values (
+  (select id from test_ids where key = 'task_a'),
+  (select id from test_ids where key = 'folder_second'),
+  (select id from test_ids where key = 'leader_a')
+);
+
+-- staff_b dapat mengubah tugas (kolaborator) tetapi tidak memiliki akses ke
+-- folder_second. Lepas tautan tidak lagi membutuhkan akses folder.
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
     'sub', (select id from test_ids where key = 'staff_b'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+
+do $$
+declare
+  v_deleted integer;
+begin
+  delete from public.task_folder_links
+  where task_id = (select id from test_ids where key = 'task_a')
+    and folder_id = (select id from test_ids where key = 'folder_second');
+
+  get diagnostics v_deleted = row_count;
+
+  if v_deleted <> 1 then
+    raise exception 'Pengguna yang dapat mengubah tugas harus dapat melepas tautan: %',
+      v_deleted;
+  end if;
+end $$;
+
+-- staff_a2 hanya dapat melihat tugas; RLS harus menolak lepas tautan.
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'staff_a2'),
     'role', 'authenticated'
   )::text,
   true
@@ -739,7 +783,7 @@ begin
   get diagnostics v_deleted = row_count;
 
   if v_deleted <> 0 then
-    raise exception 'Pengguna tanpa akses folder seharusnya tidak dapat melepas tautan.';
+    raise exception 'Pengguna yang hanya dapat melihat tugas seharusnya ditolak.';
   end if;
 end $$;
 
@@ -1202,6 +1246,243 @@ begin
 
   if v_count <> 1 then
     raise exception 'Audit permintaan akses folder tidak tercatat: %', v_count;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Permintaan akses: semua pimpinan/admin aktif, tanpa fallback pembuat folder
+-- ---------------------------------------------------------------------------
+
+insert into test_ids (key, id) values
+  ('pos_unit_plt', 'e0000000-0000-4000-8000-0000000000c4'),
+  ('admin_a', 'e0000000-0000-4000-8000-000000000006'),
+  ('admin_b', 'e0000000-0000-4000-8000-000000000007'),
+  ('plt_a', 'e0000000-0000-4000-8000-000000000008'),
+  ('folder_admin_only', 'e2000000-0000-4000-8000-000000000007'),
+  ('folder_plt', 'e2000000-0000-4000-8000-000000000008');
+
+insert into public.drive_folders (
+  id, workspace_id, parent_id, name, created_by, inherits_permissions
+)
+values
+  (
+    (select id from test_ids where key = 'folder_admin_only'),
+    (select id from test_ids where key = 'workspace_a'),
+    (select id from test_ids where key = 'root_a'),
+    'Folder Admin',
+    (select id from test_ids where key = 'leader_a'),
+    false
+  ),
+  (
+    (select id from test_ids where key = 'folder_plt'),
+    (select id from test_ids where key = 'workspace_a'),
+    (select id from test_ids where key = 'root_a'),
+    'Folder Plt',
+    (select id from test_ids where key = 'leader_a'),
+    false
+  );
+
+-- Dua admin tambahan memastikan resolusi penerima benar-benar jamak.
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password,
+  email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+  created_at, updated_at
+)
+values
+  (
+    '00000000-0000-0000-0000-000000000000',
+    (select id from test_ids where key = 'admin_a'),
+    'authenticated', 'authenticated', 'admin.a.tfl@weact.test', '',
+    now(),
+    jsonb_build_object(
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'kepala_kantor'
+    ),
+    jsonb_build_object('full_name', 'Admin TFL A'),
+    now(), now()
+  ),
+  (
+    '00000000-0000-0000-0000-000000000000',
+    (select id from test_ids where key = 'admin_b'),
+    'authenticated', 'authenticated', 'admin.b.tfl@weact.test', '',
+    now(),
+    jsonb_build_object(
+      'provider', 'email',
+      'providers', jsonb_build_array('email'),
+      'weact_role', 'kepala_kantor'
+    ),
+    jsonb_build_object('full_name', 'Admin TFL B'),
+    now(), now()
+  );
+
+-- Pimpinan unit periode lama berakhir: fallback ke seluruh admin aplikasi.
+update public.org_memberships
+set
+  start_date = current_date - 2,
+  end_date = current_date - 1
+where user_id = (select id from test_ids where key = 'leader_a')
+  and unit_id = (select id from test_ids where key = 'unit_a');
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'staff_a2'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+
+do $$
+begin
+  perform public.drive_request_folder_access(
+    (select id from test_ids where key = 'folder_admin_only'),
+    (select id from test_ids where key = 'task_a')
+  );
+end $$;
+
+reset role;
+
+do $$
+declare
+  v_expected integer;
+  v_received integer;
+begin
+  select count(*) into v_expected
+  from public.profiles p
+  where p.role = 'kepala_kantor'
+    and p.is_active;
+
+  if v_expected < 2 then
+    raise exception 'Fallback admin butuh minimal dua admin aktif: %', v_expected;
+  end if;
+
+  select count(*) into v_received
+  from public.notifications n
+  where n.type = 'drive_access_requested'
+    and n.drive_folder_id =
+      (select id from test_ids where key = 'folder_admin_only')
+    and n.user_id in (
+      select p.id from public.profiles p
+      where p.role = 'kepala_kantor' and p.is_active
+    );
+
+  if v_received <> v_expected then
+    raise exception 'Semua admin aktif harus menerima notifikasi: % dari %',
+      v_received, v_expected;
+  end if;
+
+  -- Pembuat folder tidak lagi menjadi penerima cadangan.
+  if exists (
+    select 1 from public.notifications n
+    where n.type = 'drive_access_requested'
+      and n.drive_folder_id =
+        (select id from test_ids where key = 'folder_admin_only')
+      and n.user_id = (select id from test_ids where key = 'leader_a')
+  ) then
+    raise exception 'Pembuat folder seharusnya tidak menerima notifikasi.';
+  end if;
+end $$;
+
+-- Plt. dengan periode aktif menjadi pemilik: admin tidak lagi menerima.
+insert into public.positions (
+  id, code, title, unit_id, scope, is_leader, is_acting
+)
+values (
+  (select id from test_ids where key = 'pos_unit_plt'),
+  'TEST-TFL-UNIT-PLT',
+  'Plt. Pemimpin Unit Tautan A',
+  (select id from test_ids where key = 'unit_a'),
+  'unit',
+  true,
+  true
+);
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password,
+  email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+  created_at, updated_at
+)
+values (
+  '00000000-0000-0000-0000-000000000000',
+  (select id from test_ids where key = 'plt_a'),
+  'authenticated', 'authenticated', 'plt.tfl@weact.test', '',
+  now(),
+  jsonb_build_object(
+    'provider', 'email',
+    'providers', jsonb_build_array('email'),
+    'weact_role', 'kepala_bagian',
+    'weact_unit_id', (select id from test_ids where key = 'unit_a')
+  ),
+  jsonb_build_object('full_name', 'Plt. Pemimpin TFL A'),
+  now(), now()
+);
+
+insert into public.org_memberships (
+  user_id, unit_id, team_id, position_id, is_primary, start_date, end_date
+)
+values (
+  (select id from test_ids where key = 'plt_a'),
+  (select id from test_ids where key = 'unit_a'),
+  null,
+  (select id from test_ids where key = 'pos_unit_plt'),
+  false,
+  current_date - 1,
+  current_date + 365
+);
+
+select set_config(
+  'request.jwt.claims',
+  jsonb_build_object(
+    'sub', (select id from test_ids where key = 'staff_b'),
+    'role', 'authenticated'
+  )::text,
+  true
+);
+set local role authenticated;
+
+do $$
+begin
+  perform public.drive_request_folder_access(
+    (select id from test_ids where key = 'folder_plt'),
+    (select id from test_ids where key = 'task_a')
+  );
+end $$;
+
+reset role;
+
+do $$
+begin
+  if not exists (
+    select 1 from public.notifications n
+    where n.type = 'drive_access_requested'
+      and n.drive_folder_id = (select id from test_ids where key = 'folder_plt')
+      and n.user_id = (select id from test_ids where key = 'plt_a')
+      and n.task_id = (select id from test_ids where key = 'task_a')
+  ) then
+    raise exception 'Plt. aktif harus menerima notifikasi permintaan akses.';
+  end if;
+
+  if exists (
+    select 1 from public.notifications n
+    where n.type = 'drive_access_requested'
+      and n.drive_folder_id = (select id from test_ids where key = 'folder_plt')
+      and n.user_id in (
+        select p.id from public.profiles p
+        where p.role = 'kepala_kantor' and p.is_active
+      )
+  ) then
+    raise exception 'Admin tidak boleh menerima notifikasi saat Plt. aktif.';
+  end if;
+
+  if exists (
+    select 1 from public.notifications n
+    where n.type = 'drive_access_requested'
+      and n.drive_folder_id = (select id from test_ids where key = 'folder_plt')
+      and n.user_id = (select id from test_ids where key = 'leader_a')
+  ) then
+    raise exception 'Pemimpin kedaluwarsa tidak boleh menerima notifikasi.';
   end if;
 end $$;
 
