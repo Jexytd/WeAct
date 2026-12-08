@@ -18,6 +18,9 @@ export const NOTIFICATION_TYPES = [
   "letter_completed",
   "disposition_due",
   "disposition_overdue",
+  "drive_access_granted",
+  "drive_access_requested",
+  "drive_file_permanently_deleted",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -73,6 +76,9 @@ export const NOTIFICATION_LABELS: Record<NotificationType, string> = {
   letter_completed: "Surat selesai",
   disposition_due: "Disposisi jatuh tempo",
   disposition_overdue: "Disposisi lewat tenggat",
+  drive_access_granted: "Akses Drive diberikan",
+  drive_access_requested: "Permintaan akses Drive",
+  drive_file_permanently_deleted: "Berkas Drive dihapus permanen",
 };
 
 export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
@@ -95,6 +101,12 @@ export const NOTIFICATION_DESCRIPTIONS: Record<NotificationType, string> = {
   letter_completed: "Saat seluruh disposisi sebuah surat selesai.",
   disposition_due: "Pengingat sehari sebelum batas waktu disposisi.",
   disposition_overdue: "Pengingat setelah batas waktu disposisi terlewat.",
+  drive_access_granted:
+    "Saat seseorang membagikan berkas atau folder Drive kepada Anda.",
+  drive_access_requested:
+    "Saat seseorang meminta akses ke berkas atau folder Drive Anda.",
+  drive_file_permanently_deleted:
+    "Saat berkas Drive yang tertaut ke tugas dihapus permanen.",
 };
 
 const DEADLINE_TYPES = new Set<NotificationType>([

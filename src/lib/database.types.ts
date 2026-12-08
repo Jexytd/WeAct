@@ -906,6 +906,519 @@ export type Database = {
           },
         ]
       }
+      drive_file_versions: {
+        Row: {
+          created_at: string
+          file_id: string
+          file_name: string
+          id: string
+          mime_type: string
+          note: string | null
+          size: number
+          storage_bucket: string
+          storage_path: string
+          uploaded_by: string
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_id: string
+          file_name: string
+          id?: string
+          mime_type: string
+          note?: string | null
+          size: number
+          storage_bucket?: string
+          storage_path: string
+          uploaded_by: string
+          version_number: number
+        }
+        Update: {
+          created_at?: string
+          file_id?: string
+          file_name?: string
+          id?: string
+          mime_type?: string
+          note?: string | null
+          size?: number
+          storage_bucket?: string
+          storage_path?: string
+          uploaded_by?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_file_versions_file_id_fkey"
+            columns: ["file_id"]
+            isOneToOne: false
+            referencedRelation: "drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_file_versions_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_files: {
+        Row: {
+          created_at: string
+          current_version_id: string | null
+          deleted_at: string | null
+          deleted_batch_id: string | null
+          deleted_by: string | null
+          description: string | null
+          folder_id: string
+          id: string
+          name: string
+          owner_id: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_version_id?: string | null
+          deleted_at?: string | null
+          deleted_batch_id?: string | null
+          deleted_by?: string | null
+          description?: string | null
+          folder_id: string
+          id?: string
+          name: string
+          owner_id: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          current_version_id?: string | null
+          deleted_at?: string | null
+          deleted_batch_id?: string | null
+          deleted_by?: string | null
+          description?: string | null
+          folder_id?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_files_current_version_fkey"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "drive_file_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_files_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_files_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_files_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_files_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "drive_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_folder_closure: {
+        Row: {
+          ancestor_id: string
+          depth: number
+          descendant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ancestor_id: string
+          depth: number
+          descendant_id: string
+        }
+        Update: {
+          ancestor_id?: string
+          depth?: number
+          descendant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_folder_closure_ancestor_id_fkey"
+            columns: ["ancestor_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_folder_closure_descendant_id_fkey"
+            columns: ["descendant_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_folders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_batch_id: string | null
+          deleted_by: string | null
+          id: string
+          inherits_permissions: boolean
+          name: string
+          parent_id: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_batch_id?: string | null
+          deleted_by?: string | null
+          id?: string
+          inherits_permissions?: boolean
+          name: string
+          parent_id?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_batch_id?: string | null
+          deleted_by?: string | null
+          id?: string
+          inherits_permissions?: boolean
+          name?: string
+          parent_id?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_folders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_folders_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_folders_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_folders_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "drive_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_migration_conflicts: {
+        Row: {
+          created_at: string
+          folder_id: string | null
+          id: number
+          new_name: string
+          original_name: string
+          source: string
+          source_id: string
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          folder_id?: string | null
+          id?: never
+          new_name: string
+          original_name: string
+          source: string
+          source_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          folder_id?: string | null
+          id?: never
+          new_name?: string
+          original_name?: string
+          source?: string
+          source_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_migration_conflicts_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_migration_conflicts_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "drive_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_migration_runs: {
+        Row: {
+          conflicts: number
+          id: number
+          report: NonNullable<Json>
+          run_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          conflicts?: number
+          id?: never
+          report: NonNullable<Json>
+          run_at?: string
+        }
+        Update: {
+          conflicts?: number
+          id?: never
+          report?: NonNullable<Json>
+          run_at?: string
+        }
+        Relationships: []
+      }
+      drive_permissions: {
+        Row: {
+          created_at: string
+          file_id: string | null
+          folder_id: string | null
+          granted_by: string | null
+          id: string
+          principal_id: string | null
+          principal_type: Database["public"]["Enums"]["drive_principal_type"]
+          role: Database["public"]["Enums"]["drive_role"]
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_id?: string | null
+          folder_id?: string | null
+          granted_by?: string | null
+          id?: string
+          principal_id?: string | null
+          principal_type: Database["public"]["Enums"]["drive_principal_type"]
+          role: Database["public"]["Enums"]["drive_role"]
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          file_id?: string | null
+          folder_id?: string | null
+          granted_by?: string | null
+          id?: string
+          principal_id?: string | null
+          principal_type?: Database["public"]["Enums"]["drive_principal_type"]
+          role?: Database["public"]["Enums"]["drive_role"]
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_permissions_file_id_fkey"
+            columns: ["file_id"]
+            isOneToOne: false
+            referencedRelation: "drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_permissions_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_permissions_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_permissions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "drive_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_recent: {
+        Row: {
+          file_id: string
+          opened_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          file_id: string
+          opened_at?: string
+          user_id: string
+        }
+        Update: {
+          file_id?: string
+          opened_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_recent_file_id_fkey"
+            columns: ["file_id"]
+            isOneToOne: false
+            referencedRelation: "drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_recent_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_stars: {
+        Row: {
+          created_at: string
+          file_id: string | null
+          folder_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_id?: string | null
+          folder_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          file_id?: string | null
+          folder_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_stars_file_id_fkey"
+            columns: ["file_id"]
+            isOneToOne: false
+            referencedRelation: "drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_stars_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_stars_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      drive_workspaces: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          kind: Database["public"]["Enums"]["drive_workspace_kind"]
+          name: string
+          team_id: string | null
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind: Database["public"]["Enums"]["drive_workspace_kind"]
+          name: string
+          team_id?: string | null
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind?: Database["public"]["Enums"]["drive_workspace_kind"]
+          name?: string
+          team_id?: string | null
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_workspaces_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "drive_workspaces_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       incoming_letter_contents: {
         Row: {
           letter_id: string
@@ -1213,6 +1726,8 @@ export type Database = {
           comment_id: string | null
           created_at: string
           disposition_id: string | null
+          drive_file_id: string | null
+          drive_folder_id: string | null
           id: string
           letter_id: string | null
           milestone_id: string | null
@@ -1232,6 +1747,8 @@ export type Database = {
           comment_id?: string | null
           created_at?: string
           disposition_id?: string | null
+          drive_file_id?: string | null
+          drive_folder_id?: string | null
           id?: string
           letter_id?: string | null
           milestone_id?: string | null
@@ -1250,6 +1767,8 @@ export type Database = {
           comment_id?: string | null
           created_at?: string
           disposition_id?: string | null
+          drive_file_id?: string | null
+          drive_folder_id?: string | null
           id?: string
           letter_id?: string | null
           milestone_id?: string | null
@@ -1294,6 +1813,20 @@ export type Database = {
             columns: ["disposition_id"]
             isOneToOne: false
             referencedRelation: "dispositions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_drive_file_id_fkey"
+            columns: ["drive_file_id"]
+            isOneToOne: false
+            referencedRelation: "drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_drive_folder_id_fkey"
+            columns: ["drive_folder_id"]
+            isOneToOne: false
+            referencedRelation: "drive_folders"
             referencedColumns: ["id"]
           },
           {
@@ -1933,6 +2466,72 @@ export type Database = {
           },
         ]
       }
+      task_file_links: {
+        Row: {
+          created_at: string
+          file_id: string | null
+          file_name: string | null
+          id: string
+          linked_by: string | null
+          share_with_task_viewers: boolean
+          task_id: string
+          updated_at: string
+          version_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_id?: string | null
+          file_name?: string | null
+          id?: string
+          linked_by?: string | null
+          share_with_task_viewers?: boolean
+          task_id: string
+          updated_at?: string
+          version_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          file_id?: string | null
+          file_name?: string | null
+          id?: string
+          linked_by?: string | null
+          share_with_task_viewers?: boolean
+          task_id?: string
+          updated_at?: string
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_file_links_file_id_fkey"
+            columns: ["file_id"]
+            isOneToOne: false
+            referencedRelation: "drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_file_links_linked_by_fkey"
+            columns: ["linked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_file_links_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_file_links_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "drive_file_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_status_history: {
         Row: {
           changed_by: string | null
@@ -2431,6 +3030,164 @@ export type Database = {
           unit_id: string
         }[]
       }
+      drive_assert_sibling_name: {
+        Args: {
+          p_file_id?: string
+          p_folder_id?: string
+          p_name: string
+          p_parent_id: string
+          p_workspace_id: string
+        }
+        Returns: undefined
+      }
+      drive_effective_role: {
+        Args: { p_file_id?: string; p_folder_id?: string; p_user: string }
+        Returns: Database["public"]["Enums"]["drive_role"]
+      }
+      drive_effective_roles: {
+        Args: { p_file_ids?: string[]; p_folder_ids?: string[] }
+        Returns: {
+          file_id: string
+          folder_id: string
+          role: Database["public"]["Enums"]["drive_role"]
+        }[]
+      }
+      drive_ensure_leadership_workspace: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      drive_ensure_root: { Args: { p_workspace: string }; Returns: string }
+      drive_ensure_workspace_for_team: {
+        Args: { p_team: string }
+        Returns: string
+      }
+      drive_ensure_workspace_for_unit: {
+        Args: { p_unit: string }
+        Returns: string
+      }
+      drive_migration_pick_name: {
+        Args: {
+          p_desired: string
+          p_file: string
+          p_folder: string
+          p_max: number
+          p_parent: string
+          p_workspace: string
+        }
+        Returns: string
+      }
+      drive_move_file: {
+        Args: { p_file: string; p_folder: string }
+        Returns: undefined
+      }
+      drive_move_folder: {
+        Args: { p_folder: string; p_parent: string }
+        Returns: undefined
+      }
+      drive_object_file_id: { Args: { p_name: string }; Returns: string }
+      drive_object_version_exists: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
+      drive_permanently_delete_file: {
+        Args: { p_file: string }
+        Returns: {
+          storage_bucket: string
+          storage_path: string
+        }[]
+      }
+      drive_permanently_delete_folder: {
+        Args: { p_folder: string }
+        Returns: {
+          storage_bucket: string
+          storage_path: string
+        }[]
+      }
+      drive_purge_expired: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          storage_bucket: string
+          storage_path: string
+        }[]
+      }
+      drive_request_access: {
+        Args: { p_file: string; p_task?: string }
+        Returns: undefined
+      }
+      drive_restore_file: {
+        Args: { p_file: string; p_folder?: string }
+        Returns: undefined
+      }
+      drive_restore_folder: {
+        Args: { p_folder: string; p_parent?: string }
+        Returns: undefined
+      }
+      drive_role_rank: {
+        Args: { p_role: Database["public"]["Enums"]["drive_role"] }
+        Returns: number
+      }
+      drive_search_files: {
+        Args: {
+          p_folder: string
+          p_limit?: number
+          p_query: string
+          p_workspace: string
+        }
+        Returns: {
+          created_at: string
+          current_version_id: string | null
+          deleted_at: string | null
+          deleted_batch_id: string | null
+          deleted_by: string | null
+          description: string | null
+          folder_id: string
+          id: string
+          name: string
+          owner_id: string
+          updated_at: string
+          workspace_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "drive_files"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      drive_set_inheritance: {
+        Args: { p_folder: string; p_restrict: boolean }
+        Returns: undefined
+      }
+      drive_soft_delete_file: {
+        Args: { p_batch?: string; p_file: string }
+        Returns: string
+      }
+      drive_soft_delete_folder: {
+        Args: { p_batch?: string; p_folder: string }
+        Returns: string
+      }
+      drive_target_workspace: {
+        Args: { p_file_id: string; p_folder_id: string }
+        Returns: string
+      }
+      drive_touch_recent: { Args: { p_file: string }; Returns: undefined }
+      drive_user_can_view_task: {
+        Args: { p_task: string; p_user: string }
+        Returns: boolean
+      }
+      drive_workspace_owner: {
+        Args: { p_workspace: string }
+        Returns: {
+          owner_id: string | null
+          owner_name: string | null
+          position_title: string | null
+          source: string
+        }[]
+      }
+      drive_user_in_unit: {
+        Args: { p_unit: string; p_user: string }
+        Returns: boolean
+      }
       end_org_membership: {
         Args: { p_end_date?: string; p_membership_id: string }
         Returns: undefined
@@ -2694,6 +3451,14 @@ export type Database = {
         Returns: number
       }
       mark_read: { Args: { p_recipient: string }; Returns: undefined }
+      migrate_documents_to_drive: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          after_count: number
+          before_count: number
+          metric: string
+        }[]
+      }
       my_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
@@ -2846,6 +3611,8 @@ export type Database = {
         Args: { p_active: boolean; p_flow_id: string }
         Returns: undefined
       }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
       submit_approval: { Args: { p_request_id: string }; Returns: undefined }
       task_mention_candidates: {
         Args: { target_task: string }
@@ -2914,6 +3681,9 @@ export type Database = {
         | "in_progress"
         | "done"
       disposition_status: "active" | "done"
+      drive_principal_type: "user" | "team" | "unit" | "organization"
+      drive_role: "viewer" | "contributor" | "editor" | "owner"
+      drive_workspace_kind: "team" | "unit" | "leadership"
       incoming_letter_status:
         | "registered"
         | "in_disposition"
@@ -2941,6 +3711,9 @@ export type Database = {
         | "letter_completed"
         | "disposition_due"
         | "disposition_overdue"
+        | "drive_access_granted"
+        | "drive_access_requested"
+        | "drive_file_permanently_deleted"
       position_scope: "organization" | "unit" | "team"
       project_role: "lead" | "member" | "viewer"
       project_status:
@@ -3129,6 +3902,9 @@ export const Constants = {
         "done",
       ],
       disposition_status: ["active", "done"],
+      drive_principal_type: ["user", "team", "unit", "organization"],
+      drive_role: ["viewer", "contributor", "editor", "owner"],
+      drive_workspace_kind: ["team", "unit", "leadership"],
       incoming_letter_status: [
         "registered",
         "in_disposition",
@@ -3157,6 +3933,9 @@ export const Constants = {
         "letter_completed",
         "disposition_due",
         "disposition_overdue",
+        "drive_access_granted",
+        "drive_access_requested",
+        "drive_file_permanently_deleted",
       ],
       position_scope: ["organization", "unit", "team"],
       project_role: ["lead", "member", "viewer"],

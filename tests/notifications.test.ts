@@ -125,7 +125,10 @@ test("isDeadlineNotification: hanya jenis tenggat", () => {
 });
 
 test("label dan deskripsi tersedia untuk semua jenis", () => {
-  assert.equal(NOTIFICATION_TYPES.length, 19);
+  assert.equal(NOTIFICATION_TYPES.length, 22);
+  assert.ok(NOTIFICATION_TYPES.includes("drive_access_granted"));
+  assert.ok(NOTIFICATION_TYPES.includes("drive_access_requested"));
+  assert.ok(NOTIFICATION_TYPES.includes("drive_file_permanently_deleted"));
 
   for (const type of NOTIFICATION_TYPES) {
     assert.ok(NOTIFICATION_LABELS[type].length > 0);
