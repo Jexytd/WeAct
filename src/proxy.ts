@@ -1,17 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isPublicPath } from "@/lib/public-paths";
 import {
   supabasePublishableKey,
   supabaseUrl,
 } from "@/lib/env";
-
-const PUBLIC_PATHS = ["/masuk", "/siapkan", "/nonaktif"];
-
-function isPublic(pathname: string) {
-  return PUBLIC_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
-}
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -44,7 +37,7 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const next = `${pathname}${search}`;
 
-  if (!user && !isPublic(pathname)) {
+  if (!user && !isPublicPath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/masuk";
     url.search = "";

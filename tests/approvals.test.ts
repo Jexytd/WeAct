@@ -141,7 +141,7 @@ test("isApprovalStepOverdue: tertunda lebih dari tiga hari kerja", () => {
 test("approvalSubjectHref: tautan subjek tugas, proyek, dan dokumen", () => {
   assert.equal(approvalSubjectHref("task", "t1"), "/tugas/t1");
   assert.equal(approvalSubjectHref("project", "p1"), "/projects/p1");
-  assert.equal(approvalSubjectHref("document", "d1"), "/documents");
+  assert.equal(approvalSubjectHref("document", "d1"), "/drive/file/d1");
   assert.equal(approvalSubjectHref("general", null), null);
   assert.equal(approvalSubjectHref("task", null), null);
 });

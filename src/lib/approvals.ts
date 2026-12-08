@@ -274,7 +274,7 @@ export function approvalSubjectHref(
   if (!subjectId) return null;
   if (subjectType === "task") return `/tugas/${subjectId}`;
   if (subjectType === "project") return `/projects/${subjectId}`;
-  if (subjectType === "document") return "/documents";
+  if (subjectType === "document") return `/drive/file/${subjectId}`;
   return null;
 }
 

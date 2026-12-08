@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { DOCUMENTS_BUCKET } from "@/lib/documents";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -45,16 +46,12 @@ async function listObjectPaths(
 }
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-
-  if (!secret) {
-    return NextResponse.json(
-      { ok: false, error: "CRON_SECRET belum diatur." },
-      { status: 503 },
-    );
-  }
-
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (
+    !isAuthorizedCronRequest(
+      request.headers.get("authorization"),
+      process.env.CRON_SECRET,
+    )
+  ) {
     return NextResponse.json(
       { ok: false, error: "Tidak berwenang." },
       { status: 401 },

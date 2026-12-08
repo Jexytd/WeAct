@@ -1,44 +1,19 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { requireProfile } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { getFolderPageData } from "@/lib/documents.server";
-import { FolderView } from "@/components/weact/documents/folder-view";
+import { redirect } from "next/navigation";
 
 type PageProps = {
   params: Promise<{ folderId: string }>;
+  searchParams: Promise<{ doc?: string }>;
 };
 
-export async function generateMetadata({
+export default async function DocumentsFolderPage({
   params,
-}: PageProps): Promise<Metadata> {
-  const { folderId } = await params;
-  const supabase = await createClient();
-  const data = await getFolderPageData(supabase, folderId);
+  searchParams,
+}: PageProps) {
+  const [{ folderId }, query] = await Promise.all([params, searchParams]);
 
-  return {
-    title: data ? data.folder.name : "Dokumen",
-  };
-}
+  if (query.doc) {
+    redirect(`/drive/file/${query.doc}`);
+  }
 
-export default async function FolderPage({ params }: PageProps) {
-  const { folderId } = await params;
-  const profile = await requireProfile();
-  const supabase = await createClient();
-  const data = await getFolderPageData(supabase, folderId);
-
-  if (!data) notFound();
-
-  return (
-    <FolderView
-      folder={data.folder}
-      unitName={data.unit_name}
-      breadcrumb={data.breadcrumb}
-      documents={data.documents}
-      siblingFolders={data.siblingFolders}
-      capabilities={data.capabilities}
-      profileId={profile.id}
-      profileRole={profile.role}
-    />
-  );
+  redirect(`/drive/folder/${folderId}`);
 }

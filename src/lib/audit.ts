@@ -497,15 +497,19 @@ export function auditEntityHref(row: AuditEntityRef) {
         typeof values?.project_id === "string" ? values.project_id : null;
       return projectId ? `/projects/${projectId}?tab=milestones` : null;
     }
-    case "document": {
-      const folderId =
-        typeof values?.folder_id === "string" ? values.folder_id : null;
-      return folderId ? `/documents/${folderId}?doc=${parentId}` : "/documents";
+    case "document":
+      return `/drive/file/${parentId}`;
+    case "document_version": {
+      const fileId =
+        typeof values?.file_id === "string"
+          ? values.file_id
+          : typeof values?.document_id === "string"
+            ? values.document_id
+            : null;
+      return fileId ? `/drive/file/${fileId}` : "/drive/recent";
     }
-    case "document_version":
-      return "/documents";
     case "doc_folder":
-      return `/documents/${parentId}`;
+      return `/drive/folder/${parentId}`;
     case "profile":
       return "/pengguna";
     case "unit":
