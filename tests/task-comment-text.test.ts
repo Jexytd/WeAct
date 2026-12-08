@@ -175,4 +175,8 @@ test("activitySentence: tautan folder memakai nama folder", () => {
     activitySentence("folder_unlink", null, null, copy),
     "melepas tautan folder tanpa nama",
   );
+  assert.equal(
+    activitySentence("folder_create_link", null, "Arsip Umum", copy),
+    "membuat dan menautkan folder Arsip Umum",
+  );
 });

@@ -639,6 +639,7 @@ export default async function TaskDetailPage({ params, searchParams }: PageProps
           {driveAttachments ? (
             <TaskDriveAttachments
               taskId={task.id}
+              taskTitle={task.title}
               initial={driveAttachments}
               canManage={access.canEditFields}
               canEditTask={access.canUpdateStatus}

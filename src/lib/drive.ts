@@ -352,6 +352,25 @@ export function uniqueDriveName(desired: string, existing: Iterable<string>) {
   return `${base} (${Date.now()})${extension}`;
 }
 
+/** Nama folder awal dari judul tugas, dipangkas ke batas nama folder. */
+export function defaultTaskFolderName(title: string) {
+  const clean = title.trim();
+  if (clean.length <= MAX_DRIVE_FOLDER_NAME) return clean;
+  return clean.slice(0, MAX_DRIVE_FOLDER_NAME).trimEnd();
+}
+
+/** Saran nama saat nama folder sudah dipakai di folder induk. */
+export function suggestTaskFolderName(name: string) {
+  const suffix = " (2)";
+  const clean = name.trim();
+  if (clean.length + suffix.length <= MAX_DRIVE_FOLDER_NAME) {
+    return `${clean}${suffix}`;
+  }
+  return `${clean
+    .slice(0, MAX_DRIVE_FOLDER_NAME - suffix.length)
+    .trimEnd()}${suffix}`;
+}
+
 export type DriveConflictStrategy = "auto" | "version" | "cancel";
 
 // ---------------------------------------------------------------------------
@@ -431,6 +450,14 @@ export const createDriveFolderSchema = z.object({
   workspace_id: driveIdSchema,
   parent_id: driveIdSchema,
   name: driveFolderNameSchema,
+});
+
+/** Folder baru langsung dari tugas: dibuat dan ditautkan dalam satu RPC. */
+export const createTaskFolderSchema = z.object({
+  task_id: driveIdSchema,
+  parent_id: driveIdSchema,
+  name: driveFolderNameSchema,
+  description: driveDescriptionSchema.nullable().default(null),
 });
 
 export const renameDriveItemSchema = z.object({
@@ -896,6 +923,12 @@ export type DriveFolderOption = {
 export type DriveFolderTrailItem = {
   id: string;
   name: string;
+};
+
+/** Lokasi awal pembuatan folder dari tugas beserta rantai breadcrumb-nya. */
+export type TaskFolderCreateLocation = {
+  folder: DriveFolderOption;
+  trail: DriveFolderTrailItem[];
 };
 
 export type DriveMigrationMetric = {

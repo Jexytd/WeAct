@@ -12,6 +12,7 @@ import {
   canOwnDrive,
   canViewDrive,
   createDriveFolderSchema,
+  defaultTaskFolderName,
   driveCapabilities,
   driveDescendantIds,
   driveExtension,
@@ -27,6 +28,7 @@ import {
   resolveDriveMime,
   shareDriveTargetSchema,
   splitDriveExtension,
+  suggestTaskFolderName,
   taskFolderLinkSchema,
   uniqueDriveName,
   unlinkTaskFolderSchema,
@@ -241,6 +243,21 @@ test("driveCapabilities: pemetaan kapabilitas per peran", () => {
   });
 
   assert.equal(driveCapabilities("owner").canPermanentDelete, true);
+});
+
+test("defaultTaskFolderName: memakai judul tugas yang dipangkas", () => {
+  assert.equal(defaultTaskFolderName("  Rapat Mingguan  "), "Rapat Mingguan");
+  assert.equal(defaultTaskFolderName("x".repeat(130)), "x".repeat(120));
+  assert.equal(defaultTaskFolderName("   "), "");
+});
+
+test("suggestTaskFolderName: menyarankan akhiran (2)", () => {
+  assert.equal(suggestTaskFolderName("Rapat"), "Rapat (2)");
+  assert.equal(suggestTaskFolderName("  Rapat  "), "Rapat (2)");
+  assert.equal(
+    suggestTaskFolderName("x".repeat(130)),
+    `${"x".repeat(116)} (2)`,
+  );
 });
 
 test("createDriveFolderSchema: menolak nama kosong dan karakter path", () => {

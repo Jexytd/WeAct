@@ -168,7 +168,8 @@ export type TaskActivityType =
   | "due_date"
   | "priority"
   | "folder_link"
-  | "folder_unlink";
+  | "folder_unlink"
+  | "folder_create_link";
 
 export type ActivityCopy = {
   statusLabels: Record<string, string>;
@@ -211,6 +212,10 @@ export function activitySentence(
 
   if (type === "folder_link") {
     return `menautkan folder ${newValue ?? "tanpa nama"}`;
+  }
+
+  if (type === "folder_create_link") {
+    return `membuat dan menautkan folder ${newValue ?? "tanpa nama"}`;
   }
 
   if (type === "folder_unlink") {

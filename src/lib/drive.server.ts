@@ -39,6 +39,7 @@ import {
   type DriveWorkspaceKind,
   type DriveWorkspaceSummary,
   type TaskDriveAttachmentData,
+  type TaskFolderCreateLocation,
   type TaskFolderLinkStatus,
 } from "@/lib/drive";
 
@@ -2291,6 +2292,82 @@ export async function getDriveFolderOptions(
 // ---------------------------------------------------------------------------
 // Tautan folder tugas
 // ---------------------------------------------------------------------------
+
+/**
+ * Lokasi awal pembuatan folder dari tugas: ruang kerja tim tugas, lalu unit
+ * tugas, lalu ruang kerja lain yang dapat dikontribusikan. Berbeda dari tujuan
+ * unggahan, fallback ke ruang kerja lain diperlukan agar tombol "Buat folder
+ * baru" tetap tersedia ketika ruang kerja tim/unit hanya dapat dilihat.
+ */
+export async function getTaskFolderCreateLocation(
+  supabase: Client,
+  taskId: string,
+): Promise<TaskFolderCreateLocation | null> {
+  const context = await getDriveContext();
+
+  const { data: task, error } = await supabase
+    .from("tasks")
+    .select("team_id, unit_id")
+    .eq("id", taskId)
+    .maybeSingle();
+
+  if (error) {
+    console.error(
+      "getTaskFolderCreateLocation: failed to read task",
+      error.message,
+    );
+    return null;
+  }
+
+  if (!task) return null;
+
+  const contributions = context.workspaces.filter(
+    (workspace) => workspace.root_id && canContributeDrive(workspace.role),
+  );
+
+  const workspace =
+    (task.team_id
+      ? contributions.find(
+          (item) => item.kind === "team" && item.team_id === task.team_id,
+        )
+      : undefined) ??
+    (task.unit_id
+      ? contributions.find(
+          (item) => item.kind === "unit" && item.unit_id === task.unit_id,
+        )
+      : undefined) ??
+    contributions[0] ??
+    null;
+
+  if (!workspace?.root_id) return null;
+
+  const { data: root, error: rootError } = await supabase
+    .from("drive_folders")
+    .select("id, name, parent_id, workspace_id")
+    .eq("id", workspace.root_id)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (rootError || !root) {
+    console.error(
+      "getTaskFolderCreateLocation: failed to read root folder",
+      rootError?.message,
+    );
+    return null;
+  }
+
+  return {
+    folder: {
+      id: root.id,
+      name: root.name,
+      parent_id: root.parent_id,
+      workspace_id: root.workspace_id,
+      workspace_name: workspace.name,
+      role: workspace.role,
+    },
+    trail: [{ id: root.id, name: root.name }],
+  };
+}
 
 function parseFolderBreadcrumb(
   value: Json | null,

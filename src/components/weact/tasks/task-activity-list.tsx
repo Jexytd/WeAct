@@ -23,6 +23,7 @@ const ACTIVITY_ICONS: Record<TaskActivityType, LucideIcon> = {
   due_date: CalendarDays,
   priority: Flag,
   folder_link: FolderPlus,
+  folder_create_link: FolderPlus,
   folder_unlink: FolderMinus,
 };
 

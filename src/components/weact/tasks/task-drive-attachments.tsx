@@ -58,6 +58,7 @@ import {
   linkTaskDriveFolder,
   loadDriveFileDetail,
   loadDriveDownloadUrl,
+  loadTaskFolderCreateLocation,
   loadTaskFolderLinks,
   prepareTaskDeviceUpload,
   requestDriveAccess,
@@ -84,6 +85,7 @@ import {
   type DriveTaskAttachment,
   type DriveTaskFolderLink,
   type TaskDriveAttachmentData,
+  type TaskFolderCreateLocation,
 } from "@/lib/drive";
 import { formatRelative, formatShortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -363,11 +365,13 @@ function TaskFolderLinkCard({
 
 export function TaskDriveAttachments({
   taskId,
+  taskTitle,
   initial,
   canManage,
   canEditTask,
 }: {
   taskId: string;
+  taskTitle: string;
   initial: TaskDriveAttachmentData;
   canManage: boolean;
   canEditTask: boolean;
@@ -380,9 +384,40 @@ export function TaskDriveAttachments({
   const [busyLinkId, setBusyLinkId] = useState<string | null>(null);
   const [busyFolderId, setBusyFolderId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerMode, setPickerMode] = useState<"file" | "folder">("file");
+  const [pickerIntent, setPickerIntent] = useState<"link" | "create">("link");
+  const [createLocation, setCreateLocation] =
+    useState<TaskFolderCreateLocation | null>(null);
+  const [loadingLocation, setLoadingLocation] = useState(false);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [unlinkFolderTarget, setUnlinkFolderTarget] =
     useState<DriveTaskFolderLink | null>(null);
+
+  function openLinkPicker(mode: "file" | "folder") {
+    setPickerMode(mode);
+    setPickerIntent("link");
+    setCreateLocation(null);
+    setPickerOpen(true);
+  }
+
+  async function openCreateFolderPicker() {
+    if (loadingLocation) return;
+
+    setLoadingLocation(true);
+
+    try {
+      const location = await loadTaskFolderCreateLocation(taskId);
+      setCreateLocation(location);
+    } catch {
+      setCreateLocation(null);
+    } finally {
+      setLoadingLocation(false);
+    }
+
+    setPickerMode("folder");
+    setPickerIntent("create");
+    setPickerOpen(true);
+  }
 
   function replaceItem(linkId: string, patch: Partial<DriveTaskAttachment>) {
     setItems((current) =>
@@ -591,7 +626,7 @@ export function TaskDriveAttachments({
                 variant="ghost"
                 size="sm"
                 className="h-7 px-2 text-xs"
-                onClick={() => setPickerOpen(true)}
+                onClick={() => openLinkPicker("file")}
               >
                 <Link2 className="size-4" aria-hidden="true" />
                 Tautkan dokumen
@@ -616,20 +651,25 @@ export function TaskDriveAttachments({
                   variant="outline"
                   size="sm"
                   className="h-8"
-                  onClick={() => setDeviceOpen(true)}
+                  onClick={() => openLinkPicker("folder")}
                 >
-                  <Upload className="size-4" aria-hidden="true" />
-                  Unggah dari perangkat
+                  <FolderOpen className="size-4" aria-hidden="true" />
+                  Tautkan folder
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="h-8"
-                  onClick={() => setPickerOpen(true)}
+                  disabled={loadingLocation}
+                  onClick={() => void openCreateFolderPicker()}
                 >
-                  <Link2 className="size-4" aria-hidden="true" />
-                  Tautkan dokumen
+                  {loadingLocation ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FolderPlus className="size-4" aria-hidden="true" />
+                  )}
+                  Buat folder baru
                 </Button>
               </div>
             ) : null}
@@ -928,9 +968,15 @@ export function TaskDriveAttachments({
       />
 
       <DriveAttachmentPickerDialog
+        key={`${pickerMode}-${pickerIntent}`}
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         taskId={taskId}
+        taskTitle={taskTitle}
+        canEditTask={canEditTask}
+        initialMode={pickerMode}
+        intent={pickerIntent}
+        initialFolderLocation={createLocation}
         linkedFileIds={
           new Set(
             items.flatMap((item) => (item.file_id ? [item.file_id] : [])),
@@ -1427,6 +1473,11 @@ function DriveAttachmentPickerDialog({
   open,
   onOpenChange,
   taskId,
+  taskTitle,
+  canEditTask,
+  initialMode = "file",
+  intent = "link",
+  initialFolderLocation = null,
   linkedFileIds,
   linkedFolderIds,
   onLinked,
@@ -1435,12 +1486,17 @@ function DriveAttachmentPickerDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   taskId: string;
+  taskTitle: string;
+  canEditTask: boolean;
+  initialMode?: "file" | "folder";
+  intent?: "link" | "create";
+  initialFolderLocation?: TaskFolderCreateLocation | null;
   linkedFileIds: Set<string>;
   linkedFolderIds: Set<string>;
   onLinked: (item: DriveTaskAttachment) => void;
   onFolderLinked: () => void;
 }) {
-  const [mode, setMode] = useState<"file" | "folder">("file");
+  const [mode, setMode] = useState<"file" | "folder">(initialMode);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<DriveFileRow[]>([]);
   const [searching, setSearching] = useState(true);
@@ -1584,10 +1640,19 @@ function DriveAttachmentPickerDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Tautkan dokumen</DialogTitle>
+          <DialogTitle>
+            {intent === "create"
+              ? "Buat folder baru"
+              : initialMode === "folder"
+                ? "Tautkan folder"
+                : "Tautkan dokumen"}
+          </DialogTitle>
           <DialogDescription>
-            Pilih berkas atau folder yang dapat Anda akses untuk ditautkan ke
-            tugas ini.
+            {intent === "create"
+              ? "Buat folder di lokasi yang dipilih; folder langsung ditautkan ke tugas ini."
+              : initialMode === "folder"
+                ? "Pilih folder yang dapat Anda akses untuk ditautkan ke tugas ini."
+                : "Pilih berkas atau folder yang dapat Anda akses untuk ditautkan ke tugas ini."}
           </DialogDescription>
         </DialogHeader>
 
@@ -1845,6 +1910,15 @@ function DriveAttachmentPickerDialog({
                   excludeIds={[...linkedFolderIds]}
                   selectionMode="access"
                   emptyHint="Tidak ada subfolder di sini."
+                  initialTrail={initialFolderLocation?.trail ?? []}
+                  initialFolder={initialFolderLocation?.folder ?? null}
+                  taskId={mode === "folder" ? taskId : null}
+                  taskTitle={taskTitle}
+                  canEditTask={canEditTask}
+                  onFolderCreated={() => {
+                    onFolderLinked();
+                    handleOpenChange(false);
+                  }}
                   onSelect={(option, trail) =>
                     setSelectedFolder({ folder: option, trail })
                   }

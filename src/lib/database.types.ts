@@ -1087,6 +1087,7 @@ export type Database = {
           deleted_at: string | null
           deleted_batch_id: string | null
           deleted_by: string | null
+          description: string | null
           id: string
           inherits_permissions: boolean
           name: string
@@ -1101,6 +1102,7 @@ export type Database = {
           deleted_at?: string | null
           deleted_batch_id?: string | null
           deleted_by?: string | null
+          description?: string | null
           id?: string
           inherits_permissions?: boolean
           name: string
@@ -1114,6 +1116,7 @@ export type Database = {
           deleted_at?: string | null
           deleted_batch_id?: string | null
           deleted_by?: string | null
+          description?: string | null
           id?: string
           inherits_permissions?: boolean
           name?: string
@@ -3070,6 +3073,18 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      create_task_drive_folder: {
+        Args: {
+          p_description?: string | null
+          p_name: string
+          p_parent: string
+          p_task: string
+        }
+        Returns: {
+          link_id: string | null
+          folder_id: string | null
+        }[]
       }
       delete_approval_flow: { Args: { p_flow_id: string }; Returns: undefined }
       doc_object_document_id: { Args: { p_name: string }; Returns: string }

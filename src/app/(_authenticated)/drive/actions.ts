@@ -15,6 +15,7 @@ import {
   canOwnDrive,
   copyDriveFileSchema,
   createDriveFolderSchema,
+  createTaskFolderSchema,
   deleteDriveItemsSchema,
   discardDriveUploadSchema,
   driveFileNameSchema,
@@ -46,6 +47,7 @@ import {
   type DriveRole,
   type DriveShareTargetData,
   type DriveTaskFolderLink,
+  type TaskFolderCreateLocation,
 } from "@/lib/drive";
 import {
   getDriveDownloadUrl,
@@ -55,6 +57,7 @@ import {
   getDriveFolderTaskLinkCount,
   getDriveShareData,
   getTaskAttachmentSummary,
+  getTaskFolderCreateLocation,
   getTaskFolderLinks,
   searchDriveFilesForTask,
   searchDriveFoldersForTask,
@@ -2339,6 +2342,60 @@ export async function linkTaskDriveFolder(
   return { ok: true, link_id: link.id };
 }
 
+export type CreateTaskDriveFolderResult =
+  | { ok: true; link_id: string; folder_id: string }
+  | { ok: false; error: string };
+
+/**
+ * Buat folder di dalam folder tujuan lalu tautkan ke tugas dalam satu RPC,
+ * sehingga folder tidak tertinggal bila penautan gagal.
+ */
+export async function createTaskDriveFolder(
+  input: z.input<typeof createTaskFolderSchema>,
+): Promise<CreateTaskDriveFolderResult> {
+  const parsed = createTaskFolderSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return { ok: false, error: firstIssue(parsed.error) };
+  }
+
+  await requireProfile();
+  const supabase = await createClient();
+  const data = parsed.data;
+
+  const { data: rows, error } = await supabase.rpc(
+    "create_task_drive_folder",
+    {
+      p_task: data.task_id,
+      p_parent: data.parent_id,
+      p_name: data.name,
+      p_description: data.description,
+    },
+  );
+
+  if (error) {
+    console.error("createTaskDriveFolder: failed", error.message);
+    return {
+      ok: false,
+      error: describeError(
+        error,
+        "Folder gagal dibuat dan ditautkan. Coba lagi.",
+      ),
+    };
+  }
+
+  const row = rows?.[0];
+
+  if (!row?.link_id || !row.folder_id) {
+    return {
+      ok: false,
+      error: "Folder gagal dibuat dan ditautkan. Coba lagi.",
+    };
+  }
+
+  return { ok: true, link_id: row.link_id, folder_id: row.folder_id };
+}
+
 export async function unlinkTaskDriveFolder(
   input: z.input<typeof unlinkTaskFolderSchema>,
 ): Promise<ActionResult> {
@@ -2410,6 +2467,15 @@ export async function loadTaskFolderLinks(
 
   const supabase = await createClient();
   return getTaskFolderLinks(supabase, taskId);
+}
+
+export async function loadTaskFolderCreateLocation(
+  taskId: string,
+): Promise<TaskFolderCreateLocation | null> {
+  if (!z.uuid().safeParse(taskId).success) return null;
+
+  const supabase = await createClient();
+  return getTaskFolderCreateLocation(supabase, taskId);
 }
 
 export async function loadTaskAttachmentSummary(

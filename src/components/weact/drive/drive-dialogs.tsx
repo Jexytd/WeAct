@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CornerLeftUp,
   Copy,
+  FolderPlus,
   FolderInput,
   FolderOpen,
   Loader2,
@@ -27,8 +28,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   createDriveFolder,
+  createTaskDriveFolder,
   copyDriveFile,
   deleteDriveItems,
   loadDriveFolderLinkCount,
@@ -39,7 +47,11 @@ import {
   restoreDriveItems,
 } from "@/app/(_authenticated)/drive/actions";
 import {
+  MAX_DRIVE_DESCRIPTION,
+  MAX_DRIVE_FOLDER_NAME,
   canContributeDrive,
+  defaultTaskFolderName,
+  suggestTaskFolderName,
   type DriveFolderOption,
   type DriveFolderTrailItem,
   type DriveTrashEntry,
@@ -62,6 +74,11 @@ export function DriveFolderPicker({
   emptyHint = "Tidak ada subfolder di sini.",
   initialTrail = [],
   selectionMode = "contribute",
+  initialFolder = null,
+  taskId = null,
+  taskTitle = "",
+  canEditTask = false,
+  onFolderCreated,
 }: {
   value: DriveFolderOption | null;
   onSelect: (
@@ -73,7 +90,15 @@ export function DriveFolderPicker({
   emptyHint?: string;
   initialTrail?: DriveFolderTrailItem[];
   selectionMode?: "contribute" | "access";
+  /** Folder yang sedang dibuka saat picker pertama tampil. */
+  initialFolder?: DriveFolderOption | null;
+  /** Isi agar tombol "Buat folder di sini" tersedia untuk tugas ini. */
+  taskId?: string | null;
+  taskTitle?: string;
+  canEditTask?: boolean;
+  onFolderCreated?: (folderId: string) => void;
 }) {
+  const creationEnabled = Boolean(taskId && onFolderCreated);
   const [crumbs, setCrumbs] = useState<Crumb[]>(() => [
     { id: null, name: "Semua ruang kerja" },
     ...initialTrail.map((item) => ({ id: item.id, name: item.name })),
@@ -84,7 +109,16 @@ export function DriveFolderPicker({
     null,
   );
   const [reloadKey, setReloadKey] = useState(0);
+  const [folderStack, setFolderStack] = useState<DriveFolderOption[]>(() =>
+    initialFolder && initialTrail.length > 0 ? [initialFolder] : [],
+  );
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createName, setCreateName] = useState("");
+  const [createDescription, setCreateDescription] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const current = crumbs[crumbs.length - 1];
+  const currentFolder = folderStack[folderStack.length - 1] ?? null;
   const excludeKey = excludeIds.join(",");
   const requestKey = `${current.id ?? "root"}|${excludeKey}|${reloadKey}`;
   const loading = loadedKey !== requestKey;
@@ -117,7 +151,17 @@ export function DriveFolderPicker({
     };
   }, [current.id, excludeKey, requestKey]);
 
+  function goToCrumb(index: number) {
+    setCrumbs((items) => items.slice(0, index + 1));
+    setFolderStack((items) => items.slice(0, index));
+    setCreateOpen(false);
+    setCreateError(null);
+  }
+
   function enter(option: DriveFolderOption) {
+    setFolderStack((items) => [...items, option]);
+    setCreateOpen(false);
+    setCreateError(null);
     setCrumbs((items) => [
       ...items,
       { id: option.id, name: option.name },
@@ -131,6 +175,75 @@ export function DriveFolderPicker({
       ),
       { id: option.id, name: option.name },
     ];
+  }
+
+  const canCreateHere = Boolean(
+    creationEnabled &&
+      !disabled &&
+      current.id &&
+      currentFolder &&
+      canEditTask &&
+      canContributeDrive(currentFolder.role),
+  );
+  const createHint = !current.id
+    ? "Buka folder terlebih dahulu untuk membuat subfolder di dalamnya."
+    : !canEditTask
+      ? "Anda tidak memiliki akses untuk mengubah lampiran tugas ini."
+      : !currentFolder
+        ? "Izin folder tidak dapat dimuat. Coba lagi."
+        : !canContributeDrive(currentFolder.role)
+          ? "Anda tidak memiliki akses untuk membuat folder di sini."
+          : null;
+  const suggestion =
+    createName.trim() && createError?.includes("sudah dipakai")
+      ? suggestTaskFolderName(createName)
+      : null;
+
+  async function submitCreateFolder() {
+    if (!taskId || !currentFolder || creating) return;
+
+    const name = createName.trim();
+
+    if (!name) {
+      setCreateError("Nama folder wajib diisi.");
+      return;
+    }
+
+    setCreating(true);
+    setCreateError(null);
+
+    let result;
+    try {
+      result = await createTaskDriveFolder({
+        task_id: taskId,
+        parent_id: currentFolder.id,
+        name,
+        description: createDescription.trim() || null,
+      });
+    } catch {
+      setCreating(false);
+      setCreateError("Folder gagal dibuat dan ditautkan. Coba lagi.");
+      return;
+    }
+    setCreating(false);
+
+    if (!result.ok) {
+      setCreateError(result.error);
+      return;
+    }
+
+    toast.success(`Folder “${name}” dibuat dan ditautkan`);
+    setCreateOpen(false);
+    onFolderCreated?.(result.folder_id);
+  }
+
+  function openCreateForm() {
+    if (!canCreateHere) return;
+
+    setCreateName(defaultTaskFolderName(taskTitle));
+    setCreateDescription("");
+    setCreateError(null);
+    setCreateOpen(true);
   }
 
   return (
@@ -152,7 +265,7 @@ export function DriveFolderPicker({
               <button
                 type="button"
                 className="hover:text-foreground"
-                onClick={() => setCrumbs((items) => items.slice(0, index + 1))}
+                onClick={() => goToCrumb(index)}
               >
                 {crumb.name}
               </button>
@@ -160,6 +273,135 @@ export function DriveFolderPicker({
           </span>
         ))}
       </nav>
+
+      {creationEnabled ? (
+        <div className="rounded-lg border border-dashed border-border px-3 py-2.5">
+          {createOpen && currentFolder ? (
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submitCreateFolder();
+              }}
+            >
+              <p className="text-xs font-medium text-foreground">
+                Folder baru di dalam “{currentFolder.name}”
+              </p>
+              <div className="space-y-1">
+                <Label htmlFor="task-folder-name" className="text-xs">
+                  Nama folder
+                </Label>
+                <Input
+                  id="task-folder-name"
+                  value={createName}
+                  onChange={(event) => setCreateName(event.target.value)}
+                  maxLength={MAX_DRIVE_FOLDER_NAME}
+                  disabled={creating}
+                  autoFocus
+                  placeholder="Nama folder"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="task-folder-description" className="text-xs">
+                  Deskripsi (opsional)
+                </Label>
+                <Textarea
+                  id="task-folder-description"
+                  value={createDescription}
+                  onChange={(event) =>
+                    setCreateDescription(event.target.value)
+                  }
+                  maxLength={MAX_DRIVE_DESCRIPTION}
+                  rows={2}
+                  disabled={creating}
+                  placeholder="Keterangan singkat isi folder"
+                />
+              </div>
+              {createError ? (
+                <div className="space-y-1">
+                  <p className="text-xs text-destructive" role="alert">
+                    {createError}
+                  </p>
+                  {suggestion ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-xs"
+                      disabled={creating}
+                      onClick={() => {
+                        setCreateName(suggestion);
+                        setCreateError(null);
+                      }}
+                    >
+                      Gunakan nama “{suggestion}”
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="flex items-center justify-end gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={creating}
+                  onClick={() => {
+                    setCreateOpen(false);
+                    setCreateError(null);
+                  }}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={creating || !createName.trim()}
+                >
+                  {creating ? (
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FolderPlus aria-hidden="true" />
+                  )}
+                  {creating ? "Membuat…" : "Buat dan tautkan"}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {current.id
+                  ? `Folder baru dibuat di dalam “${current.name}”.`
+                  : "Buka folder untuk membuat subfolder di dalamnya."}
+              </p>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className={cn(
+                      "inline-flex",
+                      !canCreateHere && "cursor-not-allowed",
+                    )}
+                  >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      disabled={!canCreateHere}
+                      onClick={openCreateForm}
+                    >
+                      <FolderPlus className="size-4" aria-hidden="true" />
+                      Buat folder di sini
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                {createHint ? (
+                  <TooltipContent>{createHint}</TooltipContent>
+                ) : null}
+              </Tooltip>
+            </div>
+          )}
+        </div>
+      ) : null}
 
       <div className="max-h-60 overflow-y-auto rounded-lg border border-border">
         {loading ? (
@@ -193,7 +435,7 @@ export function DriveFolderPicker({
                 size="sm"
                 variant="ghost"
                 className="mt-2"
-                onClick={() => setCrumbs((items) => items.slice(0, -1))}
+                onClick={() => goToCrumb(crumbs.length - 2)}
               >
                 <CornerLeftUp aria-hidden="true" />
                 Kembali
