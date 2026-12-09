@@ -1,6 +1,6 @@
 # Deploy Produksi — Persetujuan, Disposisi, Audit Trail, dan Dashboard Pimpinan
 
-**Status:** dieksekusi 6 Desember 2026 pada produksi `ynntbymkaoyirukopkpx`; deploy lanjutan Peran & Akses + Struktur Organisasi dieksekusi 7 Desember 2026 (ringkasan di 0.9). **WeAct Drive belum dieksekusi**; persiapan deploy ada di 0.10. Ringkasan hasil ada di bagian 0; rencana asli di bawah dipertahankan sebagai rujukan dan catatan penyimpangan.
+**Status:** dieksekusi 6 Desember 2026 pada produksi `ynntbymkaoyirukopkpx`; deploy lanjutan Peran & Akses + Struktur Organisasi dieksekusi 7 Desember 2026 (ringkasan di 0.9). **WeAct Drive dieksekusi 9 Desember 2026** (ringkasan di 0.11); persiapan deploy ada di 0.10. Ringkasan hasil ada di bagian 0; rencana asli di bawah dipertahankan sebagai rujukan dan catatan penyimpangan.
 **Branch sumber:** `feature/persetujuan-berjenjang`, `feature/disposisi-digital`, `feature/audit-trail`, dan `feature/dashboard-pimpinan` — seluruhnya sudah digabung ke `main`.
 **Basis `main`:** `f841dff` saat rencana ditulis; deploy dijalankan dari `main` lokal setelah Dashboard Pimpinan digabung.
 **Tujuan:** menerapkan modul ke produksi tanpa kehilangan data, dengan urutan migrasi yang terkendali dan rollback yang tersedia.
@@ -121,9 +121,9 @@ Catatan:
 - Smoke test dengan sesi login belum dijalankan pada deploy ini karena kredensial produksi tidak tersedia di mesin deploy; verifikasi terbatas pada build `Ready`, halaman tanpa login, dan query database.
 - Rehearsal penuh tidak dilakukan; penggantinya backup custom yang sudah lolos restore, `db push --dry-run` yang menampilkan tepat 6 migrasi, dan suite dev. Ini penyimpangan dari bagian 6 dengan risiko yang diterima.
 
-### 0.10 Persiapan deploy WeAct Drive (belum dieksekusi)
+### 0.10 Persiapan deploy WeAct Drive (dieksekusi 9 Desember 2026)
 
-Branch `feature/weact-drive` dibuat dari `main` `508ea95` dan sudah lengkap di dev, tetapi **belum digabung ke `main` dan belum didorong ke produksi**. Seluruh migrasi hanya diterapkan ke `jcwzzbhnnogniygqcapn`. Jangan menjalankan bagian ini tanpa keputusan deploy terpisah.
+Branch `feature/weact-drive` dibuat dari `main` `508ea95` dan sudah lengkap di dev. Saat persiapan ini ditulis, branch belum digabung ke `main` dan seluruh migrasi hanya diterapkan ke `jcwzzbhnnogniygqcapn`. Deploy dijalankan 9 Desember 2026 dengan hasil di 0.11.
 
 | Item | Nilai |
 | --- | --- |
@@ -209,6 +209,28 @@ Catatan: `vercel.json` mengirim header `Authorization: Bearer $CRON_SECRET` otom
 #### 0.10.3 Rollback
 
 Promosikan deployment Vercel sebelumnya; tabel `drive_*` boleh tetap ada karena tidak mengubah tabel modul lama. Untuk menghentikan purge, hapus jadwal `/api/cron/purge-drive` dari `vercel.json` dan redeploy. Jangan hapus bucket `drive` atau baris versi yang masih direferensikan `drive_files`; objek `documents` yang dimigrasikan tetap diperlukan.
+
+### 0.11 Deploy 9 Desember 2026 — WeAct Drive dan tautan folder tugas
+
+| Item | Nilai |
+| --- | --- |
+| Commit | `89e3a12` (`feat(tugas): buat folder Drive langsung dari tugas`); PR #2 digabung ke `feature/weact-drive`, lalu `main` `508ea95..89e3a12` (fast-forward) |
+| Backup | `backups/weact-production-2026-12-09T03-49-35-554Z.json` — ekspor data 35 tabel lama: 3 profil, 2 tugas, 1 `doc_folders`, 0 dokumen. `pg_dump`/`db dump` tidak tersedia karena Docker/Podman tidak ada; tidak ada dump skema, tetapi skema dapat dibangun ulang dari riwayat migrasi |
+| Migrasi diterapkan | 15 berkas `20261214000000`–`20261215093000` (12 Drive + 3 tautan/buat folder tugas) |
+| Riwayat migrasi | 34 → 49 |
+| Hasil DB | 10 tabel `drive_*`; 15 workspace (4 unit, 10 tim, 1 pimpinan); 16 `drive_folders` (1 hasil migrasi + 15 akar workspace); 0 `drive_files`; 15 `drive_permissions`; 17 baris closure; 0 konflik migrasi |
+| Data lama | 3 profil, 2 tugas, 1 `doc_folders`, 0 dokumen; tidak berubah |
+| Bucket | `drive` privat, batas 20 MB |
+| Env | `CRON_SECRET` ditambahkan ke Vercel Production; nilainya tidak dicatat di repo |
+| Deploy Vercel | `dpl_8Jh232n7uUaBprWAK5L9pdi7vpjQ`, `Ready` 1 menit, alias `https://we-act-steel.vercel.app` |
+| Cron | Tanpa token 401; dengan token 200 `{"ok":true,"examined":0,"removed":0,"failed":0}` |
+| Smoke tanpa login | `/masuk` 200; `/`, `/drive`, `/tugas`, `/pimpinan` 307 ke `/masuk?lanjut=...` |
+
+Catatan:
+
+- Rehearsal penuh tidak dilakukan; penggantinya ekspor data JSON, `db push --dry-run` yang menampilkan tepat 15 migrasi, dan suite dev (137 tes Node serta tes SQL Drive). Ini penyimpangan dari bagian 6 dengan risiko diterima.
+- Smoke test UI dengan sesi login belum dijalankan karena kredensial produksi tidak tersedia di mesin deploy. Verifikasi fungsi DB terbatas pada hak eksekusi: `authenticated` dapat memanggil `create_task_drive_folder`, `anon` tidak.
+- Semua migrasi bersifat aditif; tabel `doc_folders`/`documents` lama tetap utuh dan `/documents` dialihkan ke `/drive`.
 
 ---
 
