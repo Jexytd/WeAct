@@ -1,0 +1,1258 @@
+﻿<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buku Pedoman WeAct</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F5F0E6;--ink:#1E2A24;--primary:#1F4A38;--card:#FBF8F1;--border:#D8CEBB;--accent:#E8D3A8;--muted:#EFE9DC;--muted-ink:#5D685F;
+  --danger-bg:#F0D6D1;--danger:#7C2D24;--ok-bg:#CFE3D8;--ok:#173A2D;--warn-bg:#F3E2BF;--warn:#6B4A12;
+  --radius:8px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 "Public Sans",system-ui,-apple-system,Segoe UI,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--primary)}
+h1,h2,h3,h4{font-family:"Source Serif 4",Georgia,serif;color:#16221C;line-height:1.2;margin:0}
+p{margin:0 0 0.9em} ul,ol{margin:0 0 0.9em 1.25em;padding:0} li{margin:0.25em 0}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:0.92em;background:#efe8d8;padding:0.1em 0.35em;border-radius:4px}
+.small{font-size:13px;color:var(--muted-ink)}
+.muted{color:var(--muted-ink)}
+
+.page-shell{max-width:1120px;margin:0 auto;padding:28px 24px 64px}
+.cover{min-height:92vh;display:flex;flex-direction:column;justify-content:space-between;padding:44px 44px 36px;background:linear-gradient(180deg,#F8F4EA 0%,#F1EBDD 100%);border:1px solid var(--border);border-radius:12px;position:relative;overflow:hidden}
+.cover:before{content:"";position:absolute;inset:18px;border:1px solid #D9D0BE;border-radius:8px;pointer-events:none}
+.cover-top{max-width:760px;position:relative}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--primary);margin-bottom:22px}
+.eyebrow:before,.eyebrow:after{content:"";height:1px;width:32px;background:var(--primary);opacity:.55}
+.wordmark{font-family:"Source Serif 4",Georgia,serif;font-size:24px;font-weight:700;color:var(--primary);margin-bottom:26px;letter-spacing:0.01em}
+.cover h1{font-size:52px;line-height:1.06;margin:0 0 18px;max-width:860px}
+.cover .lede{font-size:19px;line-height:1.75;color:#34413A;max-width:760px;margin:0}
+.cover-rule{margin:28px 0 0;width:100%;max-width:520px}
+.rule-double{height:6px;border-top:2px solid var(--primary);border-bottom:1px solid var(--primary);opacity:.85}
+.cover-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:34px;max-width:900px;position:relative}
+.meta-item{padding-top:10px;border-top:1px solid #CFC5AF}
+.meta-item .label{display:block;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted-ink);margin-bottom:6px}
+.meta-item .value{font-size:15px;line-height:1.6;color:var(--ink)}
+.cover-bottom{display:flex;justify-content:space-between;gap:24px;align-items:flex-end;margin-top:42px;position:relative}
+.cover-note{max-width:640px;font-size:13px;color:var(--muted-ink);line-height:1.7}
+.cover-badge{border:1px solid var(--border);background:var(--card);padding:12px 16px;border-radius:8px;font-size:13px;color:var(--muted-ink);min-width:250px}
+.cover-badge strong{display:block;color:var(--ink);margin-bottom:4px;font-size:14px}
+
+.frontmatter{margin-top:28px;display:grid;grid-template-columns:1.6fr 1fr;gap:24px}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px 24px 20px}
+.panel h2{font-size:26px;margin-bottom:6px}
+.panel .sub{color:var(--muted-ink);margin-bottom:16px}
+.toc{columns:2;column-gap:28px;list-style:none;margin:0;padding:0}
+.toc li{break-inside:avoid;margin:0 0 9px;padding-left:0}
+.toc a{text-decoration:none;color:var(--ink);display:flex;gap:10px;align-items:baseline}
+.toc a:hover{color:var(--primary);text-decoration:underline}
+.toc .n{min-width:28px;color:var(--primary);font-weight:700;font-variant-numeric:tabular-nums}
+.toc .t{border-bottom:1px dotted #CFC6B2;flex:1;padding-bottom:2px}
+.about-list{margin:0;padding-left:18px}
+.about-list li{margin:0 0 8px}
+.callout{margin-top:16px;padding:14px 16px;border-radius:8px;border:1px solid #D8CDA8;background:#FBF3DF;color:#4A3D1A;font-size:14px;line-height:1.7}
+.callout strong{color:#3A2E10}
+.chapter{margin-top:30px;padding:30px 30px 24px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}
+.chapter-header{margin-bottom:20px}
+.chapter-kicker{display:flex;align-items:center;gap:14px;color:var(--primary);font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:10px}
+.chapter-kicker:after{content:"";height:1px;flex:1;background:#CFC6AF;max-width:220px}
+.chapter h2{font-size:34px;margin:0 0 8px}
+.chapter .lead{font-size:17px;color:#36433C;line-height:1.75;max-width:900px;margin:0}
+.chapter-rule{margin-top:16px;max-width:420px}
+
+h3{font-size:22px;margin:24px 0 10px}
+h4{font-size:16px;margin:16px 0 8px;font-family:"Public Sans",system-ui,sans-serif;font-weight:700}
+.section-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+.section-grid.reverse{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+.section-grid.reverse > :first-child{order:2}
+
+.figure{margin:14px 0 18px}
+.figure-frame{background:#EFE8D8;border:1px solid var(--border);border-radius:8px;padding:10px}
+.figure img{width:100%;height:auto;border-radius:4px;border:1px solid #D6CDBB;background:#fff}
+figcaption{margin-top:10px;font-size:13px;line-height:1.7;color:var(--muted-ink)}
+figcaption strong{color:var(--primary)}
+.fig-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:10px 0 8px}
+.fig-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fig-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+.table-wrap{overflow:auto;margin:10px 0 16px;border:1px solid var(--border);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px;background:#FCFAF5}
+th,td{padding:10px 12px;border-bottom:1px solid #DDD4C2;vertical-align:top;text-align:left}
+th{background:var(--muted);color:#223029;font-weight:700;font-size:13px}
+tr:last-child td{border-bottom:none}
+
+.steps{counter-reset:step;list-style:none;margin:8px 0 16px;padding:0}
+.steps li{counter-increment:step;position:relative;padding-left:42px;margin:0 0 12px}
+.steps li:before{content:counter(step);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:999px;background:#DCE7E0;color:var(--primary);font-size:13px;font-weight:700;line-height:26px;text-align:center;border:1px solid #B9CCBE}
+
+.note{padding:14px 16px;border-left:4px solid var(--primary);background:#EDF2EE;border-radius:0 8px 8px 0;margin:12px 0 16px;font-size:14px}
+.warn{padding:14px 16px;border-left:4px solid #B56A2B;background:#FBF2E4;border-radius:0 8px 8px 0;margin:12px 0 16px;font-size:14px}
+.danger{padding:14px 16px;border-left:4px solid #A63A2F;background:#FAEEEC;border-radius:0 8px 8px 0;margin:12px 0 16px;font-size:14px}
+
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid transparent;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok);border-color:#B7D2C3}
+.badge.warn{background:var(--warn-bg);color:var(--warn);border-color:#E6CFA0}
+.badge.muted{background:#E8E4DA;color:#3F463F;border-color:#D4CDC0}
+.badge.danger{background:var(--danger-bg);color:var(--danger);border-color:#E5BEB7}
+.cols-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.checklist{list-style:none;margin:0;padding:0}
+.checklist li{position:relative;padding-left:30px;margin:0 0 10px}
+.checklist li:before{content:"â˜";position:absolute;left:0;top:0;color:var(--primary);font-size:16px}
+.glossary{columns:2;column-gap:28px}
+.glossary dt{font-weight:700;color:#1E332A;margin-top:8px;break-inside:avoid}
+.glossary dd{margin:2px 0 10px 0;color:#3E4944;break-inside:avoid}
+.ref{color:var(--primary);font-weight:600}
+.footer-note{margin-top:22px;padding:16px 4px 0;color:var(--muted-ink);font-size:13px;text-align:center}
+
+@media (max-width:980px){
+  .cover h1{font-size:42px}
+  .cover-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .frontmatter,.section-grid,.section-grid.reverse,.cols-2{grid-template-columns:1fr}
+  .section-grid.reverse > :first-child{order:0}
+  .toc,.glossary{columns:1}
+  .fig-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fig-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .page-shell{padding:16px 14px 40px}
+  .cover{padding:28px 20px;min-height:auto}
+  .cover h1{font-size:34px}
+  .cover .lede{font-size:17px}
+  .cover-meta{grid-template-columns:1fr}
+  .chapter{padding:22px 18px}
+  .chapter h2{font-size:29px}
+  .fig-grid,.fig-grid.three,.fig-grid.four{grid-template-columns:1fr}
+}
+/* Print / PDF */
+@page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+@media print {
+  html{scroll-behavior:auto}
+  body{background:#fff}
+  .page-shell{max-width:none;padding:0}
+  .cover{min-height:250mm;border:1px solid #D8CEBB;border-radius:0;page-break-after:always;break-after:page}
+  .frontmatter{page-break-after:always;break-after:page}
+  .chapter{margin-top:0;border:none;border-radius:0;padding:0 0 8px;background:transparent;page-break-before:always;break-before:page}
+  .chapter:first-of-type{page-break-before:auto;break-before:auto}
+  .panel{box-shadow:none}
+  .figure,.table-wrap,.note,.warn,.danger,.callout{break-inside:avoid;page-break-inside:avoid}
+  h2,h3,h4{break-after:avoid;page-break-after:avoid}
+  a{color:inherit;text-decoration:none}
+  .toc a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<div class="page-shell">
+
+  <header class="cover" id="sampul">
+    <div class="cover-top">
+      <div class="wordmark">WeAct</div>
+      <div class="eyebrow">Buku pedoman pengguna</div>
+      <h1>Panduan WeAct untuk pekerjaan kantor sehari-hari</h1>
+      <p class="lede">Buku ini menjelaskan cara memakai WeAct langkah demi langkah: dari masuk ke aplikasi, membaca kalender, mengerjakan tugas, mengelola proyek, memproses persetujuan, menindaklanjuti disposisi surat, sampai menyimpan berkas di Drive. Setiap bagian dilengkapi tangkapan layar agar mudah diikuti.</p>
+      <div class="cover-rule"><div class="rule-double"></div></div>
+      <div class="cover-meta">
+        <div class="meta-item"><span class="label">Untuk</span><span class="value">Pegawai, pimpinan unit, dan Kepala Kantor</span></div>
+        <div class="meta-item"><span class="label">Versi panduan</span><span class="value">17 Desember 2026</span></div>
+        <div class="meta-item"><span class="label">Cakupan</span><span class="value">Mulai, Kalender, Tugas, Proyek, Persetujuan, Disposisi, Drive, Organisasi, Pengguna, Dashboard Pimpinan, Audit, Pengaturan</span></div>
+        <div class="meta-item"><span class="label">Bahasa</span><span class="value">Indonesia</span></div>
+      </div>
+    </div>
+    <div class="cover-bottom">
+      <p class="cover-note">Panduan ini disusun mengikuti tampilan dan alur WeAct per 17 Desember 2026. Jika kantor Anda memperbarui WeAct, nama menu atau tombol bisa sedikit berubah, tetapi pola kerjanya tetap sama.</p>
+      <div class="cover-badge"><strong>Cara memakai buku ini</strong>Gunakan Daftar Isi untuk langsung menuju modul yang Anda butuhkan. Lihat bagian "Mulai di sini" bila ini pertama kali Anda memakai WeAct.</div>
+    </div>
+  </header>
+
+  <section class="frontmatter" aria-label="Pengantar">
+    <nav class="panel" aria-labelledby="daftar-isi">
+      <h2 id="daftar-isi">Daftar isi</h2>
+      <p class="sub">Klik judul bab untuk langsung menuju bagian yang diinginkan.</p>
+      <ol class="toc">
+        <li><a href="#bab-1"><span class="n">1.</span><span class="t">Mengenal WeAct</span></a></li>
+        <li><a href="#bab-2"><span class="n">2.</span><span class="t">Masuk, tur, dan antarmuka</span></a></li>
+        <li><a href="#bab-3"><span class="n">3.</span><span class="t">Peran dan izin akses</span></a></li>
+        <li><a href="#bab-4"><span class="n">4.</span><span class="t">Mulai dan Kalender</span></a></li>
+        <li><a href="#bab-5"><span class="n">5.</span><span class="t">Tugas</span></a></li>
+        <li><a href="#bab-6"><span class="n">6.</span><span class="t">Proyek</span></a></li>
+        <li><a href="#bab-7"><span class="n">7.</span><span class="t">Persetujuan</span></a></li>
+        <li><a href="#bab-8"><span class="n">8.</span><span class="t">Disposisi surat</span></a></li>
+        <li><a href="#bab-9"><span class="n">9.</span><span class="t">Drive</span></a></li>
+        <li><a href="#bab-10"><span class="n">10.</span><span class="t">Organisasi</span></a></li>
+        <li><a href="#bab-11"><span class="n">11.</span><span class="t">Pengguna dan alur persetujuan</span></a></li>
+        <li><a href="#bab-12"><span class="n">12.</span><span class="t">Dashboard Pimpinan dan Audit</span></a></li>
+        <li><a href="#bab-13"><span class="n">13.</span><span class="t">Pengaturan dan notifikasi</span></a></li>
+        <li><a href="#bab-14"><span class="n">14.</span><span class="t">Bekerja dari ponsel</span></a></li>
+        <li><a href="#bab-15"><span class="n">15.</span><span class="t">Checklist, tanya jawab, glosarium</span></a></li>
+      </ol>
+    </nav>
+    <div class="panel" id="tentang">
+      <h2>Tentang buku ini</h2>
+      <p class="sub">Hal penting sebelum mulai.</p>
+      <ul class="about-list">
+        <li><strong>Gambar mengikuti tampilan nyata.</strong> Tangkapan layar di buku ini diambil dari aplikasi WeAct yang berjalan, bukan gambar contoh.</li>
+        <li><strong>Contoh data bersifat contoh.</strong> Nama orang, tugas, proyek, surat, dan berkas yang terlihat pada gambar adalah data contoh untuk penjelasan.</li>
+        <li><strong>Akses bergantung pada peran.</strong> Menu yang Anda lihat bisa berbeda dengan gambar karena peran, unit, atau jabatan Anda berbeda.</li>
+        <li><strong>Gunakan data asli dengan hati-hati.</strong> Tindakan seperti mengirim pengajuan, mencatat surat, menghapus berkas, atau menonaktifkan akun memengaruhi data kantor.</li>
+      </ul>
+      <div class="callout"><strong>Catatan tampilan:</strong> Pada beberapa tangkapan layar terlihat label <em>Mode pengembangan</em> di menu samping. Label ini hanya muncul pada lingkungan pengujian dan <strong>tidak akan muncul</strong> pada WeAct kantor yang dipakai sehari-hari.</div>
+    </div>
+  </section>
+  <main>
+    <section class="chapter" id="bab-1">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 1</div>
+        <h2>Mengenal WeAct</h2>
+        <p class="lead">WeAct adalah ruang kerja kantor untuk mencatat, membagi, dan menindaklanjuti pekerjaan. Alih-alih memisahkan agenda, tugas, surat, dan arsip di banyak tempat, WeAct menghubungkannya dalam satu alur yang bisa dilacak.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>Apa yang dibantu WeAct</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Kebutuhan</th><th>Modul di WeAct</th><th>Hasil yang diharapkan</th></tr></thead>
+              <tbody>
+                <tr><td>Melihat tenggat dan agenda kerja</td><td><strong>Kalender</strong></td><td>Tahu pekerjaan yang perlu ditangani hari ini.</td></tr>
+                <tr><td>Membagi pekerjaan harian</td><td><strong>Tugas</strong></td><td>Setiap tugas punya pelaksana, status, tenggat, dan diskusi.</td></tr>
+                <tr><td>Mengelola pekerjaan besar tim</td><td><strong>Proyek</strong></td><td>Tugas dikelompokkan, punya milestone, papan kerja, dan anggota.</td></tr>
+                <tr><td>Meminta keputusan resmi</td><td><strong>Persetujuan</strong></td><td>Pengajuan berjalan lewat tahap penyetuju yang jelas.</td></tr>
+                <tr><td>Mencatat dan meneruskan surat masuk</td><td><strong>Disposisi</strong></td><td>Surat punya nomor agenda, penerima, arahan, dan status tindak lanjut.</td></tr>
+                <tr><td>Menyimpan arsip berkas unit</td><td><strong>Drive</strong></td><td>Berkas tersimpan rapi per ruang kerja/folder dan bisa dibagikan.</td></tr>
+                <tr><td>Menata susunan kantor</td><td><strong>Organisasi</strong></td><td>Unit, tim, jabatan, dan keanggotaan menjadi dasar akses.</td></tr>
+                <tr><td>Mengelola akun pegawai</td><td><strong>Pengguna</strong></td><td>Kepala Kantor membuat akun dan mengatur peran.</td></tr>
+                <tr><td>Memantau kinerja unit</td><td><strong>Dashboard Pimpinan</strong></td><td>Pimpinan melihat beban kerja, keterlambatan, dan hambatan.</td></tr>
+                <tr><td>Memeriksa jejak aktivitas</td><td><strong>Audit</strong></td><td>Aktivitas penting tercatat untuk pemeriksaan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <figure class="figure">
+            <div class="figure-frame"><img src="gambar/02-tur-sambutan.png" alt="Layar sambutan tur aplikasi WeAct" loading="eager"></div>
+            <figcaption><strong>Gambar 1.1.</strong> Saat pertama kali masuk, WeAct menampilkan tur singkat yang memperkenalkan bagian utama aplikasi.</figcaption>
+          </figure>
+          <div class="note"><strong>Prinsip penting:</strong> WeAct menyesuaikan tampilan dengan peran Anda. Jika sebuah menu tidak muncul, biasanya itu karena akses Anda memang berbeda, bukan karena aplikasi bermasalah.</div>
+        </div>
+      </div>
+
+      <h3>Istilah yang sering muncul</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Istilah</th><th>Arti singkat</th></tr></thead>
+          <tbody>
+            <tr><td>Unit</td><td>Bagian, subbagian, atau tim dalam struktur kantor.</td></tr>
+            <tr><td>Jabatan</td><td>Posisi formal di unit, misalnya Kepala Bagian atau Staf.</td></tr>
+            <tr><td>Keanggotaan</td><td>Hubungan pegawai dengan unit/tim pada jabatan tertentu.</td></tr>
+            <tr><td>Peran</td><td>Tingkat akses pengguna di WeAct (Kepala Kantor, Wakil Kepala, Kepala Bagian, Kepala Subbagian, Ketua Tim, Staf).</td></tr>
+            <tr><td>Ruang kerja (Drive)</td><td>Area penyimpanan bersama untuk unit/tim/proyek tertentu.</td></tr>
+            <tr><td>Disposisi</td><td>Arahan pimpinan atas surat masuk kepada penerima tertentu.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="chapter" id="bab-2">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 2</div>
+        <h2>Masuk, tur, dan antarmuka</h2>
+        <p class="lead">Bagian ini menjelaskan cara masuk ke WeAct, apa yang ditampilkan saat pertama kali membuka aplikasi, dan fungsi area utama pada layar.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>2.1 Masuk ke WeAct</h3>
+          <ol class="steps">
+            <li>Buka alamat WeAct kantor Anda.</li>
+            <li>Isi <strong>Email</strong> dan <strong>Kata sandi</strong>.</li>
+            <li>Klik <strong>Masuk</strong>.</li>
+          </ol>
+          <p>Setelah berhasil, Anda akan masuk ke halaman <strong>Kalender</strong>. Dari sana, buka menu <strong>Mulai</strong> untuk melihat langkah awal yang disarankan untuk peran Anda.</p>
+          <div class="warn"><strong>Penting:</strong> Akun WeAct tidak dibuat sendiri. Kepala Kantor membuat akun dari menu <strong>Pengguna</strong>. Kata sandi sementara hanya ditampilkan sekali saat akun dibuat atau saat kata sandi diatur ulang.</div>
+          <h4>Jika tidak bisa masuk</h4>
+          <ul>
+            <li>Periksa kembali penulisan email dan kata sandi.</li>
+            <li>Jika lupa kata sandi, hubungi Kepala Kantor untuk membuat kata sandi sementara baru.</li>
+            <li>Jika akun dinonaktifkan, akun tidak bisa dipakai masuk sampai diaktifkan kembali oleh Kepala Kantor.</li>
+          </ul>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/01-masuk.png" alt="Halaman masuk WeAct dengan kolom email dan kata sandi" loading="eager"></div>
+          <figcaption><strong>Gambar 2.1.</strong> Halaman masuk WeAct. Gunakan akun yang diberikan oleh administrator/kepala kantor.</figcaption>
+        </figure>
+      </div>
+
+      <h3>2.2 Tur singkat saat pertama kali</h3>
+      <p>Pada kunjungan pertama (per akun di peramban tersebut), WeAct menampilkan tur aplikasi. Tur ini tidak mengubah data apa pun; fungsinya hanya mengenalkan layar utama.</p>
+      <div class="fig-grid">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/02-tur-sambutan.png" alt="Langkah tur sambutan WeAct" loading="eager"></div>
+          <figcaption><strong>Gambar 2.2.</strong> Sambutan tur. Gunakan <strong>Mulai tur</strong> untuk melanjutkan, atau <strong>Lewati tur</strong> untuk menutup.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/03-tur-navigasi.png" alt="Tur menjelaskan navigasi utama" loading="eager"></div>
+          <figcaption><strong>Gambar 2.3.</strong> Tur menjelaskan menu navigasi utama di sisi kiri.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/04-tur-mulai.png" alt="Tur menjelaskan menu Mulai" loading="eager"></div>
+          <figcaption><strong>Gambar 2.4.</strong> Menu <strong>Mulai</strong> merangkum langkah pertama sesuai peran.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/05-tur-kalender.png" alt="Tur menjelaskan kalender" loading="eager"></div>
+          <figcaption><strong>Gambar 2.5.</strong> Kalender adalah beranda setelah masuk: tempat melihat tenggat, pengajuan, dan disposisi.</figcaption>
+        </figure>
+      </div>
+      <div class="note"><strong>Mengulang tur:</strong> Anda bisa membuka tur lagi dari menu akun di kiri bawah lalu pilih <strong>Tur aplikasi</strong> (lihat Gambar 2.7), atau dari tombol <strong>Ulangi tur</strong> di halaman Mulai.</div>
+
+      <h3>2.3 Mengenal area layar</h3>
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/06-tur-menu.png" alt="Tur menjelaskan menu akun" loading="eager"></div>
+          <figcaption><strong>Gambar 2.6.</strong> Bagian akun menampilkan nama, peran, Pengaturan, Tur aplikasi, dan Keluar.</figcaption>
+        </figure>
+        <div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Area</th><th>Fungsi</th></tr></thead>
+              <tbody>
+                <tr><td>Menu samping</td><td>Pintu masuk ke semua modul: Mulai, Kalender, Tugas, Proyek, Persetujuan, Disposisi, Drive, Organisasi, dan menu admin bila ada.</td></tr>
+                <tr><td>Judul halaman</td><td>Menunjukkan modul yang sedang dibuka dan tindakan utama (misalnya tombol tambah).</td></tr>
+                <tr><td>Lonceng notifikasi</td><td>Menampilkan pembaruan terbaru. Angka kecil berarti ada notifikasi belum dibaca.</td></tr>
+                <tr><td>Menu akun (kiri bawah)</td><td>Membuka <strong>Pengaturan</strong>, mengulang <strong>Tur aplikasi</strong>, atau <strong>Keluar</strong>.</td></tr>
+                <tr><td>Area kerja utama</td><td>Tempat membaca daftar, mengisi formulir, dan melihat detail pekerjaan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small muted">Di ponsel, menu samping disembunyikan di balik tombol menu. Lihat Bab 14.</p>
+        </div>
+      </div>
+
+      <figure class="figure" style="max-width:520px">
+        <div class="figure-frame"><img src="gambar/07-menu-akun.png" alt="Menu akun terbuka menampilkan Pengaturan, Tur aplikasi, dan Keluar" loading="eager"></div>
+        <figcaption><strong>Gambar 2.7.</strong> Menu akun di kiri bawah. Dari sini Anda bisa membuka Pengaturan, mengulang tur, atau keluar.</figcaption>
+      </figure>
+    </section>
+    <section class="chapter" id="bab-3">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 3</div>
+        <h2>Peran dan izin akses</h2>
+        <p class="lead">Hak akses di WeAct ditentukan oleh peran, jabatan, keanggotaan unit, serta keterlibatan Anda pada proyek atau disposisi. Bab ini membantu memahami mengapa suatu tombol terlihat atau tidak.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <h3>3.1 Enam peran</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Peran</th><th>Tanggung jawab umum</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Kepala Kantor</strong></td><td>Administrator sistem. Mengelola pengguna, organisasi, alur persetujuan, registrar surat, instruksi disposisi, serta memiliki akses penuh.</td></tr>
+            <tr><td><strong>Wakil Kepala</strong></td><td>Melihat cakupan kantor secara luas, membantu kepemimpinan, dan mengelola pekerjaan lintas unit sesuai wewenang.</td></tr>
+            <tr><td><strong>Kepala Bagian</strong></td><td>Memimpin bagian, membuat/mengelola tugas dan proyek unit, memantau pelaksanaan.</td></tr>
+            <tr><td><strong>Kepala Subbagian</strong></td><td>Memimpin subbagian, mengelola tugas/proyek di cakupannya, menindaklanjuti disposisi.</td></tr>
+            <tr><td><strong>Ketua Tim</strong></td><td>Memimpin tim, membagi tugas kepada anggota, dan mengelola pekerjaan tim.</td></tr>
+            <tr><td><strong>Staf</strong></td><td>Mengerjakan tugas yang diberikan, berkolaborasi, mengajukan persetujuan bila perlu, dan menindaklanjuti disposisi yang diterima.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>3.2 Ringkasan kemampuan</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Kemampuan</th><th>Staf</th><th>Pimpinan unit/tim</th><th>Wakil Kepala</th><th>Kepala Kantor</th></tr></thead>
+          <tbody>
+            <tr><td>Melihat Kalender/Tugas sesuai cakupan</td><td>Ya</td><td>Ya</td><td>Ya (luas)</td><td>Ya (semua)</td></tr>
+            <tr><td>Membuat tugas mandiri</td><td>Tidak</td><td>Ya</td><td>Ya</td><td>Ya</td></tr>
+            <tr><td>Membuat tugas di dalam proyek</td><td>Ya, bila anggota proyek (Ketua/Anggota)</td><td>Ya, bila anggota proyek</td><td>Ya, bila anggota proyek</td><td>Ya</td></tr>
+            <tr><td>Membuat proyek</td><td>Tidak</td><td>Ya, untuk unit yang dikelola</td><td>Ya</td><td>Ya</td></tr>
+            <tr><td>Mengajukan persetujuan</td><td>Ya (perlu unit kerja)</td><td>Ya</td><td>Ya</td><td>Ya</td></tr>
+            <tr><td>Menyetujui tahap yang ditugaskan</td><td>Ya, jika ditunjuk</td><td>Ya</td><td>Ya</td><td>Ya</td></tr>
+            <tr><td>Mencatat surat masuk</td><td>Hanya bila registrar unit</td><td>Hanya bila registrar unit</td><td>Hanya bila registrar unit</td><td>Ya, semua unit</td></tr>
+            <tr><td>Mengelola Organisasi</td><td>Tidak</td><td>Tidak</td><td>Ya</td><td>Ya</td></tr>
+            <tr><td>Mengelola Pengguna</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya</td></tr>
+            <tr><td>Mengelola Alur Persetujuan / Pengaturan surat</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya</td></tr>
+            <tr><td>Melihat Dashboard Pimpinan</td><td>Tidak</td><td>Ya</td><td>Ya</td><td>Ya</td></tr>
+            <tr><td>Melihat Audit</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya (dan auditor yang ditunjuk)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note"><strong>Catatan penting:</strong> Peran bukan satu-satunya penentu. Contoh: staf biasa tidak bisa membuat tugas mandiri, tetapi staf yang menjadi <em>Anggota</em> proyek bisa membuat tugas di dalam proyek itu. Pengamat proyek (viewer) hanya bisa membaca.</div>
+    </section>
+    <section class="chapter" id="bab-4">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 4</div>
+        <h2>Mulai dan Kalender</h2>
+        <p class="lead">Setelah masuk, dua tempat paling berguna untuk orientasi harian adalah <strong>Mulai</strong> dan <strong>Kalender</strong>. Mulai memberi arah langkah pertama; Kalender memberi gambaran pekerjaan yang perlu ditangani.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>4.1 Halaman Mulai</h3>
+          <p>Menu <strong>Mulai</strong> menampilkan daftar langkah sesuai peran Anda. Setiap langkah berisi penjelasan singkat dan tombol untuk membuka modul yang terkait.</p>
+          <ul>
+            <li><strong>Kepala Kantor</strong> melihat langkah penyiapan kantor: isi struktur organisasi, buat akun pegawai, tentukan registrar surat, siapkan alur persetujuan, lalu buat pekerjaan pertama. Status langkah dihitung otomatis dari data kantor.</li>
+            <li><strong>Wakil Kepala dan pimpinan unit</strong> diarahkan untuk memeriksa unit/jabatan, membuat proyek/tugas, meninjau Dashboard Pimpinan, dan mengenal Persetujuan.</li>
+            <li><strong>Staf</strong> diarahkan untuk membuka Kalender, mengerjakan tugas, membaca disposisi, dan mengatur notifikasi.</li>
+          </ul>
+          <p>Jika Anda butuh mengulang pengenalan antarmuka, klik <strong>Ulangi tur</strong> di bagian atas halaman Mulai.</p>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/08-mulai.png" alt="Halaman Mulai menampilkan langkah awal sesuai peran" loading="eager"></div>
+          <figcaption><strong>Gambar 4.1.</strong> Halaman Mulai. Langkah ditampilkan sesuai peran pengguna, lengkap dengan tombol aksi ke modul terkait.</figcaption>
+        </figure>
+      </div>
+
+      <h3>4.2 Kalender sebagai beranda</h3>
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/09-kalender.png" alt="Halaman Kalender WeAct" loading="eager"></div>
+          <figcaption><strong>Gambar 4.2.</strong> Kalender menampilkan tugas berdasarkan tanggal. Dari sini Anda bisa langsung membuka tugas atau melihat ringkasan pekerjaan.</figcaption>
+        </figure>
+        <div>
+          <p>Kalender adalah halaman awal setelah masuk. Gunakan kalender untuk:</p>
+          <ul>
+            <li>Melihat tugas yang jatuh tempo hari ini atau tanggal tertentu.</li>
+            <li>Membuka detail tugas dengan mengklik item pada kalender.</li>
+            <li>Memantau pengajuan persetujuan yang menunggu tindakan Anda.</li>
+            <li>Memantau disposisi yang perlu ditindaklanjuti.</li>
+          </ul>
+          <div class="note"><strong>Catatan:</strong> Kalender bukan tempat membuat tugas. Tugas dibuat dari menu <strong>Tugas</strong> atau dari dalam <strong>Proyek</strong>.</div>
+        </div>
+      </div>
+
+      <figure class="figure">
+        <div class="figure-frame"><img src="gambar/10-kalender-agenda.png" alt="Tampilan agenda kalender" loading="eager"></div>
+        <figcaption><strong>Gambar 4.3.</strong> Tampilan agenda/tanggal pada Kalender membantu melihat daftar pekerjaan secara kronologis.</figcaption>
+      </figure>
+    </section>
+    <section class="chapter" id="bab-5">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 5</div>
+        <h2>Tugas</h2>
+        <p class="lead">Modul <strong>Tugas</strong> dipakai untuk membagi pekerjaan, menetapkan pelaksana, memantau progres, dan menyimpan diskusi. Setiap tugas punya status, prioritas, tenggat, dan riwayat.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>5.1 Melihat daftar tugas</h3>
+          <p>Buka menu <strong>Tugas</strong> untuk melihat tugas yang relevan dengan Anda. Dari daftar ini Anda bisa mencari tugas, memfilter, dan membuka detail.</p>
+          <p>Informasi yang biasa tampil pada daftar:</p>
+          <ul>
+            <li>Judul tugas dan konteksnya.</li>
+            <li>Status dan prioritas.</li>
+            <li>Pelaksana.</li>
+            <li>Tenggat dan progres.</li>
+          </ul>
+          <h4>Status tugas</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Status</th><th>Artinya</th></tr></thead>
+              <tbody>
+                <tr><td><span class="badge muted">Belum dikerjakan</span></td><td>Tugas sudah tercatat, tetapi belum mulai.</td></tr>
+                <tr><td><span class="badge warn">Sedang dikerjakan</span></td><td>Tugas sedang dikerjakan.</td></tr>
+                <tr><td><span class="badge ok">Selesai</span></td><td>Pekerjaan sudah selesai.</td></tr>
+                <tr><td><span class="badge muted">Dibatalkan</span></td><td>Tugas tidak dilanjutkan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/12-tugas-daftar.png" alt="Daftar tugas di WeAct" loading="eager"></div>
+          <figcaption><strong>Gambar 5.1.</strong> Daftar tugas. Gunakan filter/pencarian untuk menemukan tugas, lalu klik judul untuk membuka detail.</figcaption>
+        </figure>
+      </div>
+
+      <h3>5.2 Membuat tugas baru</h3>
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/13-tugas-form.png" alt="Form tambah tugas" loading="eager"></div>
+          <figcaption><strong>Gambar 5.2.</strong> Form tugas baru. Isi judul, uraian, unit, pelaksana, prioritas, tanggal, dan proyek/milestone bila perlu.</figcaption>
+        </figure>
+        <div>
+          <p>Tombol <strong>Tambah tugas</strong> tersedia untuk pimpinan (bukan staf). Langkah umum:</p>
+          <ol class="steps">
+            <li>Buka menu <strong>Tugas</strong>.</li>
+            <li>Klik <strong>Tambah tugas</strong>.</li>
+            <li>Isi <strong>Judul</strong> (wajib, 3â€“160 karakter) dan <strong>Uraian</strong> bila perlu (maks. 5.000 karakter).</li>
+            <li>Pilih <strong>Unit</strong>, <strong>Pelaksana</strong> (opsional), dan <strong>Prioritas</strong>.</li>
+            <li>Tentukan <strong>Tanggal mulai</strong> dan <strong>Tenggat</strong>.</li>
+            <li>Bila tugas terkait proyek, pilih <strong>Proyek</strong> dan <strong>Milestone</strong> (milestone hanya bisa dipilih setelah proyek dipilih).</li>
+            <li>Simpan tugas.</li>
+          </ol>
+          <div class="warn"><strong>Untuk staf:</strong> staf tidak dapat membuat tugas mandiri. Jika Anda anggota proyek dengan peran Ketua/Anggota, Anda bisa membuat tugas dari dalam proyek tersebut. Jika bukan, minta pimpinan membuat tugas atau memasukkan Anda ke proyek.</div>
+        </div>
+      </div>
+
+      <h3>5.3 Detail tugas, progres, dan kolaborator</h3>
+      <p>Buka tugas untuk melihat rincian lengkap. Halaman detail adalah tempat memperbarui status, progres, sub-tugas, kolaborator, lampiran, dan diskusi.</p>
+      <figure class="figure">
+        <div class="figure-frame"><img src="gambar/14b-tugas-detail-lengkap.png" alt="Halaman detail tugas lengkap" loading="eager"></div>
+        <figcaption><strong>Gambar 5.3.</strong> Detail tugas menampilkan status, progres, informasi tugas, kolaborator, berkas Drive, dan area diskusi dalam satu layar.</figcaption>
+      </figure>
+
+      <div class="cols-2">
+        <div>
+          <h4>Yang bisa dilakukan di detail tugas</h4>
+          <ul>
+            <li><strong>Ubah status/progres:</strong> pelaksana dan kolaborator dapat memperbarui status serta progres (0â€“100%).</li>
+            <li><strong>Sub-tugas:</strong> pecah pekerjaan besar menjadi langkah-langkah kecil dengan pelaksana/prioritas/tenggat sendiri.</li>
+            <li><strong>Kolaborator:</strong> tambahkan rekan yang ikut mengerjakan. Kolaborator bisa memperbarui status/progres dan ikut diskusi.</li>
+            <li><strong>Tautkan berkas Drive:</strong> gunakan tombol <strong>Tautkan dokumen</strong> atau <strong>Tautkan folder</strong> agar berkas mudah ditemukan dari tugas.</li>
+            <li><strong>Hapus tugas:</strong> tersedia untuk pihak berwenang (lihat tabel izin).</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Siapa boleh mengubah apa</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tindakan</th><th>Siapa</th></tr></thead>
+              <tbody>
+                <tr><td>Ubah seluruh isi tugas</td><td>Pembuat tugas, pimpinan dengan akses unit, Ketua/Anggota proyek terkait, Kepala/Wakil Kepala.</td></tr>
+                <tr><td>Ubah status &amp; progres</td><td>Pelaksana, kolaborator, dan pihak yang boleh ubah isi.</td></tr>
+                <tr><td>Kelola kolaborator</td><td>Pihak yang boleh ubah isi, pelaksana, atau kolaborator.</td></tr>
+                <tr><td>Hapus tugas</td><td>Pembuat, pimpinan dengan akses unit, Ketua proyek (pengelola proyek), Kepala/Wakil Kepala.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h3>5.4 Diskusi, sebutan, dan lampiran</h3>
+      <div class="section-grid">
+        <div>
+          <p>Bagian diskusi dipakai untuk konteks pekerjaan: catatan progres, pertanyaan, atau keputusan kecil. Anda bisa menyebut rekan dengan <code>@nama</code> agar mereka mendapat notifikasi.</p>
+          <ul>
+            <li>Panjang komentar maksimal 2.000 karakter.</li>
+            <li>Maksimal 5 lampiran per komentar.</li>
+            <li>Ukuran lampiran komentar maksimal 10 MB per berkas.</li>
+            <li>Lampiran/diskusi hanya terlihat oleh pihak yang berhak melihat tugas.</li>
+          </ul>
+          <div class="note"><strong>Tips:</strong> Gunakan diskusi untuk hal yang berkaitan dengan tugas. Keputusan penting yang butuh persetujuan resmi sebaiknya diproses lewat modul <strong>Persetujuan</strong>.</div>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/15-tugas-komentar.png" alt="Area diskusi tugas dengan komentar" loading="eager"></div>
+          <figcaption><strong>Gambar 5.4.</strong> Diskusi tugas. Gunakan <code>@nama</code> untuk menyebut rekan dan tambahkan lampiran bila diperlukan.</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="chapter" id="bab-6">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 6</div>
+        <h2>Proyek</h2>
+        <p class="lead">Proyek mengelompokkan tugas-tugas yang punya tujuan yang sama. Gunakan proyek saat pekerjaan melibatkan banyak langkah, beberapa orang, atau perlu dipantau sebagai satu paket.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>6.1 Daftar proyek</h3>
+          <p>Menu <strong>Proyek</strong> menampilkan proyek yang dapat Anda akses. Dari sini Anda bisa membuka proyek, melihat status, dan (bila berwenang) membuat proyek baru.</p>
+          <p>Status proyek:</p>
+          <ul>
+            <li><span class="badge muted">Perencanaan</span> â€” masih disiapkan.</li>
+            <li><span class="badge ok">Aktif</span> â€” sedang berjalan.</li>
+            <li><span class="badge warn">Ditunda</span> â€” tertahan sementara.</li>
+            <li><span class="badge ok">Selesai</span> â€” pekerjaan proyek selesai.</li>
+            <li><span class="badge muted">Dibatalkan</span> â€” tidak dilanjutkan.</li>
+          </ul>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/16-proyek-daftar.png" alt="Daftar proyek" loading="eager"></div>
+          <figcaption><strong>Gambar 6.1.</strong> Halaman daftar proyek.</figcaption>
+        </figure>
+      </div>
+
+      <h3>6.2 Membuat proyek</h3>
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/21-proyek-form.png" alt="Form proyek baru" loading="eager"></div>
+          <figcaption><strong>Gambar 6.2.</strong> Form pembuatan proyek. Kode proyek harus unik dan mudah dikenali.</figcaption>
+        </figure>
+        <div>
+          <p>Yang bisa membuat proyek: Kepala Kantor, Wakil Kepala, dan pimpinan unit untuk unit yang dikelola. Staf tidak dapat membuat proyek.</p>
+          <ol class="steps">
+            <li>Klik <strong>Tambah proyek</strong>.</li>
+            <li>Isi <strong>Nama proyek</strong> (3â€“160 karakter) dan <strong>Kode proyek</strong> (2â€“24 karakter, huruf/angka/titik/garis bawah/tanda hubung).</li>
+            <li>Isi deskripsi, unit, ketua proyek, status awal, dan tanggal.</li>
+            <li>Tambahkan anggota awal bila perlu. Ketua proyek otomatis menjadi anggota.</li>
+            <li>Simpan.</li>
+          </ol>
+        </div>
+      </div>
+
+      <h3>6.3 Halaman detail proyek</h3>
+      <p>Halaman proyek memiliki beberapa tab. Gunakan tab sesuai kebutuhan:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tab</th><th>Untuk apa</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Ringkasan</strong></td><td>Melihat gambaran umum: status, ketua, tenggat, progres, dan informasi utama.</td></tr>
+            <tr><td><strong>Kanban</strong></td><td>Memindahkan tugas antar status dengan papan kolom.</td></tr>
+            <tr><td><strong>Gantt</strong></td><td>Melihat rentang waktu tugas/milestone dalam bentuk garis waktu.</td></tr>
+            <tr><td><strong>Milestone</strong></td><td>Menandai tonggak penting dan tenggatnya.</td></tr>
+            <tr><td><strong>Anggota</strong></td><td>Mengelola siapa yang terlibat dan perannya di proyek.</td></tr>
+            <tr><td><strong>Riwayat</strong></td><td>Melihat catatan aktivitas proyek.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="fig-grid">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/17-proyek-ringkasan.png" alt="Tab ringkasan proyek" loading="eager"></div>
+          <figcaption><strong>Gambar 6.3.</strong> Tab Ringkasan proyek.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/18-proyek-kanban.png" alt="Tab Kanban proyek" loading="eager"></div>
+          <figcaption><strong>Gambar 6.4.</strong> Tab Kanban untuk memindahkan tugas antar status.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/19-proyek-gantt.png" alt="Tab Gantt proyek" loading="eager"></div>
+          <figcaption><strong>Gambar 6.5.</strong> Tab Gantt menampilkan rentang waktu pekerjaan.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/20-proyek-milestone.png" alt="Tab Milestone proyek" loading="eager"></div>
+          <figcaption><strong>Gambar 6.6.</strong> Tab Milestone untuk menandai tenggat penting.</figcaption>
+        </figure>
+      </div>
+
+      <h3>6.4 Anggota proyek dan tugas proyek</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Peran di proyek</th><th>Artinya</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Ketua</strong></td><td>Mengelola proyek dan tugas-tugasnya.</td></tr>
+            <tr><td><strong>Anggota</strong></td><td>Dapat mengerjakan dan mengubah tugas proyek sesuai hak akses.</td></tr>
+            <tr><td><strong>Pengamat</strong></td><td>Hanya membaca/memantau. Tidak bisa mengubah tugas.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note"><strong>Penting untuk staf:</strong> Anda bisa membuat tugas di dalam proyek bila menjadi <strong>Ketua</strong> atau <strong>Anggota</strong> proyek. Tugas proyek otomatis memakai unit proyek, dan pelaksana dipilih dari anggota proyek.</div>
+    </section>
+    <section class="chapter" id="bab-7">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 7</div>
+        <h2>Persetujuan</h2>
+        <p class="lead">Modul <strong>Persetujuan</strong> dipakai ketika sebuah pekerjaan perlu keputusan resmi: disetujui, diminta revisi, atau ditolak. Pengajuan berjalan mengikuti <em>alur persetujuan</em> yang sudah ditentukan.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>7.1 Cara membaca daftar persetujuan</h3>
+          <p>Buka menu <strong>Persetujuan</strong>. Di bagian atas ada tab:</p>
+          <ul>
+            <li><strong>Perlu tindakan</strong> â€” pengajuan yang menunggu keputusan Anda.</li>
+            <li><strong>Pengajuan saya</strong> â€” pengajuan yang Anda buat.</li>
+            <li><strong>Riwayat</strong> â€” pengajuan yang sudah selesai atau pernah Anda tangani.</li>
+            <li><strong>Unit saya</strong> â€” pengajuan dalam cakupan unit (berguna untuk pimpinan).</li>
+          </ul>
+          <p>Status pengajuan yang umum:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Status</th><th>Artinya</th></tr></thead>
+              <tbody>
+                <tr><td><span class="badge muted">Draf</span></td><td>Belum dikirim; masih bisa diubah.</td></tr>
+                <tr><td><span class="badge warn">Menunggu persetujuan</span></td><td>Sudah dikirim dan menunggu penyetuju.</td></tr>
+                <tr><td><span class="badge warn">Perlu revisi</span></td><td>Dikembalikan untuk diperbaiki.</td></tr>
+                <tr><td><span class="badge ok">Disetujui</span></td><td>Semua tahap selesai disetujui.</td></tr>
+                <tr><td><span class="badge danger">Ditolak</span></td><td>Pengajuan dihentikan pada tahap penolakan.</td></tr>
+                <tr><td><span class="badge muted">Dibatalkan</span></td><td>Dibatalkan oleh pengaju/admin.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/22-persetujuan-daftar.png" alt="Daftar persetujuan" loading="eager"></div>
+          <figcaption><strong>Gambar 7.1.</strong> Daftar persetujuan dengan tab Perlu tindakan, Pengajuan saya, Riwayat, dan Unit saya.</figcaption>
+        </figure>
+      </div>
+
+      <figure class="figure" style="max-width:980px">
+        <div class="figure-frame"><img src="gambar/22b-persetujuan-daftar-dewi.png" alt="Tampilan persetujuan untuk staf" loading="eager"></div>
+        <figcaption><strong>Gambar 7.2.</strong> Contoh tampilan sebagai staf/pengaju: fokus pada pengajuan yang Anda buat atau yang perlu Anda tindak lanjuti.</figcaption>
+      </figure>
+
+      <h3>7.2 Membuat pengajuan</h3>
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/23-persetujuan-form.png" alt="Form pengajuan persetujuan baru" loading="eager"></div>
+          <figcaption><strong>Gambar 7.3.</strong> Form pengajuan baru. Pilih alur, isi judul, tentukan subjek, lalu kirim atau simpan sebagai draf.</figcaption>
+        </figure>
+        <div>
+          <ol class="steps">
+            <li>Klik <strong>Ajukan persetujuan</strong>.</li>
+            <li>Pilih <strong>Alur persetujuan</strong> yang sesuai.</li>
+            <li>Isi <strong>Judul pengajuan</strong> dan <strong>Deskripsi</strong> (opsional).</li>
+            <li>Pilih <strong>Subjek pengajuan</strong>: tanpa subjek, tugas, proyek, atau dokumen. Jika memilih subjek, cari dan pilih item yang dimaksud.</li>
+            <li>Tambahkan <strong>Lampiran</strong> bila perlu.</li>
+            <li>Klik <strong>Kirim pengajuan</strong>, atau <strong>Simpan draf</strong> jika belum siap dikirim.</li>
+          </ol>
+          <div class="warn"><strong>Sebelum mengirim, pastikan:</strong> akun Anda memiliki unit kerja, ada alur yang berlaku, dan subjek sudah dipilih dengan benar. Lampiran maksimal 20 MB per berkas (PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPEG).</div>
+        </div>
+      </div>
+
+      <h3>7.3 Menyetujui, meminta revisi, atau menolak</h3>
+      <div class="section-grid">
+        <div>
+          <p>Jika Anda adalah penyetuju pada tahap yang sedang aktif, buka pengajuan dari tab <strong>Perlu tindakan</strong>.</p>
+          <ol class="steps">
+            <li>Periksa judul, deskripsi, lampiran, subjek, dan riwayat tahap.</li>
+            <li>Pilih tindakan: <strong>Setujui</strong>, <strong>Minta revisi</strong>, atau <strong>Tolak</strong>.</li>
+            <li>Isi catatan jika diperlukan. Untuk penolakan, catatan wajib (minimal 10 karakter) agar alasan jelas.</li>
+            <li>Konfirmasi tindakan.</li>
+          </ol>
+          <ul>
+            <li><strong>Setujui</strong> â€” pengajuan lanjut ke tahap berikutnya atau selesai.</li>
+            <li><strong>Minta revisi</strong> â€” pengaju memperbaiki lalu mengirim ulang.</li>
+            <li><strong>Tolak</strong> â€” pengajuan berhenti.</li>
+          </ul>
+          <p>Jika pengajuan Anda dikembalikan untuk revisi, buka detail pengajuan lalu gunakan <strong>Kirim ulang pengajuan</strong> setelah diperbaiki.</p>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/24-persetujuan-detail.png" alt="Detail pengajuan persetujuan" loading="eager"></div>
+          <figcaption><strong>Gambar 7.4.</strong> Detail pengajuan menampilkan status tahap, penyetuju, lampiran, dan tombol keputusan.</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="chapter" id="bab-8">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 8</div>
+        <h2>Disposisi surat</h2>
+        <p class="lead">Modul <strong>Disposisi</strong> dipakai untuk mencatat surat masuk, meneruskan arahan pimpinan, dan memantau tindak lanjut sampai selesai. Dengan modul ini, perjalanan surat tidak berhenti di pesan singkat atau buku agenda terpisah.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>8.1 Tampilan utama Disposisi</h3>
+          <p>Halaman Disposisi memiliki tiga tab:</p>
+          <ul>
+            <li><strong>Masuk</strong> â€” disposisi yang ditujukan kepada Anda dan perlu dibaca/ditindaklanjuti.</li>
+            <li><strong>Terkirim</strong> â€” disposisi yang Anda kirim, untuk memantau tindak lanjut penerima.</li>
+            <li><strong>Surat masuk</strong> â€” daftar surat yang tercatat. Dari sini registrar atau Kepala Kantor dapat mencatat surat baru.</li>
+          </ul>
+          <p>Status surat yang umum: <span class="badge muted">Tercatat</span>, <span class="badge warn">Dalam disposisi</span>, <span class="badge ok">Selesai</span>, <span class="badge muted">Diarsipkan</span>. Klasifikasi surat: Biasa, Penting, Segera, Rahasia.</p>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/25-disposisi-daftar.png" alt="Daftar disposisi masuk" loading="eager"></div>
+          <figcaption><strong>Gambar 8.1.</strong> Tab Masuk menampilkan disposisi yang perlu Anda tindak lanjuti.</figcaption>
+        </figure>
+      </div>
+
+      <div class="fig-grid">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/25c-disposisi-surat-masuk.png" alt="Tab Surat masuk pada modul Disposisi" loading="eager"></div>
+          <figcaption><strong>Gambar 8.2.</strong> Tab Surat masuk. Gunakan tombol <strong>Catat surat masuk</strong> untuk mendaftarkan surat baru.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/25b-disposisi-terkirim.png" alt="Tab Terkirim pada modul Disposisi" loading="eager"></div>
+          <figcaption><strong>Gambar 8.3.</strong> Tab Terkirim untuk memantau disposisi yang sudah Anda kirim.</figcaption>
+        </figure>
+      </div>
+
+      <h3>8.2 Mencatat surat masuk</h3>
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/26-disposisi-surat-baru.png" alt="Form catat surat masuk" loading="eager"></div>
+          <figcaption><strong>Gambar 8.4.</strong> Form pencatatan surat masuk. Nomor agenda dibuat otomatis saat surat disimpan.</figcaption>
+        </figure>
+        <div>
+          <p>Yang dapat mencatat surat: <strong>Kepala Kantor</strong> (semua unit) atau <strong>registrar</strong> yang ditunjuk untuk unit tujuan.</p>
+          <ol class="steps">
+            <li>Buka <strong>Disposisi</strong> &rarr; tab <strong>Surat masuk</strong>.</li>
+            <li>Klik <strong>Catat surat masuk</strong>.</li>
+            <li>Isi nomor surat, tanggal surat, tanggal diterima, pengirim, perihal, ringkasan (bila perlu), klasifikasi, unit tujuan, dan penerima pertama.</li>
+            <li>Lampirkan berkas surat (minimal 1 berkas; maksimal 20 MB per berkas; PDF/DOC/DOCX/PNG/JPEG).</li>
+            <li>Simpan. Sistem memberi nomor agenda otomatis.</li>
+          </ol>
+          <div class="warn"><strong>Perhatian:</strong> Tanggal surat/diterima tidak boleh di masa depan, dan tanggal diterima tidak boleh sebelum tanggal surat. Surat <strong>Rahasia</strong> hanya terlihat oleh pihak yang berhak.</div>
+        </div>
+      </div>
+
+      <h3>8.3 Membuat disposisi dan menindaklanjuti</h3>
+      <div class="section-grid">
+        <div>
+          <p>Penerima pertama (atau penerima yang berwenang) dapat membuat disposisi untuk meneruskan arahan.</p>
+          <ol class="steps">
+            <li>Buka detail surat/disposisi.</li>
+            <li>Klik <strong>Disposisikan</strong>.</li>
+            <li>Tulis arahan, pilih tenggat, pilih minimal satu instruksi, dan pilih penerima.</li>
+            <li>Simpan. Penerima akan menerima disposisi masuk.</li>
+          </ol>
+          <h4>Tindakan pada disposisi</h4>
+          <ul>
+            <li><strong>Tandai selesai</strong> â€” menandai disposisi Anda sudah ditindaklanjuti (isi catatan penyelesaian, minimal 10 karakter).</li>
+            <li><strong>Cetak lembar disposisi</strong> â€” membuka halaman cetak surat/lembar disposisi.</li>
+            <li><strong>Buat tugas</strong> â€” membuat tugas tindak lanjut dari disposisi (judul diawali <code>[Disposisi]</code>).</li>
+            <li><strong>Disposisikan</strong> â€” meneruskan arahan ke penerima lain (membentuk cabang tindak lanjut).</li>
+          </ul>
+          <div class="note"><strong>Aturan cabang:</strong> Jika disposisi memiliki cabang turunan, selesaikan cabang terlebih dahulu. Jika belum, sistem menampilkan pesan seperti "Selesaikan disposisi turunan terlebih dahulu."</div>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/27-disposisi-detail.png" alt="Detail disposisi surat" loading="eager"></div>
+          <figcaption><strong>Gambar 8.5.</strong> Detail disposisi menampilkan surat, arahan, penerima, status, dan tindakan yang tersedia.</figcaption>
+        </figure>
+      </div>
+
+      <h3>8.4 Mencetak lembar disposisi</h3>
+      <p>Gunakan tombol <strong>Cetak lembar disposisi</strong> pada detail surat untuk membuka tampilan cetak. Pastikan data sudah benar sebelum mencetak atau menyimpan sebagai PDF.</p>
+      <figure class="figure">
+        <div class="figure-frame"><img src="gambar/28-disposisi-cetak.png" alt="Tampilan cetak lembar disposisi" loading="eager"></div>
+        <figcaption><strong>Gambar 8.6.</strong> Tampilan cetak lembar disposisi/surat.</figcaption>
+      </figure>
+    </section>
+    <section class="chapter" id="bab-9">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 9</div>
+        <h2>Drive</h2>
+        <p class="lead"><strong>Drive</strong> adalah tempat menyimpan berkas kerja kantor. Berbeda dari folder biasa di komputer pribadi, Drive WeAct terhubung dengan unit/tim/proyek, punya izin akses, versi berkas, dan bisa ditautkan ke tugas.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>9.1 Struktur Drive</h3>
+          <p>Menu <strong>Drive</strong> membuka beranda Drive. Di sisi kiri terdapat navigasi:</p>
+          <ul>
+            <li><strong>Drive saya</strong> â€” ruang pribadi Anda.</li>
+            <li><strong>Dibagikan dengan saya</strong> â€” berkas/folder yang dibagikan ke Anda.</li>
+            <li><strong>Terbaru</strong> â€” berkas yang baru dibuka/diperbarui.</li>
+            <li><strong>Berbintang</strong> â€” item penting yang Anda tandai.</li>
+            <li><strong>Tempat sampah</strong> â€” item yang dihapus (bisa dipulihkan selama masa berlaku).</li>
+            <li><strong>Ruang kerja</strong> â€” ruang bersama berdasarkan unit/tim/proyek.</li>
+          </ul>
+          <p>Di kanan atas ada tombol <strong>Baru</strong> untuk membuat folder atau mengunggah berkas.</p>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/29-drive-beranda.png" alt="Beranda Drive" loading="eager"></div>
+          <figcaption><strong>Gambar 9.1.</strong> Beranda Drive dengan navigasi utama dan daftar ruang kerja.</figcaption>
+        </figure>
+      </div>
+
+      <div class="fig-grid">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/30b-drive-workspace.png" alt="Halaman ruang kerja Drive" loading="eager"></div>
+          <figcaption><strong>Gambar 9.2.</strong> Tampilan ruang kerja. Ruang kerja memudahkan arsip tim/unit dipisahkan dengan rapi.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/31-drive-folder.png" alt="Isi folder di Drive" loading="eager"></div>
+          <figcaption><strong>Gambar 9.3.</strong> Isi folder. Anda bisa membuat folder baru, mengunggah berkas, atau menyeret berkas ke area folder.</figcaption>
+        </figure>
+      </div>
+
+      <h3>9.2 Mengunggah, mencari, dan mengelola berkas</h3>
+      <div class="cols-2">
+        <div>
+          <h4>Mengunggah berkas</h4>
+          <ol class="steps">
+            <li>Buka Drive, ruang kerja, atau folder tujuan.</li>
+            <li>Klik <strong>Baru</strong> &rarr; <strong>Unggah dari perangkat</strong>, atau seret berkas ke halaman.</li>
+            <li>Tunggu proses unggah selesai. Berkas akan muncul di daftar.</li>
+          </ol>
+          <p class="small muted">Batas umum: maksimal 20 MB per berkas. Format yang didukung meliputi PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, dan JPEG.</p>
+        </div>
+        <div>
+          <h4>Tindakan pada berkas/folder</h4>
+          <ul>
+            <li><strong>Unduh</strong> â€” menyimpan salinan ke perangkat Anda.</li>
+            <li><strong>Bagikan</strong> â€” memberi akses ke orang/unit/tim tertentu.</li>
+            <li><strong>Beri bintang</strong> â€” menandai item penting.</li>
+            <li><strong>Versi baru</strong> â€” mengganti isi berkas dengan versi terbaru tanpa membuat duplikat.</li>
+            <li><strong>Hapus</strong> â€” memindahkan ke Tempat sampah.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="fig-grid">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/32-drive-berkas.png" alt="Halaman detail berkas Drive dengan pratinjau" loading="eager"></div>
+          <figcaption><strong>Gambar 9.4.</strong> Detail berkas menampilkan pratinjau, tombol Unduh/Bagikan/Beri bintang, dan informasi berkas.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/33-drive-cari.png" alt="Pencarian Drive" loading="eager"></div>
+          <figcaption><strong>Gambar 9.5.</strong> Pencarian Drive membantu menemukan berkas berdasarkan nama/kata kunci.</figcaption>
+        </figure>
+      </div>
+
+      <h3>9.3 Berbintang, terbaru, dan tempat sampah</h3>
+      <div class="fig-grid three">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/34-drive-berbintang.png" alt="Halaman Drive berbintang" loading="eager"></div>
+          <figcaption><strong>Gambar 9.6.</strong> Halaman Berbintang.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/35-drive-terbaru.png" alt="Halaman Drive terbaru" loading="eager"></div>
+          <figcaption><strong>Gambar 9.7.</strong> Halaman Terbaru.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/29-drive-beranda.png" alt="Navigasi Drive" loading="eager"></div>
+          <figcaption><strong>Gambar 9.8.</strong> Gunakan menu kiri untuk berpindah antara Drive saya, Dibagikan, Terbaru, Berbintang, dan Tempat sampah.</figcaption>
+        </figure>
+      </div>
+      <div class="note"><strong>Tempat sampah:</strong> berkas/folder yang dihapus masuk ke Tempat sampah. Anda bisa <strong>Pulihkan</strong> dalam masa berlaku (30 hari). <strong>Hapus permanen</strong> hanya untuk Kepala Kantor dan tidak bisa dibatalkan.</div>
+    </section>
+    <section class="chapter" id="bab-10">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 10</div>
+        <h2>Organisasi</h2>
+        <p class="lead">Modul <strong>Organisasi</strong> adalah sumber struktur kantor: unit, tim, jabatan, dan keanggotaan pegawai. Struktur ini memengaruhi akses, alur persetujuan, disposisi, dan pelaporan.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>10.1 Apa yang dikelola di Organisasi</h3>
+          <p>Halaman Organisasi menampilkan susunan unit/tim (panel <strong>Struktur</strong>) dan detail keanggotaan. Yang bisa mengubah data: <strong>Kepala Kantor</strong> dan <strong>Wakil Kepala</strong>.</p>
+          <ul>
+            <li><strong>Tambah unit / Tambah sub-unit / Tambah tim</strong> â€” membangun struktur kantor.</li>
+            <li><strong>Tambah pimpinan / Tambah anggota</strong> â€” menempatkan pegawai pada unit/tim dengan jabatan tertentu.</li>
+            <li><strong>Ubah</strong> â€” memperbarui data unit/tim/jabatan/keanggotaan.</li>
+            <li><strong>Akhiri keanggotaan</strong> â€” mengakhiri penempatan pegawai (riwayat tetap ada).</li>
+            <li><strong>Riwayat pimpinan</strong> â€” melihat riwayat pimpinan unit/tim.</li>
+          </ul>
+          <div class="note"><strong>Penting:</strong> Unit dan jabatan akun pegawai ditetapkan lewat <strong>keanggotaan</strong> di halaman Organisasi, bukan dari form pembuatan akun.</div>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/36-organisasi.png" alt="Halaman Organisasi" loading="eager"></div>
+          <figcaption><strong>Gambar 10.1.</strong> Halaman Organisasi menampilkan struktur unit/tim, keanggotaan aktif, dan bagian jabatan.</figcaption>
+        </figure>
+      </div>
+
+      <h3>10.2 Keanggotaan dan jabatan</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Hal</th><th>Penjelasan</th></tr></thead>
+          <tbody>
+            <tr><td>Keanggotaan</td><td>Menghubungkan pegawai dengan unit/tim, jabatan, tanggal mulai, dan tanggal selesai (bila ada). Gunakan <strong>Simpan anggota</strong> untuk menyimpan.</td></tr>
+            <tr><td>Keanggotaan utama</td><td>Centang <strong>Jadikan keanggotaan utama</strong> jika keanggotaan ini menjadi acuan profil utama pegawai.</td></tr>
+            <tr><td>Ganti pimpinan</td><td>Saat menempatkan pimpinan baru, sistem bisa menawarkan <strong>Simpan &amp; ganti pemimpin</strong> agar pimpinan lama diakhiri sesuai tanggal yang dipilih.</td></tr>
+            <tr><td>Plt. / magang</td><td>Jabatan Plt. wajib memiliki tanggal selesai. Mahasiswa magang juga perlu tanggal selesai. Plt. Kepala Kantor tidak boleh aktif bersamaan dengan Kepala Kantor definitif yang masih aktif.</td></tr>
+            <tr><td>Jabatan</td><td>Bagian <strong>Jabatan</strong> adalah template jabatan untuk unit/tim. Jabatan bisa ditambah, diubah, atau dihapus bila belum dipakai; jika sudah dipakai riwayat, nonaktifkan saja.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="warn"><strong>Hati-hati saat menghapus:</strong> Unit/tim/jabatan yang masih dipakai oleh data lain bisa gagal dihapus. Jika perlu menjaga riwayat, gunakan cara nonaktif/akhiri keanggotaan alih-alih menghapus data lama.</div>
+    </section>
+
+    <section class="chapter" id="bab-11">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 11</div>
+        <h2>Pengguna dan alur persetujuan</h2>
+        <p class="lead">Bab ini ditujukan terutama untuk Kepala Kantor. Dua hal yang perlu disiapkan agar tim bisa bekerja: akun pengguna yang benar, dan alur persetujuan yang sesuai.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <h3>11.1 Mengelola pengguna</h3>
+      <div class="section-grid">
+        <div>
+          <p>Buka menu <strong>Pengguna</strong> (khusus Kepala Kantor). Di halaman ini Anda bisa mencari pegawai, memfilter peran/unit/status, menambah akun, mengubah akun, mengatur ulang kata sandi, atau mengaktifkan/nonaktifkan akun.</p>
+          <ol class="steps">
+            <li>Klik <strong>Tambah pengguna</strong>.</li>
+            <li>Isi <strong>Nama lengkap</strong>, <strong>Email</strong>, dan <strong>Peran</strong>.</li>
+            <li>Simpan. Sistem menampilkan <strong>kata sandi sementara</strong> satu kali. Salin dan sampaikan lewat saluran aman.</li>
+            <li>Setelah akun dibuat, atur unit/jabatan pegawai lewat <strong>Organisasi</strong> (keanggotaan).</li>
+          </ol>
+          <div class="danger"><strong>Jangan buat akun lewat dashboard Supabase.</strong> Akun yang dibuat di luar WeAct bisa kehilangan peran/profil yang benar. Selalu gunakan menu <strong>Pengguna</strong>.</div>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/37-pengguna.png" alt="Halaman daftar pengguna" loading="eager"></div>
+          <figcaption><strong>Gambar 11.1.</strong> Daftar pengguna dengan filter peran, unit, dan status.</figcaption>
+        </figure>
+      </div>
+
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/38-pengguna-form.png" alt="Dialog tambah pengguna" loading="eager"></div>
+          <figcaption><strong>Gambar 11.2.</strong> Form tambah pengguna. Unit dan jabatan ditetapkan lewat keanggotaan di Organisasi.</figcaption>
+        </figure>
+        <div>
+          <h4>Tindakan penting pada akun</h4>
+          <ul>
+            <li><strong>Atur ulang kata sandi</strong> â€” membuat kata sandi sementara baru. Kata sandi lama tidak berlaku.</li>
+            <li><strong>Aktifkan/Nonaktifkan</strong> â€” akun nonaktif tidak bisa masuk, tetapi riwayat tetap tersimpan.</li>
+            <li><strong>Ubah pengguna</strong> â€” memperbarui data akun. Anda tidak dapat mengubah peran akun Anda sendiri.</li>
+          </ul>
+          <div class="warn"><strong>Batasan keamanan:</strong> Anda tidak bisa menonaktifkan akun sendiri, dan sistem menolak penghapusan/penonaktifan Kepala Kantor aktif terakhir.</div>
+        </div>
+      </div>
+
+      <h3>11.2 Alur persetujuan</h3>
+      <div class="section-grid">
+        <div>
+          <p>Buka <strong>Persetujuan</strong> lalu klik <strong>Kelola alur</strong> (atau buka <code>/admin/approval-flows</code>). Hanya Kepala Kantor yang dapat mengelola alur.</p>
+          <ol class="steps">
+            <li>Klik <strong>+ Baru</strong> pada panel Daftar alur.</li>
+            <li>Isi nama, deskripsi, cakupan subjek, dan unit (opsional).</li>
+            <li>Tambahkan tahap persetujuan dengan tombol <strong>+ Tambah tahap</strong>.</li>
+            <li>Pilih jenis penyetuju untuk setiap tahap.</li>
+            <li>Simpan, lalu uji dengan pengajuan percobaan.</li>
+          </ol>
+          <p>Jenis penyetuju yang tersedia:</p>
+          <ul>
+            <li><strong>Atasan langsung</strong>.</li>
+            <li><strong>Pimpinan unit induk</strong>.</li>
+            <li><strong>Pengguna tertentu</strong>.</li>
+            <li><strong>Jabatan di unit pengaju</strong>.</li>
+            <li><strong>Ketua proyek</strong> (untuk alur tugas/proyek).</li>
+          </ul>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/39-alur-persetujuan.png" alt="Halaman pengelolaan alur persetujuan" loading="eager"></div>
+          <figcaption><strong>Gambar 11.3.</strong> Pengelolaan alur persetujuan. Satu alur berisi 1â€“6 tahap dengan penyetuju yang jelas.</figcaption>
+        </figure>
+      </div>
+      <div class="warn"><strong>Jika alur sudah dipakai:</strong> menyimpan perubahan pada alur yang sudah dipakai pengajuan akan membuat alur baru yang aktif dan menonaktifkan alur lama. Pengajuan lama tetap memakai susunan penyetuju yang sudah dibekukan. Ini normal untuk menjaga riwayat.</div>
+    </section>
+    <section class="chapter" id="bab-12">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 12</div>
+        <h2>Dashboard Pimpinan dan Audit</h2>
+        <p class="lead">Dua modul ini membantu pimpinan dan administrator melihat gambaran besar: apakah pekerjaan berjalan sehat, di mana hambatannya, dan apa yang terjadi di sistem.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <h3>12.1 Dashboard Pimpinan</h3>
+      <div class="section-grid">
+        <div>
+          <p><strong>Dashboard Pimpinan</strong> tersedia untuk peran pimpinan. Dashboard ini bersifat pantau (bukan tempat mengubah data tugas/proyek).</p>
+          <ul>
+            <li>Pilih <strong>unit</strong> dan <strong>periode</strong> (mis. Bulan ini).</li>
+            <li>Aktifkan <strong>Termasuk sub-unit</strong> bila ingin melihat unit turunan.</li>
+            <li>Gunakan <strong>Ekspor</strong> (CSV) atau <strong>Cetak</strong> bila perlu laporan.</li>
+            <li>Klik <strong>Cara menghitung</strong> untuk memahami arti angka.</li>
+          </ul>
+          <p>Bagian yang biasa tampil:</p>
+          <ul>
+            <li>Ringkasan: Tugas aktif, Tugas terlambat, Tepat waktu, Proyek berisiko, Pengajuan tertunda, Disposisi lewat batas.</li>
+            <li>Tren penyelesaian.</li>
+            <li>Perbandingan unit.</li>
+            <li>Beban kerja pegawai.</li>
+            <li>Hambatan.</li>
+          </ul>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/41-pimpinan.png" alt="Dashboard Pimpinan" loading="eager"></div>
+          <figcaption><strong>Gambar 12.1.</strong> Dashboard Pimpinan menampilkan ringkasan kinerja, tren, beban kerja, dan hambatan.</figcaption>
+        </figure>
+      </div>
+
+      <h3>12.2 Audit</h3>
+      <div class="section-grid reverse">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/42-audit.png" alt="Halaman Audit" loading="eager"></div>
+          <figcaption><strong>Gambar 12.2.</strong> Halaman Audit mencatat aktivitas penting dan menyediakan filter serta ekspor CSV.</figcaption>
+        </figure>
+        <div>
+          <p>Menu <strong>Audit</strong> tersedia untuk Kepala Kantor dan auditor yang ditunjuk. Gunakan Audit untuk memeriksa jejak aktivitas, bukan untuk mengubah data.</p>
+          <ul>
+            <li>Filter berdasarkan waktu, pelaku, aksi, jenis data, unit, atau ID data.</li>
+            <li>Gunakan <strong>Ekspor CSV</strong> untuk kebutuhan pemeriksaan.</li>
+            <li>Klik <strong>Cara membaca</strong> untuk memahami tampilan audit.</li>
+            <li>Gunakan <strong>Periksa integritas</strong> bila perlu memeriksa rantai catatan.</li>
+          </ul>
+          <div class="note"><strong>Contoh aktivitas yang tercatat:</strong> login, akses berkas, perubahan data, pembuatan/keputusan persetujuan, dan tindakan administratif penting.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="bab-13">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 13</div>
+        <h2>Pengaturan dan notifikasi</h2>
+        <p class="lead">Pengaturan membantu Anda mengendalikan notifikasi yang diterima. Untuk Kepala Kantor, halaman ini juga menjadi pintu ke pengaturan surat (registrar dan instruksi disposisi).</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>13.1 Pengaturan notifikasi</h3>
+          <p>Buka menu akun (kiri bawah) lalu pilih <strong>Pengaturan</strong>. Di bagian <strong>Pengaturan notifikasi</strong>, Anda bisa mengatur jenis notifikasi yang ingin diterima.</p>
+          <ul>
+            <li>Kolom <strong>Aplikasi</strong> mengatur notifikasi di lonceng WeAct.</li>
+            <li>Kolom <strong>Email</strong> menyimpan preferensi email.</li>
+          </ul>
+          <div class="warn"><strong>Catatan:</strong> Pengiriman email bisa belum aktif pada lingkungan Anda. Meski begitu, preferensi tetap disimpan. Gunakan notifikasi aplikasi (lonceng) sebagai sumber utama.</div>
+          <h4>Jenis notifikasi yang tersedia</h4>
+          <p class="small muted">Contoh: Penugasan, Sebutan, Komentar, Perubahan status, Tenggat besok/hari ini/lewat tenggat, Dokumen diperbarui, Anggota proyek, Milestone jatuh tempo, Permintaan/keputusan persetujuan, Disposisi masuk, Disposisi selesai, Surat selesai, Tenggat/keterlambatan disposisi.</p>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/40-pengaturan.png" alt="Halaman pengaturan notifikasi" loading="eager"></div>
+          <figcaption><strong>Gambar 13.1.</strong> Pengaturan notifikasi per jenis event.</figcaption>
+        </figure>
+      </div>
+
+      <figure class="figure" style="max-width:980px">
+        <div class="figure-frame"><img src="gambar/11-pemberitahuan.png" alt="Halaman notifikasi" loading="eager"></div>
+        <figcaption><strong>Gambar 13.2.</strong> Halaman notifikasi. Gunakan filter <strong>Semua</strong> / <strong>Belum dibaca</strong> dan tandai notifikasi setelah ditindaklanjuti.</figcaption>
+      </figure>
+
+      <h3>13.2 Pengaturan surat (Kepala Kantor)</h3>
+      <p>Kepala Kantor akan melihat bagian <strong>Pengaturan surat</strong> di halaman Pengaturan:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Pengaturan</th><th>Fungsi</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Registrar surat</strong></td><td>Menentukan pegawai yang boleh mencatat surat masuk untuk setiap unit. Kepala Kantor selalu boleh mencatat untuk semua unit.</td></tr>
+            <tr><td><strong>Instruksi disposisi</strong></td><td>Mengelola daftar arahan yang bisa dipilih saat membuat disposisi (mis. Tindak lanjuti, Koordinasikan, Arsipkan). Instruksi yang sudah dipakai sebaiknya dinonaktifkan, bukan dihapus.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="chapter" id="bab-14">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 14</div>
+        <h2>Bekerja dari ponsel</h2>
+        <p class="lead">WeAct dapat dipakai dari ponsel. Tata letaknya menyesuaikan layar kecil: menu samping berubah menjadi tombol menu, daftar tetap bisa digulir, dan tombol penting tetap mudah disentuh.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <div class="section-grid">
+        <div>
+          <h3>14.1 Cara membuka menu di ponsel</h3>
+          <ol class="steps">
+            <li>Ketuk tombol menu di pojok kiri atas.</li>
+            <li>Pilih modul yang ingin dibuka (Mulai, Kalender, Tugas, Proyek, Persetujuan, Disposisi, Drive, Organisasi, dll.).</li>
+            <li>Untuk Pengaturan, Tur aplikasi, atau Keluar, gulir ke bagian bawah menu.</li>
+          </ol>
+          <div class="note"><strong>Tips:</strong> Jika tabel terlihat melebar, geser ke kiri/kanan. Untuk formulir panjang, gulir perlahan dan pastikan tombol simpan/kirim sudah terlihat sebelum menekan.</div>
+        </div>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/43-seluler-tur.png" alt="Tampilan WeAct di ponsel dengan tur" loading="eager"></div>
+          <figcaption><strong>Gambar 14.1.</strong> Tampilan ponsel saat tur muncul. Langkah tur lebih ringkas pada layar kecil.</figcaption>
+        </figure>
+      </div>
+
+      <h3>14.2 Contoh tampilan modul di ponsel</h3>
+      <div class="fig-grid four">
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/44-seluler-tur-menu.png" alt="Tur menu di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.2.</strong> Tur menjelaskan tombol menu.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/46-seluler-menu.png" alt="Menu samping terbuka di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.3.</strong> Menu navigasi terbuka.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/52-seluler-mulai.png" alt="Halaman Mulai di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.4.</strong> Halaman Mulai.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/47-seluler-kalender.png" alt="Kalender di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.5.</strong> Kalender.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/48-seluler-tugas.png" alt="Daftar tugas di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.6.</strong> Tugas.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/49-seluler-drive.png" alt="Drive di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.7.</strong> Drive.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/50-seluler-persetujuan.png" alt="Persetujuan di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.8.</strong> Persetujuan.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="figure-frame"><img src="gambar/51-seluler-disposisi.png" alt="Disposisi di ponsel" loading="eager"></div>
+          <figcaption><strong>Gambar 14.9.</strong> Disposisi.</figcaption>
+        </figure>
+      </div>
+
+      <figure class="figure" style="max-width:420px">
+        <div class="figure-frame"><img src="gambar/51-seluler-disposisi-detail.png" alt="Detail disposisi di ponsel" loading="eager"></div>
+        <figcaption><strong>Gambar 14.10.</strong> Detail disposisi di ponsel. Tombol tindakan tetap tersedia; gulir ke bawah untuk melihat seluruh isi surat dan riwayat.</figcaption>
+      </figure>
+    </section>
+    <section class="chapter" id="bab-15">
+      <div class="chapter-header">
+        <div class="chapter-kicker">Bab 15</div>
+        <h2>Checklist, tanya jawab, dan glosarium</h2>
+        <p class="lead">Bagian penutup ini bisa dipakai sebagai rujukan cepat saat bekerja sehari-hari.</p>
+        <div class="chapter-rule"><div class="rule-double"></div></div>
+      </div>
+
+      <h3>15.1 Checklist mulai cepat</h3>
+      <div class="cols-2">
+        <div>
+          <h4>Untuk pengguna baru</h4>
+          <ul class="checklist">
+            <li>Berhasil masuk dan mengganti kata sandi sementara jika diminta admin.</li>
+            <li>Buka <strong>Mulai</strong> dan baca langkah sesuai peran.</li>
+            <li>Cek <strong>Kalender</strong> untuk melihat tenggat hari ini.</li>
+            <li>Buka <strong>Tugas</strong> dan pahami status/prioritas tugas Anda.</li>
+            <li>Cek <strong>Notifikasi</strong> dan tandai yang sudah dibaca.</li>
+            <li>Atur preferensi notifikasi di <strong>Pengaturan</strong>.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Untuk Kepala Kantor / admin</h4>
+          <ul class="checklist">
+            <li>Lengkapi struktur <strong>Organisasi</strong> (unit, tim, jabatan).</li>
+            <li>Buat akun pegawai dari menu <strong>Pengguna</strong>.</li>
+            <li>Atur keanggotaan pegawai di Organisasi.</li>
+            <li>Tentukan <strong>Registrar surat</strong> dan <strong>Instruksi disposisi</strong>.</li>
+            <li>Siapkan <strong>Alur persetujuan</strong> dan lakukan uji coba.</li>
+            <li>Pastikan label <em>Mode pengembangan</em> tidak muncul di lingkungan produksi.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>15.2 Tanya jawab umum</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Pertanyaan</th><th>Jawaban singkat</th></tr></thead>
+          <tbody>
+            <tr><td>Saya tidak bisa masuk.</td><td>Periksa email/kata sandi. Jika lupa, minta Kepala Kantor melakukan <strong>Atur ulang kata sandi</strong>. Akun nonaktif juga tidak bisa masuk.</td></tr>
+            <tr><td>Saya tidak melihat menu Pengguna/Audit/Alur persetujuan.</td><td>Menu tersebut terbatas. Pengguna dan alur persetujuan khusus Kepala Kantor; Audit untuk Kepala Kantor/auditor yang ditunjuk.</td></tr>
+            <tr><td>Saya staf, kenapa tidak bisa membuat tugas mandiri?</td><td>Memang dibatasi. Staf bisa membuat tugas di dalam proyek jika menjadi Ketua/Anggota proyek. Jika tidak, minta pimpinan.</td></tr>
+            <tr><td>Tombol Catat surat masuk tidak ada.</td><td>Anda bukan registrar unit tujuan. Minta Kepala Kantor menetapkan Anda sebagai registrar di Pengaturan.</td></tr>
+            <tr><td>Pengajuan tidak bisa dikirim.</td><td>Pastikan akun punya unit, alur tersedia untuk unit/subjek tersebut, dan subjek pengajuan sudah dipilih.</td></tr>
+            <tr><td>Disposisi tidak bisa ditandai selesai.</td><td>Kemungkinan masih ada disposisi turunan yang belum selesai. Selesaikan cabang dulu.</td></tr>
+            <tr><td>Berkas Drive hilang.</td><td>Cek <strong>Tempat sampah</strong>. Berkas masih bisa dipulihkan dalam masa berlaku (30 hari) sebelum dihapus permanen.</td></tr>
+            <tr><td>Kenapa ada label Mode pengembangan?</td><td>Itu tanda lingkungan uji coba. Pada aplikasi kantor yang resmi, label ini tidak boleh muncul.</td></tr>
+            <tr><td>Bagaimana cara mengulang tur?</td><td>Dari menu akun pilih <strong>Tur aplikasi</strong>, atau buka halaman <strong>Mulai</strong> lalu klik <strong>Ulangi tur</strong>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>15.3 Glosarium</h3>
+      <dl class="glossary">
+        <dt>Agenda</dt><dd>Nomor urut pencatatan surat masuk yang dibuat otomatis oleh sistem.</dd>
+        <dt>Alur persetujuan</dt><dd>Urutan tahap dan penyetuju untuk sebuah pengajuan.</dd>
+        <dt>Arsip/Diarsipkan</dt><dd>Status surat yang sudah selesai dan disimpan sebagai arsip.</dd>
+        <dt>Disposisi</dt><dd>Arahan tindak lanjut atas surat masuk.</dd>
+        <dt>Draf</dt><dd>Data yang disimpan tetapi belum dikirim/diproses.</dd>
+        <dt>Drive</dt><dd>Modul penyimpanan berkas WeAct.</dd>
+        <dt>Jabatan</dt><dd>Posisi resmi pegawai dalam struktur organisasi.</dd>
+        <dt>Keanggotaan</dt><dd>Penempatan pegawai pada unit/tim dengan jabatan dan periode tertentu.</dd>
+        <dt>Kolaborator</dt><dd>Rekan yang ikut mengerjakan tugas dan bisa memperbarui progres.</dd>
+        <dt>Milestone</dt><dd>Tonggak/tenggat penting dalam proyek.</dd>
+        <dt>Pengajuan</dt><dd>Permintaan persetujuan yang dikirim melalui alur.</dd>
+        <dt>Pengamat (viewer)</dt><dd>Anggota proyek yang hanya dapat melihat, tidak mengubah.</dd>
+        <dt>Registrar surat</dt><dd>Pegawai yang berwenang mencatat surat masuk untuk unit tertentu.</dd>
+        <dt>Ruang kerja</dt><dd>Area Drive bersama untuk unit/tim/proyek.</dd>
+        <dt>Sub-tugas</dt><dd>Bagian kecil dari tugas utama.</dd>
+        <dt>Tempat sampah</dt><dd>Lokasi sementara item Drive yang dihapus sebelum dipulihkan/dihapus permanen.</dd>
+        <dt>Unit</dt><dd>Bagian/subbagian/tim dalam struktur organisasi.</dd>
+      </dl>
+
+      <div class="footer-note">
+        <div class="rule-double" style="max-width:260px;margin:0 auto 12px"></div>
+        <div><strong>WeAct</strong> â€” Buku Pedoman Pengguna Â· Versi 17 Desember 2026</div>
+        <div class="small">Dokumen ini dibuat untuk membantu penggunaan WeAct di lingkungan kantor. Untuk kebijakan internal, ikuti arahan administrator/kepala kantor Anda.</div>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>
+
