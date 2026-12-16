@@ -81,7 +81,7 @@ function DriveNav({
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Navigasi WeAct Drive" className="space-y-1">
+    <nav aria-label="Navigasi Drive" className="space-y-1">
       <p className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
         Drive
       </p>
@@ -211,7 +211,7 @@ export function DriveShell({
             <SheetContent side="left" className="w-[17rem] p-0">
               <SheetHeader className="border-b border-border px-4 py-4">
                 <SheetTitle className="font-heading text-lg">
-                  WeAct Drive
+                  Drive
                 </SheetTitle>
               </SheetHeader>
               <div className="h-[calc(100%-4.5rem)] overflow-y-auto p-3">

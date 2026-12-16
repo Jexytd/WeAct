@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function DriveLoading() {
   return (
     <div className="space-y-5" aria-busy="true" aria-live="polite">
-      <span className="sr-only">Memuat WeAct Drive…</span>
+      <span className="sr-only">Memuat Drive…</span>
       <div className="space-y-2">
         <Skeleton className="h-3 w-56" />
         <Skeleton className="h-6 w-48" />

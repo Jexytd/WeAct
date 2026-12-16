@@ -56,7 +56,7 @@ export function DriveBreadcrumb({
         </Link>
       ) : (
         <Link href="/drive" className="truncate hover:text-foreground">
-          WeAct Drive
+          Drive
         </Link>
       )}
 
@@ -105,7 +105,7 @@ export function DriveSearchBar({
   folderId,
   workspaceId,
   defaultQuery = "",
-  label = "Cari di WeAct Drive",
+  label = "Cari di Drive",
 }: {
   folderId?: string | null;
   workspaceId?: string | null;

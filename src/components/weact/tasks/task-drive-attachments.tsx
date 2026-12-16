@@ -931,7 +931,7 @@ export function TaskDriveAttachments({
               Lampiran lama
             </h3>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Lampiran dari komentar sebelum WeAct Drive. Tidak dipindahkan ke
+              Lampiran dari komentar sebelum Drive. Tidak dipindahkan ke
               Drive dan hanya tersedia sebagai riwayat.
             </p>
             <ul className="mt-2 space-y-1">
@@ -1004,7 +1004,7 @@ export function TaskDriveAttachments({
             <DialogTitle>Lepas tautan folder?</DialogTitle>
             <DialogDescription>
               “{unlinkFolderTarget?.name}” tidak lagi muncul di tugas ini.
-              Folder beserta isinya tetap tersimpan di WeAct Drive.
+              Folder beserta isinya tetap tersimpan di Drive.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">

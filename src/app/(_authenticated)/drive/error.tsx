@@ -13,7 +13,7 @@ export default function DriveError({
   return (
     <EmptyState
       icon={<TriangleAlert className="size-5" aria-hidden="true" />}
-      title="WeAct Drive belum dapat dimuat"
+      title="Drive belum dapat dimuat"
       description="Terjadi kendala saat mengambil data. Periksa koneksi lalu coba lagi."
       action={
         <Button type="button" variant="outline" onClick={reset}>

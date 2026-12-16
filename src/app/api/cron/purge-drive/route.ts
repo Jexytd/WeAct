@@ -30,7 +30,7 @@ export async function GET(request: Request) {
   if (error) {
     console.error("purge-drive: failed to purge rows", error.message);
     return NextResponse.json(
-      { ok: false, error: "Gagal membersihkan WeAct Drive." },
+      { ok: false, error: "Gagal membersihkan Drive." },
       { status: 500 },
     );
   }

@@ -3,7 +3,7 @@ import { getDriveContext } from "@/lib/drive.server";
 import { DriveShell } from "@/components/weact/drive/drive-shell";
 
 export const metadata: Metadata = {
-  title: "WeAct Drive",
+  title: "Drive",
 };
 
 export default async function DriveLayout({

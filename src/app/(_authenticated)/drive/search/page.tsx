@@ -77,7 +77,7 @@ export default async function DriveSearchPage({
         subtitle={
           query
             ? `“${query}” · ${total} hasil ${scopeLabel}`
-            : "Cari berkas dan folder di seluruh WeAct Drive."
+            : "Cari berkas dan folder di seluruh Drive."
         }
         workspace={workspace}
         breadcrumbItems={folderPage?.breadcrumb.items ?? []}
