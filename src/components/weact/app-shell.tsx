@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ChevronDown,
   ClipboardCheck,
+  Compass,
   FileText,
   FolderKanban,
   Inbox,
@@ -29,8 +30,10 @@ import {
 } from "@/lib/roles";
 import { InitialAvatar } from "@/components/weact/initial-avatar";
 import { DevBadge } from "@/components/weact/dev-badge";
+import { ProductTour } from "@/components/weact/product-tour";
 import { NotificationBell } from "@/components/weact/notifications/notification-bell";
 import type { NotificationItem } from "@/lib/notifications";
+import { TOUR_START_EVENT } from "@/lib/product-tour";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -63,6 +66,7 @@ type NavItem = {
 
 function navItems(role: AppRole, isAuditor: boolean): NavItem[] {
   const items: NavItem[] = [
+    { href: "/mulai", label: "Mulai", icon: Compass },
     { href: "/kalender", label: "Kalender", icon: CalendarDays },
     ...(isLeader(role)
       ? [
@@ -116,6 +120,12 @@ function NavLinks({
       {navItems(role, isAuditor).map((item) => {
         const active = isActive(pathname, item.href);
         const Icon = item.icon;
+        const tourTarget =
+          item.href === "/mulai"
+            ? "nav-mulai"
+            : item.href === "/kalender"
+              ? "nav-kalender"
+              : undefined;
         const badge =
           item.href === "/approvals" && pendingApprovals > 0
             ? pendingApprovals
@@ -128,6 +138,7 @@ function NavLinks({
             <Link
               href={item.href}
               onClick={onNavigate}
+              data-tour={tourTarget}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-11 items-center gap-3 rounded-md border-l-2 px-3 text-sm transition-colors",
@@ -158,12 +169,19 @@ function NavLinks({
   );
 }
 
-function UserMenu({ profile }: { profile: ShellProfile }) {
+function UserMenu({
+  profile,
+  onTourStart,
+}: {
+  profile: ShellProfile;
+  onTourStart?: () => void;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          data-tour="user-menu"
           className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent/50 focus-visible:outline-2 focus-visible:outline-sidebar-ring"
         >
           <InitialAvatar name={profile.full_name} />
@@ -197,6 +215,19 @@ function UserMenu({ profile }: { profile: ShellProfile }) {
             Pengaturan
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem
+          className="cursor-pointer"
+          onSelect={() => {
+            onTourStart?.();
+            window.setTimeout(
+              () => window.dispatchEvent(new Event(TOUR_START_EVENT)),
+              0,
+            );
+          }}
+        >
+          <Compass className="size-4" aria-hidden="true" />
+          Tur aplikasi
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href="/keluar" className="cursor-pointer">
             <LogOut className="size-4" aria-hidden="true" />
@@ -227,7 +258,7 @@ export function AppShell({
   const desktop = useMediaQuery("(min-width: 1024px)");
 
   return (
-    <div className="min-h-svh">
+    <div className="min-h-svh" data-app-root>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground lg:flex print:hidden">
         <div className="px-5 pt-6 pb-5">
           <div className="flex items-start justify-between gap-2">
@@ -243,17 +274,23 @@ export function AppShell({
               <DevBadge className="mt-2.5" />
             </div>
             {desktop ? (
-              <NotificationBell
-                userId={profile.id}
-                initialItems={notifications.items}
-                initialUnreadCount={notifications.unreadCount}
-                tone="sidebar"
-              />
+              <div className="shrink-0" data-tour="notifications">
+                <NotificationBell
+                  userId={profile.id}
+                  initialItems={notifications.items}
+                  initialUnreadCount={notifications.unreadCount}
+                  tone="sidebar"
+                />
+              </div>
             ) : null}
           </div>
         </div>
 
-        <nav className="mt-1 flex-1 overflow-y-auto px-3" aria-label="Navigasi utama">
+        <nav
+          className="mt-1 flex-1 overflow-y-auto px-3"
+          aria-label="Navigasi utama"
+          data-tour="sidebar-nav"
+        >
           <NavLinks
             role={profile.role}
             pendingApprovals={pendingApprovals}
@@ -276,6 +313,7 @@ export function AppShell({
                 size="icon"
                 className="size-11"
                 aria-label="Buka navigasi"
+                data-tour="mobile-menu"
               >
                 <Menu className="size-5" aria-hidden="true" />
               </Button>
@@ -303,7 +341,10 @@ export function AppShell({
                   />
                 </nav>
                 <div className="border-t border-sidebar-border p-3">
-                  <UserMenu profile={profile} />
+                  <UserMenu
+                    profile={profile}
+                    onTourStart={() => setMobileOpen(false)}
+                  />
                 </div>
               </div>
             </SheetContent>
@@ -317,12 +358,14 @@ export function AppShell({
           </Link>
           <DevBadge tone="light" className="ml-auto" />
           {!desktop ? (
-            <NotificationBell
-              userId={profile.id}
-              initialItems={notifications.items}
-              initialUnreadCount={notifications.unreadCount}
-              tone="header"
-            />
+            <div className="shrink-0" data-tour="notifications">
+              <NotificationBell
+                userId={profile.id}
+                initialItems={notifications.items}
+                initialUnreadCount={notifications.unreadCount}
+                tone="header"
+              />
+            </div>
           ) : null}
         </header>
 
@@ -330,6 +373,8 @@ export function AppShell({
           {children}
         </main>
       </div>
+
+      <ProductTour profileId={profile.id} role={profile.role} />
     </div>
   );
 }

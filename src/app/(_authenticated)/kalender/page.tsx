@@ -8,8 +8,13 @@ import {
 } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { isOverdue } from "@/lib/format";
-import { isLeader, seesAllTasks } from "@/lib/roles";
+import { canManageUsers, isLeader, seesAllTasks } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
+import {
+  gettingStartedProgress,
+  gettingStartedSteps,
+} from "@/lib/getting-started";
+import { loadGettingStartedCounts } from "@/lib/getting-started.server";
 import { loadDashboardPendingApprovals } from "@/lib/approvals.server";
 import { isApprovalStepOverdue } from "@/lib/approvals";
 import {
@@ -57,27 +62,35 @@ export default async function KalenderPage() {
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const [tasksResult, unitsResult, peopleResult, pendingDispositions] =
-    await Promise.all([
-      supabase
-        .from("tasks")
-        .select(
-          `id, title, description, status, priority, progress,
-           start_date, due_date, assignee_id, creator_id, unit_id,
-           assignee:profiles!tasks_assignee_id_fkey(id, full_name),
-           creator:profiles!tasks_creator_id_fkey(id, full_name),
-           unit:units!tasks_unit_id_fkey(id, name)`,
-        )
-        .is("parent_task_id", null)
-        .order("start_date", { ascending: true }),
-      supabase.from("units").select("id, name, parent_id").order("name"),
-      supabase
-        .from("profiles")
-        .select("id, full_name")
-        .eq("is_active", true)
-        .order("full_name"),
-      loadDashboardPendingDispositions(),
-    ]);
+  const [
+    tasksResult,
+    unitsResult,
+    peopleResult,
+    pendingDispositions,
+    setupCounts,
+  ] = await Promise.all([
+    supabase
+      .from("tasks")
+      .select(
+        `id, title, description, status, priority, progress,
+         start_date, due_date, assignee_id, creator_id, unit_id,
+         assignee:profiles!tasks_assignee_id_fkey(id, full_name),
+         creator:profiles!tasks_creator_id_fkey(id, full_name),
+         unit:units!tasks_unit_id_fkey(id, name)`,
+      )
+      .is("parent_task_id", null)
+      .order("start_date", { ascending: true }),
+    supabase.from("units").select("id, name, parent_id").order("name"),
+    supabase
+      .from("profiles")
+      .select("id, full_name")
+      .eq("is_active", true)
+      .order("full_name"),
+    loadDashboardPendingDispositions(),
+    canManageUsers(profile.role)
+      ? loadGettingStartedCounts(supabase, profile.role)
+      : Promise.resolve(null),
+  ]);
 
   const pendingApprovals = await loadDashboardPendingApprovals(
     supabase,
@@ -137,6 +150,13 @@ export default async function KalenderPage() {
     isOverdue(task.due_date, task.status),
   ).length;
 
+  const setupSteps = setupCounts
+    ? gettingStartedSteps(profile.role, setupCounts)
+    : [];
+  const setupProgress = gettingStartedProgress(setupSteps);
+  const showSetupBanner =
+    setupCounts !== null && setupProgress.available && !setupProgress.complete;
+
   return (
     <>
       <PageHeader
@@ -156,6 +176,27 @@ export default async function KalenderPage() {
           </span>
         }
       />
+
+      {showSetupBanner ? (
+        <section className="mt-5 flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">
+              Penyiapan kantor belum selesai
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {setupProgress.completed} dari {setupProgress.total} langkah awal
+              selesai. Lengkapi agar seluruh modul siap dipakai.
+            </p>
+          </div>
+          <Link
+            href="/mulai"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline sm:min-h-0"
+          >
+            Buka Mulai
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </section>
+      ) : null}
 
       {pendingApprovals.count > 0 ? (
         <section className="mt-5 rounded-lg border border-border bg-card">
